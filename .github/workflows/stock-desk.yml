@@ -106,17 +106,19 @@ jobs:
             run.log
           retention-days: 14
 
-      # ---------------- Cloudflare Pages deploy (DISABLED until Cloudflare is set up) ----------------
-      # Needs repo secrets CLOUDFLARE_API_TOKEN (Pages:Edit) and CLOUDFLARE_ACCOUNT_ID, a Pages project
-      # named "stock-desk", and a Cloudflare Access policy in front of it. Uncomment to enable.
-      # - name: Deploy dashboard to Cloudflare Pages
-      #   if: steps.go.outputs.go == 'true'
-      #   uses: cloudflare/wrangler-action@v4
-      #   with:
-      #     apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      #     accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      #     command: pages deploy dashboard --project-name=stock-desk --branch=main
-      # -----------------------------------------------------------------------------------------------
+      # ---------------- Cloudflare Pages deploy ----------------
+      # Secrets: CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit), CLOUDFLARE_ACCOUNT_ID.
+      # Safety gate: the real dashboard is published ONLY when repo variable ACCESS_READY == 'true'
+      # (set it after the Cloudflare Access app protects stock-desk-8gl.pages.dev). Until then a
+      # data-free placeholder page is deployed, so holdings are never public.
+      - name: Deploy to Cloudflare Pages
+        if: steps.go.outputs.go == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy ${{ vars.ACCESS_READY == 'true' && 'dashboard' || 'site-placeholder' }} --project-name=stock-desk --branch=main --commit-dirty=true
+      # ----------------------------------------------------------
 
       # Push alert via ntfy. Skipped unless the NTFY_TOPIC secret exists, and only on scheduled runs
       # (manual test runs never send). Quiet hours 23:00-07:00 Helsinki are applied in s2_analyze.py.
