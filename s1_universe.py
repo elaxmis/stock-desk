@@ -57,7 +57,7 @@ def fetch(lst,period):
             x=x[x['Close'].notna()]   # Yahoo sometimes returns a row with no close; never let it overwrite a cached close
             if len(x)==0: fail.append(s); continue
             if os.path.exists(path(s)):
-                o=pd.read_parquet(path(s)); o.index=pd.to_datetime(o.index); o.index=(o.index.tz_localize(None) if o.index.tz is not None else o.index).normalize(); com=o.index.intersection(x.index)
+                o=pd.read_parquet(path(s)); o=o[o["Close"].notna()]; o.index=pd.to_datetime(o.index); o.index=(o.index.tz_localize(None) if o.index.tz is not None else o.index).normalize(); com=o.index.intersection(x.index)
                 if len(com) and (o.Close.reindex(com)/x.Close.reindex(com)-1).abs().median()>0.005:
                     try:  # split/dividend re-adjustment: refetch full history
                         x=yf.Ticker(s).history(period='max',auto_adjust=True)[['Open','High','Low','Close','Volume']]
