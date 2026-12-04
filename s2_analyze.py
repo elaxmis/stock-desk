@@ -212,9 +212,14 @@ for h in P['holdings']:
     if px_<=stop: status='STOP HIT (close at/below stop)'+(f'; first breached {breach}' if breach else '')
     elif px_>=target: status='past target: sell-half suggestion, trail the rest'
     else: status='hold'
+    lt=None
+    if h.get('rule')=='long_term_200dma':
+        m200=float(x.rolling(200).mean().iloc[-1]); lt='below' if px_<m200 else 'above'
+        stop=m200; target=None; breach=None; mode='long-term: close vs 200-day average (no swing stop/target)'
+        status=f"long-term hold: close {px_:.2f} is {(px_/m200-1)*100:+.1f}% vs 200-day {m200:.2f}; alert only when it crosses"
     val=h['shares']*px_; tot_cost+=h['shares']*cost_usd; tot_val+=val
     hh={'ticker':s,'shares':h['shares'],'cost_usd':round(cost_usd,2),'close':round(px_,2),'pnl_pct':round(pnl*100,1),'value_usd':round(val),'value_eur':round(val*usd_eur) if usd_eur else None,'value_inr':round(val*usd_inr) if usd_inr else None,
-        'pnl_usd':round(h['shares']*(px_-cost_usd)),'stop':round(stop,2),'to_stop_pct':round((stop/px_-1)*100,1),'target':round(target,2),'to_target_pct':round((target/px_-1)*100,1),'stop_mode':mode,'status':status,'fx_note':fxnote,
+        'pnl_usd':round(h['shares']*(px_-cost_usd)),'stop':round(stop,2),'to_stop_pct':round((stop/px_-1)*100,1),'target':round(target,2) if target else None,'to_target_pct':round((target/px_-1)*100,1) if target else None,'rule':h.get('rule','swing'),'lt200':lt,'stop_mode':mode,'status':status,'fx_note':fxnote,
         'trend_template':bool(tab.trend.get(s,False)) if s in tab.index else None,'rsi':float(tab.rsi.get(s)) if s in tab.index and not np.isnan(tab.rsi.get(s)) else None,
         'earnings':E.get(s,(None,None))[0],'earn_tdays':E.get(s,(None,None))[1],'cycle':cyc.get(s),'history_days':len(x)}
     if h.get('cost_currency')=='EUR' and usd_eur:
@@ -243,8 +248,14 @@ pl=st0.get('light')
 if pl and pl!=light and light in ('RED','GREEN'): add(f'light:{light}',f'Traffic light {pl} -> {light}','high')
 for s,h in hv.items():
     if 'STOP HIT' in h.get('status',''): add(f'stop:{s}',f"{s} closed {h['close']} at/below stop {h['stop']} ({h['stop_mode']}) - review exit in IBKR",'critical')
-    elif h.get('close',0)>=h.get('target',1e9): add(f'target:{s}',f"{s} past +{RU['target_pct']}% target ({h['pnl_pct']}%): consider selling half, trail rest, stop now {h['stop']}",'normal',once='ever')
+    elif h.get('target') and h.get('close',0)>=h['target']: add(f'target:{s}',f"{s} past +{RU['target_pct']}% target ({h['pnl_pct']}%): consider selling half, trail rest, stop now {h['stop']}",'normal',once='ever')
     if h.get('earn_tdays') is not None and h['earn_tdays']<=5: add(f'earn:{s}',f"{s} earnings {h['earnings']} in {h['earn_tdays']} trading days",'normal')
+lt_prev=st0.get('lt200',{}); lt_now={}
+for s,h in hv.items():
+    if h.get('lt200') is None: continue
+    lt_now[s]=h['lt200']; p=lt_prev.get(s)
+    if p=='above' and h['lt200']=='below': add(f'lt200dn:{s}',f"{s} closed {h['close']} below its 200-day average {h['stop']:.2f} (long-term rule) - review in IBKR",'critical',once='none')
+    elif p=='below' and h['lt200']=='above': add(f'lt200up:{s}',f"{s} closed {h['close']} back above its 200-day average {h['stop']:.2f} (info)",'normal',once='none')
 for s,w in wv.items():
     if w.get('valid_entry'): add(f'watch:{s}',f"Watchlist {s} valid v3 entry ~{w['entry']} stop {w['stop']} target {w['target']} size {w['shares']} sh",'high')
 for r in rows:
@@ -259,7 +270,7 @@ merged=" | ".join(a['msg'] for a in send[:3])
 R['alerts']={'generated':now(),'slot':os.environ.get('RUN_SLOT','local'),'quiet_hours_now':quiet,'merged_message':merged or None,'priority':send[0]['priority'] if send else None,
   'held_for_quiet_hours':[a['msg'] for a in al if a not in send],'dropped_over_cap':[a['msg'] for a in send[3:]],'items':al}
 json.dump(R['alerts'],open(f"{ROOT}/alerts.json","w"),indent=1)
-json.dump({'light':light,'date':today,'alerted':sent},open(state_f,"w"))
+json.dump({'light':light,'date':today,'alerted':sent,'lt200':{**lt_prev,**lt_now}},open(state_f,"w"))
 # ---- charts
 plt.rcParams.update({'figure.dpi':110,'font.size':9})
 fig,ax=plt.subplots(2,1,figsize=(7,6),sharex=True)
