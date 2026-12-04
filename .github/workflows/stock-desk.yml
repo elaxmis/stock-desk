@@ -106,19 +106,31 @@ jobs:
             run.log
           retention-days: 14
 
-      # ---------------- Cloudflare Pages deploy ----------------
+      # ---------------- Cloudflare Pages deploy (Basic Auth protected) ----------------
       # Secrets: CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit), CLOUDFLARE_ACCOUNT_ID.
-      # Safety gate: the real dashboard is published ONLY when repo variable ACCESS_READY == 'true'
-      # (set it after the Cloudflare Access app protects stock-desk-8gl.pages.dev). Until then a
-      # data-free placeholder page is deployed, so holdings are never public.
+      # functions/_middleware.js (deployed from the repo root) puts HTTP Basic Auth on every route of
+      # production AND preview deployments, using the Pages secret DASHBOARD_PASSWORD (fails closed if unset).
+      # Fail-closed guard: real data is published only when the auth middleware is present in the bundle;
+      # otherwise the data-free placeholder is deployed.
+      - name: Check auth middleware
+        id: auth
+        if: steps.go.outputs.go == 'true'
+        run: |
+          if [ -f functions/_middleware.js ] && grep -q 'DASHBOARD_PASSWORD' functions/_middleware.js \
+             && grep -q 'WWW-Authenticate' functions/_middleware.js && grep -q 'timingSafeEqual\|safeEqual' functions/_middleware.js; then
+            echo "dir=dashboard" >> "$GITHUB_OUTPUT"; echo "auth middleware present: publishing dashboard"
+          else
+            echo "dir=site-placeholder" >> "$GITHUB_OUTPUT"; echo "::warning::auth middleware missing: publishing placeholder only"
+          fi
+
       - name: Deploy to Cloudflare Pages
         if: steps.go.outputs.go == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy ${{ vars.ACCESS_READY == 'true' && 'dashboard' || 'site-placeholder' }} --project-name=stock-desk --branch=main --commit-dirty=true
-      # ----------------------------------------------------------
+          command: pages deploy ${{ steps.auth.outputs.dir }} --project-name=stock-desk --branch=main --commit-dirty=true
+      # ----------------------------------------------------------------------------------
 
       # Push alert via ntfy. Skipped unless the NTFY_TOPIC secret exists, and only on scheduled runs
       # (manual test runs never send). Quiet hours 23:00-07:00 Helsinki are applied in s2_analyze.py.
