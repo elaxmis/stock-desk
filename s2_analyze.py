@@ -2,7 +2,7 @@ import pandas as pd, numpy as np, json, os, time, glob, requests, io, xml.etree.
 import yfinance as yf, pandas_market_calendars as mcal, yaml, zipfile
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from scipy.signal import detrend
-from common import log, now, ROOT
+from common import log, now, ROOT, label
 warnings.filterwarnings("ignore"); t0=time.time(); D=f"{ROOT}/data"; os.makedirs(f"{ROOT}/dashboard",exist_ok=True)
 log("analyze start"); P=yaml.safe_load(open(f"{ROOT}/portfolio.yml")); RU=P['rules']; ACCT=P['account']
 holds=[h['ticker'] for h in P['holdings']]; watch=[w['ticker'] for w in P.get('watchlist',[])]
@@ -247,21 +247,21 @@ def add(key,msg,prio,once='day'):
 pl=st0.get('light')
 if pl and pl!=light and light in ('RED','GREEN'): add(f'light:{light}',f'Traffic light {pl} -> {light}','high')
 for s,h in hv.items():
-    if 'STOP HIT' in h.get('status',''): add(f'stop:{s}',f"{s} closed {h['close']} at/below stop {h['stop']} ({h['stop_mode']}) - review exit in IBKR",'critical')
-    elif h.get('target') and h.get('close',0)>=h['target']: add(f'target:{s}',f"{s} past +{RU['target_pct']}% target ({h['pnl_pct']}%): consider selling half, trail rest, stop now {h['stop']}",'normal',once='ever')
-    if h.get('earn_tdays') is not None and h['earn_tdays']<=5: add(f'earn:{s}',f"{s} earnings {h['earnings']} in {h['earn_tdays']} trading days",'normal')
+    if 'STOP HIT' in h.get('status',''): add(f'stop:{s}',f"{label(s)} closed {h['close']} at/below stop {h['stop']} ({h['stop_mode']}) - review exit in IBKR",'critical')
+    elif h.get('target') and h.get('close',0)>=h['target']: add(f'target:{s}',f"{label(s)} past +{RU['target_pct']}% target ({h['pnl_pct']}%): consider selling half, trail rest, stop now {h['stop']}",'normal',once='ever')
+    if h.get('earn_tdays') is not None and h['earn_tdays']<=5: add(f'earn:{s}',f"{label(s)} earnings {h['earnings']} in {h['earn_tdays']} trading days",'normal')
 lt_prev=st0.get('lt200',{}); lt_now={}
 for s,h in hv.items():
     if h.get('lt200') is None: continue
     lt_now[s]=h['lt200']; p=lt_prev.get(s)
-    if p=='above' and h['lt200']=='below': add(f'lt200dn:{s}',f"{s} closed {h['close']} below its 200-day average {h['stop']:.2f} (long-term rule) - review in IBKR",'critical',once='none')
-    elif p=='below' and h['lt200']=='above': add(f'lt200up:{s}',f"{s} closed {h['close']} back above its 200-day average {h['stop']:.2f} (info)",'normal',once='none')
+    if p=='above' and h['lt200']=='below': add(f'lt200dn:{s}',f"{label(s)} closed {h['close']} below its 200-day average {h['stop']:.2f} (long-term rule) - review in IBKR",'critical',once='none')
+    elif p=='below' and h['lt200']=='above': add(f'lt200up:{s}',f"{label(s)} closed {h['close']} back above its 200-day average {h['stop']:.2f} (info)",'normal',once='none')
 for s,w in wv.items():
-    if w.get('valid_entry'): add(f'watch:{s}',f"Watchlist {s} valid v3 entry ~{w['entry']} stop {w['stop']} target {w['target']} size {w['shares']} sh",'high')
+    if w.get('valid_entry'): add(f'watch:{s}',f"Watchlist {label(s)} valid v3 entry ~{w['entry']} stop {w['stop']} target {w['target']} size {w['shares']} sh",'high')
 for r in rows:
     tk=r['ticker']; trow=tab.loc[tk]; votes=int(trow.trend)+int(trow.pullback)+int(trow.factor_top20)+int(cyc.get(tk,{}).get('phase') in ('early up','late up'))
-    if r['status']=='OK' and votes>=3: add(f'setup:{tk}',f"A-grade setup {tk} entry {r['entry']} stop {r['stop']} target {r['target']} ({votes} tools agree)",'normal')
-if R['light']['QQQ_1d_pct']<=-3: add('bigmove:qqq',f"QQQ {R['light']['QQQ_1d_pct']}% today",'high')
+    if r['status']=='OK' and votes>=3: add(f'setup:{tk}',f"A-grade setup {label(tk)} entry {r['entry']} stop {r['stop']} target {r['target']} ({votes} tools agree)",'normal')
+if R['light']['QQQ_1d_pct']<=-3: add('bigmove:qqq',f"{label('QQQ')} {R['light']['QQQ_1d_pct']}% today",'high')
 if (R['light']['VIX'] or 0)>30: add('bigmove:vix',f"VIX {R['light']['VIX']}",'high')
 hel_hour=pd.Timestamp.now(tz='Europe/Helsinki').hour; quiet=hel_hour>=23 or hel_hour<7
 send=[a for a in al if (not quiet) or a['priority']=='critical']
@@ -275,19 +275,19 @@ json.dump({'light':light,'date':today,'alerted':sent,'lt200':{**lt_prev,**lt_now
 plt.rcParams.update({'figure.dpi':110,'font.size':9})
 fig,ax=plt.subplots(2,1,figsize=(7,6),sharex=True)
 for a,s in zip(ax,['QQQ','SPY']):
-    x=C[s].iloc[-250:]; a.plot(x,label=s,color='k',lw=1.2); a.plot(sma(C[s],50).iloc[-250:],label='50d',color='tab:orange'); a.plot(sma(C[s],20).iloc[-250:],label='20d',color='tab:blue',lw=.8); a.plot(sma(C[s],200).iloc[-250:],label='200d',color='tab:red',lw=.8); a.legend(loc='upper left'); a.grid(alpha=.3)
+    x=C[s].iloc[-250:]; a.plot(x,label=label(s),color='k',lw=1.2); a.plot(sma(C[s],50).iloc[-250:],label='50d',color='tab:orange'); a.plot(sma(C[s],20).iloc[-250:],label='20d',color='tab:blue',lw=.8); a.plot(sma(C[s],200).iloc[-250:],label='200d',color='tab:red',lw=.8); a.legend(loc='upper left'); a.grid(alpha=.3)
 ax[0].set_title(f"Traffic light: {light}  (data {R['data_date']})",color={'GREEN':'green','YELLOW':'#b8860b','RED':'red'}[light],fontweight='bold')
 fig.tight_layout(); fig.savefig(f"{ROOT}/dashboard/market.png"); plt.close(fig)
-fig,a=plt.subplots(figsize=(7,3.6)); a.plot(eq1,label='v3 (plan sizing)'); a.plot(eq2,label='v3 fully invested'); a.plot(qb,label='QQQ buy & hold',color='k'); a.plot(sb,label='SPY buy & hold',color='grey',lw=.8)
+fig,a=plt.subplots(figsize=(7,3.6)); a.plot(eq1,label='v3 (plan sizing)'); a.plot(eq2,label='v3 fully invested'); a.plot(qb,label=label('QQQ')+' buy & hold',color='k'); a.plot(sb,label=label('SPY')+' buy & hold',color='grey',lw=.8)
 a.set_title('5-year backtest (growth of $1)'); a.legend(); a.grid(alpha=.3); fig.tight_layout(); fig.savefig(f"{ROOT}/dashboard/backtest.png"); plt.close(fig)
 fig,a=plt.subplots(figsize=(7,3)); w=.4; m=np.arange(1,13)
-a.bar(m-w/2,SE['SPY'].avg_pct.reindex(m),w,label='SPY'); a.bar(m+w/2,SE['QQQ'].avg_pct.reindex(m),w,label='QQQ'); a.set_xticks(m); a.set_xticklabels(list('JFMAMJJASOND')); a.axhline(0,color='k',lw=.5)
+a.bar(m-w/2,SE['SPY'].avg_pct.reindex(m),w,label=label('SPY')); a.bar(m+w/2,SE['QQQ'].avg_pct.reindex(m),w,label=label('QQQ')); a.set_xticks(m); a.set_xticklabels(list('JFMAMJJASOND')); a.axhline(0,color='k',lw=.5)
 a.set_title('Average return by month, full history (%)'); a.legend(); fig.tight_layout(); fig.savefig(f"{ROOT}/dashboard/seasonality.png"); plt.close(fig)
 fig,axs=plt.subplots(2,2,figsize=(7,5))
 for a,s in zip(axs.flat,(holds+watch)[:4]):
     x=C[s].dropna().iloc[-250:]; a.plot(x,color='k',lw=1)
     if len(x)>=50: a.plot(sma(C[s].dropna(),50).iloc[-250:],color='tab:orange',lw=.8)
-    a.set_title(s); a.tick_params(labelsize=7); a.grid(alpha=.3)
+    a.set_title(label(s),fontsize=9); a.tick_params(labelsize=7); import matplotlib.dates as _md; a.xaxis.set_major_locator(_md.AutoDateLocator(minticks=2,maxticks=4)); a.xaxis.set_major_formatter(_md.ConciseDateFormatter(a.xaxis.get_major_locator())); a.grid(alpha=.3)
 fig.tight_layout(); fig.savefig(f"{ROOT}/dashboard/holdings.png"); plt.close(fig)
 R['runtime_s']=round(time.time()-t0)
 json.dump(R,open(f"{ROOT}/results.json","w"),indent=1,default=str)

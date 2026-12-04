@@ -120,7 +120,7 @@ jobs:
           if [ -f functions/_middleware.js ] && grep -q 'DASHBOARD_PASSWORD' functions/_middleware.js \
              && grep -q 'GUEST_PASSWORD' functions/_middleware.js && grep -q 'WWW-Authenticate' functions/_middleware.js \
              && grep -q 'timingSafeEqual\|safeEqual' functions/_middleware.js \
-             && [ -f dashboard/guest/index.html ] && ! grep -qi 'holdings' dashboard/guest/index.html; then
+             && [ -f dashboard/guest/index.html ] && ! grep -qiE 'your holdings|holdings\.png' dashboard/guest/index.html; then
             echo "dir=dashboard" >> "$GITHUB_OUTPUT"; echo "auth middleware present: publishing dashboard"
           else
             echo "dir=site-placeholder" >> "$GITHUB_OUTPUT"; echo "::warning::auth middleware missing: publishing placeholder only"

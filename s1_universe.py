@@ -11,7 +11,8 @@ def tbl(url):
         for c in ["Symbol","Ticker","Ticker symbol"]:
             if c in t.columns:
                 sec=[x for x in t.columns if 'Sector' in str(x)]
-                out=t[[c]+sec[:1]].copy(); out.columns=['Symbol']+(['Sector'] if sec else []); return out
+                nm=[x for x in t.columns if str(x) in ('Security','Company','Company name','Name')]
+                out=t[[c]+nm[:1]+sec[:1]].copy(); out.columns=['Symbol']+(['Name'] if nm else [])+(['Sector'] if sec else []); return out
 uf=f"{D}/universe.csv"
 try:
     parts=[]
@@ -19,13 +20,21 @@ try:
         t=tbl(u); t['Index']=n; parts.append(t); log(f"universe {n}: {len(t)}")
     parts.append(pd.DataFrame({'Symbol':port,'Index':'Portfolio'}))
     u=pd.concat(parts); u['Symbol']=u.Symbol.astype(str).str.replace('.','-',regex=False).str.strip()
-    u=u.groupby('Symbol').agg({'Sector':'first','Index':lambda s:'/'.join(sorted(set(s)))}).reset_index()
+    u=u.groupby('Symbol').agg({'Sector':'first','Name':'first','Index':lambda s:'/'.join(sorted(set(s)))}).reset_index()
     if len(u)<450: raise ValueError(f"universe too small: {len(u)}")
     u.to_csv(uf,index=False)
 except Exception as e:
     if not os.path.exists(uf): raise
     log(f"universe refresh failed ({e}); using cached list"); u=pd.read_csv(uf)
 log(f"universe unique: {len(u)}")
+# company names (free, from the same Wikipedia tables) -> data/names.json; fallback = ticker
+EXTRA={'QQQ':'Invesco QQQ Trust','SPY':'SPDR S&P 500 ETF','^VIX':'CBOE Volatility Index','NVDA':'NVIDIA','ANT':'Anthropic','ARM':'Arm Holdings','AMD':'Advanced Micro Devices'}
+nf=f"{D}/names.json"; names=json.load(open(nf)) if os.path.exists(nf) else {}
+if 'Name' in u.columns:
+    for sym,nm in zip(u.Symbol,u.Name):
+        if isinstance(nm,str) and nm.strip(): names[sym]=nm.strip()
+names.update(EXTRA)
+json.dump(names,open(nf,"w"),indent=0,sort_keys=True); log(f"names: {len(names)}")
 syms=u.Symbol.tolist()+['QQQ','SPY','^VIX']
 path=lambda s: f"{D}/{s.replace('^','_')}.parquet"
 new=[s for s in syms if not os.path.exists(path(s))]; old=[s for s in syms if os.path.exists(path(s))]
