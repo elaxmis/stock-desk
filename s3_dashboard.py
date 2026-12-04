@@ -35,8 +35,53 @@ for t,v in N['items'].items():
     if t in _H: continue
     li="".join(f"<li><a href='{e(n['url'])}'>{e(n['title'])}</a> <span class=src>{e(n['source'])} · {e(n['date'])}</span> <span class='tag {'ok' if n['tag']=='verified' else 'no'}'>{e(n['tag'])}</span></li>" for n in v['news'])
     news_g+=f"<h3>{e(label(t))}</h3><p><b>Bull:</b> {e(v['bull'])}<br><b>Bear:</b> {e(v['bear'])}</p><ul>{li}</ul>"
+import yaml as _y
+_P=_y.safe_load(open(f"{ROOT}/portfolio.yml")); RU_stop=_P['rules']['stop_pct']; RU_tgt=_P['rules']['target_pct']
+TAGC={'supports':'ok','against':'no','neutral':'nt'}
+def news_for(t):
+    li=[]
+    for n in N.get('items',{}).get(t,{}).get('news',[]):
+        if n.get('tag')=='verified': li.append(f"<li><a href='{e(n['url'])}'>{e(n['title'])}</a> <span class=src>{e(n['source'])} · {e(n['date'])}</span></li>")
+    for i in NE.get('items',{}).get(t,[]):
+        li.append(f"<li><a href='{e(i['url'])}'>{e(i['form'])}: {e(i['title'])}</a> <span class=src>SEC EDGAR · {e(i['date'])}</span></li>")
+    return "<ul>"+"".join(li)+"</ul>" if li else "<p class=note>No verified news found.</p>"
+def trk(s_,what):
+    if not s_: return ''
+    if not s_.get('enough'): return f"<li>{e(what)}: not enough history ({s_.get('n',0)} past signals since {e(str(s_.get('since')))})</li>"
+    return f"<li>{e(what)} (since {e(str(s_['since']))}): {s_['n']} signals, win rate {s_['win_rate_pct']}%, avg return {s_['avg_return_pct']:+.1f}%, worst drawdown in a trade {s_['worst_drawdown_pct']}%, median hold {s_['median_hold_days']} trading days</li>"
+def card(t):
+    w=R.get('why',{}).get(t)
+    if not w: return ''
+    rows=""
+    cd=w.get('conditions')
+    if cd:
+        for sec,title in (('trend','Trend template'),('pullback','Pullback entry (v3)')):
+            rows+=f"<tr><th colspan=3>{title}</th></tr>"+"".join(f"<tr><td>{e(x['name'])}</td><td>{e(str(x['value'])) if x['value'] is not None else 'n/a'}</td><td class={'ok' if x['pass'] else ('no' if x['pass'] is False else 'nt')}>{'pass' if x['pass'] else ('fail' if x['pass'] is False else 'n/a')}</td></tr>" for x in cd[sec])
+        rows+="".join(f"<tr><td>{e(x['name'])}</td><td colspan=2>{e(str(x['value'])) if x['value'] is not None else 'n/a'}</td></tr>" for x in cd['info'])
+    hold=""
+    if w.get('holding'):
+        h=w['holding']
+        if h['rule']=='long_term_200dma': hold=f"<p><b>Rule:</b> long-term, alert only when the close crosses the 200-day MA. Close {h['close']}, 200-day {h['stop']:.2f} ({h['to_stop_pct']:+.1f}%). {e(h['status'])}.</p>"
+        else: hold=f"<p><b>Rule:</b> swing. Cost {h['cost_usd']}, close {h['close']} ({h['pnl_pct']:+.1f}%), stop {h['stop']} ({h['to_stop_pct']:+.1f}%, {e(h['stop_mode'])}), target {h['target']}. Status: {e(h['status'])}.</p>"
+    tr="<ul>"+trk(w['track_ticker'],f"v3 setup on {label(t)}")+trk(w['track_universe'],"v3 setup across the universe")
+    if w.get('track_rule'):
+        r=w['track_rule']
+        tr+=(f"<li>Closes below the 200-day on {e(label(t))} (since {r['since']}): {r['n']} crosses, median {r['median_days_below']} trading days below, 60 days later avg {r['avg_60d_return_pct']:+.1f}% and positive {r['pct_60d_positive']:.0f}% of the time</li>" if r.get('enough') else f"<li>200-day crosses: not enough history ({r['n']})</li>")
+    tr+="</ul>"
+    ctx="<ul>"+"".join(f"<li>{e(x['factor'])} <span class='tag {TAGC[x['tag']]}'>{x['tag']}</span></li>" for x in w['context'])+"</ul>"
+    return f"""<details class=why><summary>Why: {e(label(t))}</summary>
+<h4>1. Rule</h4>{hold}{('<div class=tw><table>'+rows+'</table></div>') if rows else ''}
+<h4>2. Track record</h4>{tr}<p class=note>Simulated from daily closes with the v3 exits (stop {e(str(RU_stop))}%, target +{e(str(RU_tgt))}%, break-even, time stop); current index members only, so results are flattered.</p>
+<h4>3. Context</h4>{ctx}
+<h4>4. News</h4>{news_for(t)}
+<p><b>{e(w['summary'])}</b> Guidance only, not advice.</p></details>"""
 def build(guest):
     HOLD=set(R["holdings"]) if guest else set()
+    setups_=[r for r in R["setups"] if r["ticker"] not in HOLD]
+    watch_=[w for w in watch if w["ticker"] not in HOLD]
+    sig_cards="".join(card(r["ticker"]) for r in setups_)
+    watch_cards="".join(card(w["ticker"]) for w in watch_)
+    hold_cards="" if guest else "".join(card(t) for t in R["holdings"])
     cyc_=[c for c in cyc if c["ticker"] not in HOLD]
     news_=news_g if guest else news
     edg_=edg_g if guest else edg
@@ -48,7 +93,7 @@ body{{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0;padding:12px;ma
 .light{{background:{col};color:#fff;border-radius:12px;padding:14px;margin:8px 0}} .light b{{font-size:26px}}
 h2{{margin:22px 0 6px;font-size:18px;border-bottom:1px solid #ddd}} img{{width:100%;height:auto;border:1px solid #eee;border-radius:8px;background:#fff}}
 .tw{{overflow-x:auto}} table{{border-collapse:collapse;font-size:13px;width:100%;background:#fff}} td,th{{border:1px solid #e3e3e3;padding:4px 6px;white-space:nowrap;text-align:left}} th{{background:#f0f0f0}}
-.src{{color:#777;font-size:12px}} .tag{{font-size:11px;padding:1px 5px;border-radius:6px}} .ok{{background:#d7f5dd}} .no{{background:#fde2e1}} .note{{color:#555;font-size:13px}}
+.src{{color:#777;font-size:12px}} .tag{{font-size:11px;padding:1px 5px;border-radius:6px}} .ok{{background:#d7f5dd}} .no{{background:#fde2e1}} .note{{color:#555;font-size:13px}} details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:6px 0;padding:6px 10px}} details.why summary{{cursor:pointer;font-weight:600;padding:4px 0}} details.why h4{{margin:10px 0 4px;font-size:14px}} td.ok{{background:#d7f5dd}} td.no{{background:#fde2e1}} td.nt,.nt{{background:#eee}} details.why ul{{padding-left:18px;margin:4px 0}}
 </style></head><body>
 <h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>
 <div class=note>Run {e(R['run_at'])} · price data to US close {e(R['data_date'])} (≈ {e(R['data_date'])} 23:00 Helsinki) · last heartbeat {e(hb['last_run'])} · general guidance only, no orders</div>
@@ -57,9 +102,9 @@ Verdict: {'<b>No new trades.</b> RED allows the dip slot only; setups below are 
 <img src=market.png alt="QQQ and SPY charts">
 <h2>Setups that passed trend + pullback (watchlist under RED)</h2>
 {'' if guest else acct_note}
-{table(R['setups'],setup_cols)}
-{'' if guest else hold_html}
-<h2>Watchlist</h2>{table(watch,watch_cols)}
+{table(setups_,setup_cols)}{sig_cards}
+{'' if guest else hold_html+hold_cards}
+<h2>Watchlist</h2>{table(watch_,watch_cols)}{watch_cards}
 {'' if guest else '<img src=holdings.png alt=holdings>'}
 <h2>Verified news</h2>{news_}{('<h3>Latest SEC filings (8-K/10-Q/10-K)</h3><ul>'+edg_+'</ul>') if edg_ else ''}<div class=note>Kept only allow-listed sources (Reuters wires, SEC, company IR). Excluded: {e(', '.join(N.get('excluded_not_allowlisted',[])))}.</div>
 <h2>Backtest, last 5 years ({e(bt['period'])})</h2><img src=backtest.png alt=backtest>

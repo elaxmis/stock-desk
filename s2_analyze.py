@@ -271,6 +271,102 @@ R['alerts']={'generated':now(),'slot':os.environ.get('RUN_SLOT','local'),'quiet_
   'held_for_quiet_hours':[a['msg'] for a in al if a not in send],'dropped_over_cap':[a['msg'] for a in send[3:]],'items':al}
 json.dump(R['alerts'],open(f"{ROOT}/alerts.json","w"),indent=1)
 json.dump({'light':light,'date':today,'alerted':sent,'lt200':{**lt_prev,**lt_now}},open(state_f,"w"))
+# ---- why cards (computed data only)
+tw=time.time()
+SIGALL=(TT&PB).values; VAL=cc.values; NIDX=cc.index; COLS=list(cc.columns)
+def outcomes(j):
+    v_=VAL[:,j]; idx=np.where(SIGALL[:,j])[0]; out=[]; free=-1
+    for i in idx:
+        if i<=free or np.isnan(v_[i]): continue
+        en=v_[i]; stp=en*(1+RU['stop_pct']/100); mae=0.0; k=i; r=0.0
+        for k in range(i+1,min(i+250,len(v_))):
+            x=v_[k]
+            if np.isnan(x): continue
+            r=x/en-1; mae=min(mae,r)
+            if r>=RU['breakeven_after_pct']/100: stp=max(stp,en)
+            if x<=stp or r>=RU['target_pct']/100 or (k-i>=RU['time_stop_days'] and r<0.05): break
+        if k==i: continue
+        out.append((r,k-i,mae)); free=k
+    return out
+ALLOUT={t:outcomes(j) for j,t in enumerate(COLS)}
+def stats(lst,since=None):
+    if len(lst)<5: return {'n':len(lst),'enough':False,'since':since}
+    a=np.array(lst)
+    return {'n':len(a),'enough':True,'win_rate_pct':round((a[:,0]>0).mean()*100,1),'avg_return_pct':round(a[:,0].mean()*100,1),
+            'worst_drawdown_pct':round(a[:,2].min()*100,1),'median_hold_days':int(np.median(a[:,1])),'since':since}
+UNI=stats([o for l in ALLOUT.values() for o in l],str(NIDX[0].date()))
+mon=data_date.month
+def month_seas(t):
+    try:
+        m=px[t].Close.dropna().resample('ME').last().pct_change().dropna(); m=m[m.index.month==mon]
+        if len(m)<3: return None
+        return {'avg_pct':round(m.mean()*100,2),'hit_pct':round((m>0).mean()*100,0),'years':len(m)}
+    except Exception: return None
+def tag_light(): return {'GREEN':'supports','YELLOW':'neutral','RED':'against'}[light]
+def tag_seas(s_):
+    if not s_: return 'neutral'
+    return 'supports' if s_['avg_pct']>0 and s_['hit_pct']>=55 else ('against' if s_['avg_pct']<0 and s_['hit_pct']<45 else 'neutral')
+def tag_phase(p): return 'supports' if p in ('early up','late up') else ('against' if p in ('topping','down') else 'neutral')
+def f2(x): return None if x is None or (isinstance(x,float) and np.isnan(x)) else round(float(x),2)
+def conditions(t):
+    if t not in c.columns: return None
+    L_=lambda df: f2(df[t].iloc[-1])
+    px0=L_(c); a50,a150,a200=L_(s50),L_(s150),L_(s200); a200p=f2(s200[t].iloc[-22]); a20=L_(s20)
+    h52,l52=f2(hi52[t]),f2(lo52[t]); rk=f2(m6rank.get(t)); prev=f2(c[t].iloc[-2])
+    vol50=f2(v[t].iloc[-50:].mean()); vl=f2(v[t].iloc[-1])
+    def cnd(name,val,ok): return {'name':name,'value':val,'pass':None if ok is None else bool(ok)}
+    ok=lambda *xs: None if any(x is None for x in xs) else True
+    T=[cnd('Price above 50-day MA',f"{px0} vs {a50}",ok(px0,a50) and px0>a50),
+       cnd('Price above 150-day MA',f"{px0} vs {a150}",ok(px0,a150) and px0>a150),
+       cnd('Price above 200-day MA',f"{px0} vs {a200}",ok(px0,a200) and px0>a200),
+       cnd('50-day > 150-day > 200-day',f"{a50} / {a150} / {a200}",ok(a50,a150,a200) and a50>a150>a200),
+       cnd('200-day MA rising over 1 month',f"{a200p} -> {a200}" + (f" ({(a200/a200p-1)*100:+.2f}%)" if ok(a200,a200p) else ''),ok(a200,a200p) and a200>a200p),
+       cnd('Within 25% of 52-week high',f"{(px0/h52-1)*100:+.1f}% from {h52}" if ok(px0,h52) else None,ok(px0,h52) and px0>=0.75*h52),
+       cnd('At least 30% above 52-week low',f"{(px0/l52-1)*100:+.1f}% from {l52}" if ok(px0,l52) else None,ok(px0,l52) and px0>=1.3*l52),
+       cnd('6-month return in top 30% of universe',f"percentile {rk*100:.0f}" if rk is not None else None,ok(rk) and rk>=0.7)]
+    P=[cnd('Within 1% of 20-day MA',f"{(px0/a20-1)*100:+.2f}% vs {a20}" if ok(px0,a20) else None,ok(px0,a20) and abs(px0/a20-1)<=0.01),
+       cnd('Close above 20-day MA',f"{px0} vs {a20}",ok(px0,a20) and px0>a20),
+       cnd('Close above prior close',f"{px0} vs {prev}",ok(px0,prev) and px0>prev),
+       cnd('20-day MA above 50-day MA',f"{a20} vs {a50}",ok(a20,a50) and a20>a50)]
+    info=[{'name':'Distance to 50-day MA (info)','value':f"{(px0/a50-1)*100:+.1f}%" if ok(px0,a50) else None},
+          {'name':'Volume vs 50-day average (info)','value':f"{vl/vol50:.2f}x" if ok(vl,vol50) and vol50 else None}]
+    return {'trend':T,'pullback':P,'info':info}
+def lt200_history(t):
+    x=px[t].Close.dropna(); m=x.rolling(200).mean(); below=(x<m)&m.notna()
+    cross=np.where((below & ~below.shift(1,fill_value=False)).values)[0]; xv=x.values; bv=below.values; out=[]
+    for i in cross[:-1] if len(cross) and bv[-1] else cross:
+        j=next((k for k in range(i+1,len(bv)) if not bv[k]),None)
+        r60=xv[i+60]/xv[i]-1 if i+60<len(xv) else None
+        out.append(((j-i) if j else None, r60))
+    if len(out)<5: return {'n':len(out),'enough':False,'since':str(x.index[0].date())}
+    d_=[a for a,_ in out if a is not None]; r_=[b for _,b in out if b is not None]
+    return {'n':len(out),'enough':True,'median_days_below':int(np.median(d_)) if d_ else None,'avg_60d_return_pct':round(np.mean(r_)*100,1) if r_ else None,
+            'pct_60d_positive':round(np.mean(np.array(r_)>0)*100,0) if r_ else None,'since':str(x.index[0].date())}
+WHY={}
+card_t=list(dict.fromkeys([r['ticker'] for r in rows]+list(wv)+list(hv)))
+for t in card_t:
+    ph=cyc.get(t) or (phase(px[t].Close) if t in px else {}); cyc.setdefault(t,{**ph,'fft_days':fft_cycle(px[t].Close) if t in px else None})
+    ms=month_seas(t); kind='holding' if t in hv else ('watchlist' if t in wv else 'setup')
+    w={'ticker':t,'kind':kind,'conditions':conditions(t),'track_ticker':stats(ALLOUT.get(t,[]),str(max(px[t].index[0],NIDX[0]).date()) if t in px else None),'track_universe':UNI,
+       'context':[{'factor':f'Market traffic light {light}','tag':tag_light()},
+                  {'factor':(f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mon-1]} seasonality: avg {ms['avg_pct']:+.2f}%, up {ms['hit_pct']:.0f}% of {ms['years']} years") if ms else 'Month seasonality: not enough history','tag':tag_seas(ms)},
+                  {'factor':f"Cycle phase: {ph.get('phase','n/a')} ({ph.get('days','?')} days; FFT ~{cyc[t].get('fft_days') or 'n/a'} trading days)",'tag':tag_phase(ph.get('phase'))}]}
+    if t in hv:
+        h=hv[t]; w['holding']={k:h.get(k) for k in ('rule','close','cost_usd','pnl_pct','stop','target','stop_mode','status','to_stop_pct','to_target_pct')}
+        if h.get('rule')=='long_term_200dma': w['track_rule']=lt200_history(t)
+    ttp=all(x_['pass'] for x_ in (w['conditions'] or {}).get('trend',[{'pass':False}]))
+    pbp=all(x_['pass'] for x_ in (w['conditions'] or {}).get('pullback',[{'pass':False}]))
+    tr=w['track_ticker']; trs=(f"past v3 signals on {label(t)} won {tr['win_rate_pct']}% (n={tr['n']}, avg {tr['avg_return_pct']:+.1f}%)" if tr['enough'] else f"{label(t)} has too few past v3 signals ({tr['n']}) to judge")
+    if kind=='holding':
+        h=hv[t]
+        if h.get('rule')=='long_term_200dma': summ=f"{label(t)} is held under the long-term rule and is {h['status'].split(' is ')[-1].split(';')[0]}; no swing stop applies."
+        else: summ=f"{label(t)} is {h['pnl_pct']:+.1f}% vs cost with stop {h['stop']} ({h['stop_mode']}); status: {h['status']}."
+    else:
+        gate='the RED market light blocks new entries' if light=='RED' else f"the {light} light allows entries"
+        summ=f"{label(t)} {'passes' if ttp else 'fails'} the trend template and {'passes' if pbp else 'fails'} the pullback rule; {gate}; {trs}."
+    w['summary']=summ; WHY[t]=w
+R['why']=WHY; R['why_universe']=UNI
+log(f"why cards {len(WHY)} in {time.time()-tw:.1f}s (universe v3 signals since {UNI.get('since')}: n={UNI['n']})")
 # ---- charts
 plt.rcParams.update({'figure.dpi':110,'font.size':9})
 fig,ax=plt.subplots(2,1,figsize=(7,6),sharex=True)
