@@ -54,12 +54,15 @@ def fetch(lst,period):
                     except Exception: x=None
                 if x is None or len(x)==0: fail.append(s); continue
             x.index=pd.to_datetime(x.index); x.index=(x.index.tz_localize(None) if x.index.tz is not None else x.index).normalize()
+            x=x[x['Close'].notna()]   # Yahoo sometimes returns a row with no close; never let it overwrite a cached close
+            if len(x)==0: fail.append(s); continue
             if os.path.exists(path(s)):
                 o=pd.read_parquet(path(s)); o.index=pd.to_datetime(o.index); o.index=(o.index.tz_localize(None) if o.index.tz is not None else o.index).normalize(); com=o.index.intersection(x.index)
                 if len(com) and (o.Close.reindex(com)/x.Close.reindex(com)-1).abs().median()>0.005:
                     try:  # split/dividend re-adjustment: refetch full history
                         x=yf.Ticker(s).history(period='max',auto_adjust=True)[['Open','High','Low','Close','Volume']]
                         x.index=pd.to_datetime(x.index); x.index=(x.index.tz_localize(None) if x.index.tz is not None else x.index).normalize(); log(f"{s}: re-adjusted, full refetch")
+                        x=x[x['Close'].notna()]; x=pd.concat([x,o[o.index>x.index.max()]]).sort_index()
                     except Exception: pass
                 else: x=pd.concat([o[~o.index.isin(x.index)],x]).sort_index()
             if len(x)<5: fail.append(s); continue
