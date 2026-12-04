@@ -1,0 +1,18 @@
+# data, results and logs stay out of git (cached in Actions instead)
+data/
+*.parquet
+*.pkl
+results.json
+alerts.json
+news.json
+state.json
+heartbeat.json
+run.log
+*.log
+dashboard/
+.ran-marker
+__pycache__/
+.venv/
+.env
+*.token
+secrets*

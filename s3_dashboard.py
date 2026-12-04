@@ -1,0 +1,58 @@
+import json, html, os
+from common import log, ROOT
+R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json")); N=json.load(open(f"{ROOT}/news.json")) if os.path.exists(f"{ROOT}/news.json") else {'items':{}}
+NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
+DL=json.load(open(f"{ROOT}/data/download.json")); hb=json.load(open(f"{ROOT}/data/heartbeat.json"))
+e=html.escape; L=R['light']; col={'GREEN':'#1a7f37','YELLOW':'#b8860b','RED':'#c62828'}[L['today']]
+def table(rows,cols,hdr=None):
+    h="".join(f"<th>{e(c if not hdr else hdr[i])}</th>" for i,c in enumerate(cols))
+    b="".join("<tr>"+"".join(f"<td>{e(str(r.get(c,'')) if r.get(c) is not None else '–')}</td>" for c in cols)+"</tr>" for r in rows)
+    return f"<div class=tw><table><tr>{h}</tr>{b}</table></div>"
+fx=R['fx']; bt=R['backtest']
+btrows=[{'strategy':k,**v} for k,v in bt.items() if isinstance(v,dict)]
+hold=[{**{x:v.get(x) for x in ['ticker','shares','cost_usd','close','pnl_pct','pnl_usd','value_usd','value_eur','value_inr','stop','to_stop_pct','target','to_target_pct','stop_mode','status','earnings']},'phase':(v.get('cycle') or {}).get('phase')} for k,v in R['holdings'].items()]
+PT=R['portfolio_total']; fxn=" ".join(v['fx_note'] for v in R['holdings'].values() if v.get('fx_note'))
+watch=list(R.get('watchlist',{}).values())
+edg="".join(f"<li><a href='{e(i['url'])}'>{e(t)} {e(i['form'])}: {e(i['title'])}</a> <span class=src>SEC EDGAR · {e(i['date'])}</span> <span class='tag ok'>verified</span></li>" for t,lst in NE.get('items',{}).items() for i in lst)
+cyc=[{'ticker':k,**v} for k,v in R['cycles'].items()]
+reg=[]
+for k in ['SPY','QQQ']:
+    for b in R['regimes'][k]['bears']: reg.append({'index':k,**b})
+news=""
+for t,v in N['items'].items():
+    li="".join(f"<li><a href='{e(n['url'])}'>{e(n['title'])}</a> <span class=src>{e(n['source'])} · {e(n['date'])}</span> <span class='tag {'ok' if n['tag']=='verified' else 'no'}'>{e(n['tag'])}</span></li>" for n in v['news'])
+    news+=f"<h3>{e(t)}</h3><p><b>Bull:</b> {e(v['bull'])}<br><b>Bear:</b> {e(v['bear'])}</p><ul>{li}</ul>"
+mo={int(k):v for k,v in R['seasonality']['SPY'].items()}; dec=mo[12]
+alerts_html="".join(f"<li>{e(a['msg'])} <span class=src>({e(a['priority'])})</span></li>" for a in A['items'])
+page=f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<meta name=apple-mobile-web-app-capable content=yes><title>Stock desk – dry run</title><style>
+body{{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0;padding:12px;max-width:900px;margin:auto;color:#222;background:#fafafa}}
+.light{{background:{col};color:#fff;border-radius:12px;padding:14px;margin:8px 0}} .light b{{font-size:26px}}
+h2{{margin:22px 0 6px;font-size:18px;border-bottom:1px solid #ddd}} img{{width:100%;height:auto;border:1px solid #eee;border-radius:8px;background:#fff}}
+.tw{{overflow-x:auto}} table{{border-collapse:collapse;font-size:13px;width:100%;background:#fff}} td,th{{border:1px solid #e3e3e3;padding:4px 6px;white-space:nowrap;text-align:left}} th{{background:#f0f0f0}}
+.src{{color:#777;font-size:12px}} .tag{{font-size:11px;padding:1px 5px;border-radius:6px}} .ok{{background:#d7f5dd}} .no{{background:#fde2e1}} .note{{color:#555;font-size:13px}}
+</style></head><body>
+<h1 style="font-size:20px">Stock desk · DRY RUN</h1>
+<div class=note>Run {e(R['run_at'])} · price data to US close {e(R['data_date'])} (≈ {e(R['data_date'])} 23:00 Helsinki) · last heartbeat {e(hb['last_run'])} · general guidance only, no orders</div>
+<div class=light><b>{L['today']}</b> — QQQ {L['QQQ']} vs 50-day {L['QQQ_sma50']} (20-day {L['QQQ_sma20']}); SPY {L['SPY']} vs 50-day {L['SPY_sma50']}; VIX {L['VIX']}.<br>
+Verdict: {'<b>No new trades.</b> RED allows the dip slot only; setups below are watchlist only.' if L['today']=='RED' else ('<b>Up to 3 positions at half size.</b>' if L['today']=='YELLOW' else '<b>Up to 5 positions.</b>')}</div>
+<img src=market.png alt="QQQ and SPY">
+<h2>Setups that passed trend + pullback (watchlist under RED)</h2>
+<div class=note>Account $20,000 · risk $200/trade · max $4,000/position · ECB {e(str(fx['ecb_date']))}: $1 = €{fx['USD_EUR']} = ₹{fx['USD_INR']}</div>
+{table(R['setups'],['ticker','sector','entry','stop','target','shares','usd','eur','inr','risk_usd','factor','earnings','status'])}
+<h2>Your holdings</h2>{table(hold,list(hold[0].keys()))}
+<div class=note>Total value ${PT['value_usd']:,} (€{PT['value_eur']:,}, ₹{PT['value_inr']:,}); P&L ${PT['pnl_usd']:,}; {PT['invested_pct_of_account']}% of the $20k account. {e(fxn)}. Rules from portfolio.yml: stop −7.5%, target +15%, break-even after +7%, trailing 10% below high once past target.</div>
+<h2>Watchlist</h2>{table(watch,['ticker','close','valid_entry','blocked_by','entry','stop','target','shares','usd','factor','rsi','earnings','phase'])}
+<img src=holdings.png alt=holdings>
+<h2>Verified news</h2>{news}{('<h3>Latest SEC filings (8-K/10-Q/10-K)</h3><ul>'+edg+'</ul>') if edg else ''}<div class=note>Kept only allow-listed sources (Reuters wires, SEC, company IR). Excluded: {e(', '.join(N.get('excluded_not_allowlisted',[])))}.</div>
+<h2>Backtest, last 5 years ({e(bt['period'])})</h2><img src=backtest.png alt=backtest>
+{table(btrows,['strategy','total_return_pct','cagr_pct','max_dd_pct','trades','win_rate_pct','avg_win_pct','avg_loss_pct'])}<div class=note>{e(bt['caveats'])}</div>
+<h2>Cycles</h2><div class=note>SPY now {R['regimes']['SPY']['current']['from_peak_pct']}% from its peak, QQQ {R['regimes']['QQQ']['current']['from_peak_pct']}%. Average bear (≥20% drop) took {R['regimes']['SPY']['avg_bear_days']} days on SPY and {R['regimes']['QQQ']['avg_bear_days']} on QQQ. December: SPY average {dec['avg_pct']}%, up in {int(dec['pos_pct'])}% of years. 2026 is a midterm year (SPY average {R['election_cycle_SPY']['midterm']['avg_pct']}%), and pre-election years average {R['election_cycle_SPY']['pre-election']['avg_pct']}%.</div>
+{table(reg,['index','peak','trough','depth_pct','down_days','recovered','recovery_days'])}
+<img src=seasonality.png alt=seasonality>
+{table(cyc,['ticker','phase','days','median_regime_days','fft_days','history_since'],['ticker','phase','days in phase','median phase length','FFT cycle (trading days)','history since'])}
+<div class=note>Phase is based on the 50/200-day cross. FFT peaks bunch near the 500-day band limit, which means a weak or no regular cycle. Treat it as one vote only.</div>
+<h2>Alerts this run</h2><div class=note>Merged message: {e(A.get('merged_message') or 'nothing to send')} · quiet hours: {A['quiet_hours_now']} · sent only by CI when NTFY_TOPIC is set</div><ul>{alerts_html}</ul>
+<h2>Run stats</h2><div class=note>Slot {e(A.get('slot',''))}. Prices updated for {DL['ok']} tickers ({DL.get('new_full_history',0)} full-history downloads), failed: {e(', '.join(DL['fail'])) or 'none'}. Shortlist {len(R.get('shortlist',[]))} (2+ signals agree). Analysis {R['runtime_s']}s.</div>
+</body></html>"""
+open(f"{ROOT}/dashboard/index.html","w").write(page); log("dashboard written")

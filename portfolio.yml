@@ -1,0 +1,36 @@
+# Portfolio config for the stock desk. Edit when positions change. No orders are ever placed.
+account:
+  size_usd: 20000
+  base_currency: USD
+  show_currencies: [EUR, INR]   # converted at the day's ECB reference rate
+  risk_per_trade_pct: 1.0
+  max_position_usd: 4000
+  max_invested_pct: 70
+
+rules:
+  stop_pct: -7.5            # initial stop below cost
+  target_pct: 15            # target above cost
+  breakeven_after_pct: 7    # move stop to cost once up this much
+  trail_pct: 10             # after target: sell half (suggestion) and trail the rest this far below the high since purchase
+  time_stop_days: 30        # informational only for holdings
+
+holdings:
+  - ticker: NVDA
+    shares: 80
+    cost: 107.00
+    cost_currency: EUR       # converted to USD with the ECB rate on the purchase date
+    purchase_date: 2024-05-15  # "May 2024" - exact day unknown, mid-month assumed
+  - ticker: ANT
+    shares: 13
+    cost: 83.00
+    cost_currency: USD
+    purchase_date: 2026-11-19  # IPO price
+  - ticker: ARM
+    shares: 10
+    cost: 172.50
+    cost_currency: USD
+    purchase_date: null
+
+watchlist:
+  - ticker: AMD
+    note: wants to invest; alert when the v3 entry is valid (trend template + pullback + light not RED + no earnings within 5 trading days)
