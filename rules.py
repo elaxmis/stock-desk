@@ -43,6 +43,15 @@ class Cfg:
     repeat_target_pct: float=5.0   #   worked = +5% (or back to the prior 20-day high) before the stop (tighter of 2x ATR and -7.5%)
     near_high_exclude: bool=False  # skip setups closing within near_high_pct of the 52-week closing high
     near_high_pct: float=3.0
+    news_filter: bool=True         # news check on setup candidates (RULES.md 4.3): 'bad' news blocks, negative -news_penalty, positive +news_bonus
+    news_lookback_tdays: int=3     #   headlines from the last 3 trading sessions (weekend news included)
+    news_penalty: float=30.0
+    news_bonus: float=10.0
+    news_check_top: int=25         #   only the shown candidates are checked (keeps runs fast)
+    news_proxy_filter: bool=False  # free price/volume stand-in for news-driven drops (backtested, RULES.md 4.3)
+    news_proxy_gap_pct: float=5.0  #   skip if, in the news_proxy_days sessions before the signal, a day opened > 5% below the prior close
+    news_proxy_vol_mult: float=3.0 #   or closed down on volume > 3x its 50-day average
+    news_proxy_days: int=5
     @staticmethod
     def from_yaml(P):
         a=P.get('account',{}); r=P.get('swing_rules',{})
@@ -51,7 +60,8 @@ class Cfg:
         c.max_position_pct=float(a.get('max_position_eur',2000))/c.account_eur*100; c.max_invested_pct=float(a.get('max_invested_pct',c.max_invested_pct))
         c.max_open_risk_pct=float(a.get('max_open_risk_pct',c.max_open_risk_pct))
         for k in ('sector_cap','entry','dip_entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume','red_mode','red_invested_pct','share_decimals',
-                  'repeat_filter','repeat_min_worked','repeat_lookback','repeat_gap','repeat_target_pct','near_high_exclude','near_high_pct'):
+                  'repeat_filter','repeat_min_worked','repeat_lookback','repeat_gap','repeat_target_pct','near_high_exclude','near_high_pct',
+                  'news_filter','news_lookback_tdays','news_penalty','news_bonus','news_check_top','news_proxy_filter','news_proxy_gap_pct','news_proxy_vol_mult','news_proxy_days'):
             if k not in r: continue
             v=r[k]; t=type(getattr(c,k))
             if t is bool and isinstance(v,str): v=v.strip().lower() in ('1','true','yes','on')
@@ -150,6 +160,25 @@ def rank_score(strong,n_worked,total,factor,close,hi52):
     f=float(factor) if factor is not None and np.isfinite(factor) else 0.0
     room=(1-close/hi52) if (hi52 is not None and np.isfinite(hi52) and hi52>0) else 0.0
     return (100.0 if strong else 0.0)+40*min(n_worked,3)/3+20*rate+30*f/100+10*min(max(room,0.0),0.15)/0.15
+
+def news_proxy(O,C,V,cfg):
+    """Free stand-in for a news-driven drop (RULES.md 4.3), bool frame: True on day t if any of the cfg.news_proxy_days sessions
+    before t opened more than news_proxy_gap_pct% below the prior close, or closed down on volume over news_proxy_vol_mult x
+    the prior 50-day average volume. Uses only data known at t's close (same in the live run and the backtest)."""
+    pc=C.shift(1); gap=(O/pc-1)<=-cfg.news_proxy_gap_pct/100
+    va=V.shift(1).rolling(50,min_periods=20).mean(); spike=(C<pc)&(V>=cfg.news_proxy_vol_mult*va)
+    ev=(gap|spike).astype(float)
+    return ev.shift(1).rolling(cfg.news_proxy_days,min_periods=1).max().fillna(0)>0
+
+def apply_news(c,news,cfg):
+    """Fold a news summary (news.summarize) into one ranked candidate dict: 'bad' -> filter_block (allocation skips it and the
+    capital moves to the next rank), negative/positive -> score -/+ (RULES.md 4.3). An earlier filter block is kept."""
+    c=dict(c); tag=(news or {}).get('tag','unchecked'); c['news_tag']=tag
+    if not cfg.news_filter or tag=='unchecked': return c
+    if tag=='bad':
+        if not c.get('filter_block'): c['filter_block']='bad news: '+str(news.get('reason'))
+    else: c['score']=round(c.get('score',0.0)+{'negative':-cfg.news_penalty,'positive':cfg.news_bonus}.get(tag,0.0),1)
+    return c
 
 def rank_order(cands):
     """Sort setups best-first by 'score' (filter-blocked ones last; an exact tie goes to the STRONG one) and number them: c['rank'] = 1, 2, ..."""

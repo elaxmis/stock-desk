@@ -69,14 +69,21 @@ def card(t,guest):
 <h4>3. Context</h4>{ctx}
 <h4>4. News</h4>{news_for(t)}
 <p><b>{e(w['summary'])}</b> Guidance only, not advice.</p></details>"""
-GUEST_STATUS=lambda s: s if s.startswith(('PENDING','BLOCKED: earnings','BLOCKED: RED light','BLOCKED: repeat filter','BLOCKED: within')) else 'signal'   # caps and limits depend on holdings: hidden
+GUEST_STATUS=lambda s: s if s.startswith(('PENDING','BLOCKED: earnings','BLOCKED: RED light','BLOCKED: repeat filter','BLOCKED: within','BLOCKED: bad news','BLOCKED: news-driven')) else 'signal'   # caps and limits depend on holdings: hidden
 def build(guest):
     HOLD=set(R['holdings'])|set(R.get('long_term',{})) if guest else set()
     setups=GV.ranked([dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD])   # guest: renumbered after removing held names
     if guest: setups=[dict(r,status=GUEST_STATUS(r['status'])) for r in setups]
+    setups=[dict(r,news=GV.news_cell(r)) for r in setups]
     scol=["ticker","sector","rule","entry","stop","stop_pct","first_profit","agree","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop_pct","eur","shares","risk_eur","first_profit","agree","earnings","status"]
     shdr=["ticker","sector","rule","entry","stop","stop %","first profit","rules agreeing","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop %","size €","shares","risk €","first profit","rules agreeing","earnings","status"]
-    scol=['rank_label','flag']+scol[:3]+['repeats']+scol[3:]; shdr=['rank','']+shdr[:3]+['repeats worked/counted (6 months)']+shdr[3:]
+    scol=['rank_label','flag']+scol[:3]+['repeats']+scol[3:-1]+['news','status']; shdr=['rank','']+shdr[:3]+['repeats worked/counted (6 months)']+shdr[3:-1]+['news (last %d trading days)'%R.get('news',{}).get('lookback_tdays',3),'status']
+    NWS=R.get('news',{}); HOLDS=(R['holdings'],R.get('long_term',{}))
+    news_html=(f"<h3>News on the ranked setups</h3><div class=note>Sources: {e(NWS.get('sources',''))}; opinion and promo headlines ignored. "
+               f"Bad news (guidance cut, downgrade, probe, restatement, CEO/CFO exit, share offering, FDA rejection, recall, bankruptcy, customer loss, hack, delisting) blocks the setup and the capital goes to the next rank; "
+               f"negative news -{NWS.get('penalty',30):g} points, positive +{NWS.get('bonus',10):g}. Window since {e(str(NWS.get('since_utc')))}. Keyword rules, so read the headline yourself.</div>"
+               +GV.news_list(setups,guest,*HOLDS,name,label)) if NWS.get('enabled') else ''
+    mkt_banner=GV.market_banner(NWS.get('market'),guest,*HOLDS,name)
     rank_note=f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} Repeats: earlier rule-D setups in the last 126 trading days, at least 10 days apart; 'worked' = +5% or back to the prior 20-day high before the stop.</div>"
     watch=[w for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
     wcol=["ticker","close","in_uptrend","valid_entry","blocked_by","stop","factor","rsi","earnings","phase"]+([] if guest else ["eur","shares"])
@@ -103,7 +110,7 @@ def build(guest):
     ali="".join(f"<li>{e(a['msg'])} <span class=src>({e(a['priority'])})</span></li>" for a in A['items'])
     alerts_html="" if guest else f"<h2>Alerts this run</h2><div class=note>Merged message: {e(A.get('merged_message') or 'nothing to send')} · quiet hours: {A['quiet_hours_now']} · sent only by CI when NTFY_TOPIC is set</div><ul>{ali}</ul>"
     swing=f"""{banner}<div class=light><b>{L['today']}</b>{' (pending close)' if not FINAL else ''} — {e(label('QQQ'))} {L['QQQ']} vs 50-day {L['QQQ_sma50']} (20-day {L['QQQ_sma20']}); {e(label('SPY'))} {L['SPY']} vs 50-day {L['SPY_sma50']}; VIX {L['VIX']}.<br>Verdict: {verdict}</div>
-{GV.strong_banner(setups,L['today'],guest,label,SZ.get('red_rule_text'))}<h2>Setups today, ranked</h2>{rank_note}{acct}{book}{table(setups,scol,shdr)}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
+{mkt_banner}{GV.strong_banner(setups,L['today'],guest,label,SZ.get('red_rule_text'))}<h2>Setups today, ranked</h2>{rank_note}{acct}{book}{table(setups,scol,shdr)}{news_html}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
 <h2>Sector heat map</h2>{table(R.get('sectors',[]),['sector','names','w1_pct','m1_pct','above_50d_pct','in_uptrend_pct','setups_today','setups_5d'],['sector','liquid names','1-week median %','1-month median %','% above 50-day','% in uptrend','setups today','setups last 5 days'],heat)}
 <h2>Top names per sector (in uptrend, by factor score)</h2>{table(secw,['sector','ticker','close','factor','rsi','m6_pct','w1_pct','setup'],['sector','ticker','close','factor','RSI','6-month %','1-week %','setup today'])}
 <h2>Candidates per rule</h2>{table(rc,['rule','today','last_5_sessions','per_week_last_20'],['rule','today','last 5 sessions','per week (last 20 sessions)'])}<div class=note>A = baseline strict rules; B mild dip; C medium dip; D = B or C; _rsi2 / _rsi14 = with the oversold filter. Live: {e(SZ['entry_rule'])}.</div>

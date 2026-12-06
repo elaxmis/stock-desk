@@ -21,6 +21,12 @@ on the owner dashboard, the guest view and in alerts, and capital is allocated i
 the 52-week-high exclusion (4.1) are built and shown on every setup but are **off**: in the 10-year test each lowered
 return per unit of drawdown in both periods (see "REPEAT filter, 52-week-high exclusion and ranking" in results/backtest.md).
 
+**News check (6 Dec 2026):** the top 25 setup candidates are checked against headlines from the last 3 trading days
+(4.3). Material bad news blocks a setup and the capital moves to the next rank; mildly negative news costs 30 ranking
+points, clearly positive news adds 10; a market-wide warning banner shows on big macro bad news. It cannot be
+backtested (no free historical headlines); a price/volume proxy for news-driven drops was tested and is **off** because
+it lowered return and return/drawdown in both periods (results/backtest.md, "News check and the news proxy").
+
 ## 1. Scope
 
 - **Swing trades only.** Long-term holdings (`rule: long_term_200dma`, today NVDA) are never sized, capped or stopped by
@@ -82,6 +88,41 @@ Trend filter (both B and C): price above the 200-day, 50-day above the 200-day, 
 - Tested: versus the old factor order it cut the 10-year max drawdown from -20.0% to -13.8% and lifted 10-year CAGR from
   2.9% to 4.5%, but the last 3 years returned 6.7% a year instead of 14.9%. Rank buckets are not cleanly monotonic, so
   treat the order as a tie-breaker, not a proven edge.
+
+### 4.3 News check (live; `swing_rules.news_filter`)
+
+- **Who:** only the best `news_check_top` (25) ranked candidates, so runs stay fast. Each ticker is fetched at most once a
+  day (cache `data/news_cache.json`).
+- **Sources (free, no keys):** Yahoo Finance and Nasdaq ticker RSS, kept only when the article link is on an allow-listed
+  publisher domain (Yahoo Finance, Nasdaq, Reuters, AP, CNBC, MarketWatch, WSJ, Barron's, Bloomberg, FT, Investor's
+  Business Daily, Business Wire, PR Newswire, GlobeNewswire, SEC); Zacks, Motley Fool, InvestorPlace, MarketBeat, Benzinga
+  and similar bylines are dropped. SEC EDGAR 8-K item codes are read too. Opinion, listicle and promo headlines ("should
+  you buy", "fair value", law-firm class-action ads, market-size reports) are ignored.
+- **Window:** headlines published since the start (New York time) of the 3rd most recent trading session
+  (`news_lookback_tdays`), weekend news included.
+- **About the company:** a headline counts only if it names the company (its name, a distinctive first word of the name,
+  or the ticker as $TICK, (TICK), NYSE:TICK or a capitalised word). Only the clause that names the company is scored, so
+  "Wells Fargo lifts Amgen, cuts Gilead" is negative for Gilead and not for Amgen.
+- **Bad news = hard block** ("BLOCKED: bad news: <reason>"): guidance cut or profit warning, analyst downgrade (or a fresh
+  Sell call), SEC/DOJ/FTC probe or major lawsuit, accounting issue or restatement, CEO/CFO sudden exit, dilutive share
+  offering, FDA rejection or failed trial, recall, bankruptcy or credit downgrade, big customer loss, hack or outage,
+  delisting; 8-K items 1.03, 1.05, 3.01, 4.02. The block flows through allocation, so the capital goes to the next rank.
+- **Negative = -30 points** (`news_penalty`): price target cut, analyst cut, shares fall, earnings miss, weakness,
+  concern, layoffs, lawsuits or probes not named above, insider selling; 8-K items 1.02, 2.06, 4.01.
+- **Positive = +10 points** (`news_bonus`): upgrade, guidance raise, buyback, price target raise, beat, FDA approval or
+  contract win. A price jump alone earns nothing. **Neutral = 0.** Worst headline wins; a failed feed is "unchecked" (no
+  change, never a block).
+- **Market warning:** a banner (owner and guest) and an ntfy alert when an allowed headline in the window reports macro
+  bad news (emergency Fed move, circuit breaker, stocks plunge/tumble/rout/sell-off, worst day, bank failure) or the data
+  show QQQ down 2.5% or more, SPY down 2% or more, or VIX above 30. Warning only: it never blocks a trade.
+- **Shown:** the news tag (bad/negative/neutral/positive), one headline with its source link and the reason for any block,
+  on the owner dashboard, the guest view (a headline naming a holding is hidden there) and in ntfy setup alerts.
+- **Not backtested:** free historical headlines are not available, so there is no honest test of this rule; it is a
+  judgement rule written down in advance. Keyword rules can misread a headline: read it yourself before buying.
+- **News proxy** (`news_proxy_filter`, **off**): skip a setup if, in the 5 sessions before the signal, a day opened more
+  than 5% below the prior close or closed down on more than 3x its 50-day average volume. Tested over the same periods it
+  lowered CAGR and CAGR/DD in both (first 7 years 2.71% vs 3.62%, last 3 years 3.34% vs 6.69%), so it stays off; each setup
+  still records whether it had such a drop.
 
 ## 5. Size and limits
 

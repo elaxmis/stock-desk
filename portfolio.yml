@@ -25,6 +25,12 @@ swing_rules:                # RULES.md explains each one; picked by the walk-for
   repeat_min_worked: 2      #   earlier rule-D setups that WORKED in the last 126 trading days (>= 10 days apart)
   near_high_exclude: false  # skip setups within near_high_pct of the 52-week high: off - lowered return/drawdown in both periods
   near_high_pct: 3
+  news_filter: true         # news check on the top setup candidates (RULES.md 4.3): bad news blocks, the capital goes to the next rank
+  news_lookback_tdays: 3    #   headlines from the last 3 trading days (Yahoo Finance + Nasdaq RSS from allow-listed publishers, SEC 8-K items)
+  news_penalty: 30          #   ranking points off for mildly negative news
+  news_bonus: 10            #   ranking points added for clearly positive news (upgrade, guidance raise, buyback)
+  news_check_top: 25        #   only the shown candidates are checked; cached per ticker per day in data/news_cache.json
+  news_proxy_filter: false  # price/volume stand-in for news-driven drops (gap down >5% or 3x-volume down day in the 5 sessions before): see results/backtest.md
 
 holdings:
   - ticker: NVDA
