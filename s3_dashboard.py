@@ -1,7 +1,8 @@
 """Static mobile dashboard: dashboard/index.html (owner) and dashboard/guest/index.html (no holdings, share counts,
-cost basis, P&L or sizes). Tabs: Swing, Long-term (owner only), Backtest, Market. Guest page is leak-checked before writing."""
+cost basis, P&L or sizes). Tabs: Swing, Long-term (guest: public 200-day rule facts only, see guest_view.py), Backtest, Market. Guest page is leak-checked before writing."""
 import json, html, os, re, shutil
 from common import log, ROOT, label, name
+import guest_view as GV
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
 N=json.load(open(f"{ROOT}/news.json")) if os.path.exists(f"{ROOT}/news.json") else {'items':{}}
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
@@ -106,7 +107,7 @@ def build(guest):
 <h2>Candidates per rule</h2>{table(rc,['rule','today','last_5_sessions','per_week_last_20'],['rule','today','last 5 sessions','per week (last 20 sessions)'])}<div class=note>A = baseline strict rules; B mild dip; C medium dip; D = B or C; _rsi2 / _rsi14 = with the oversold filter. Live: {e(SZ['entry_rule'])}.</div>
 {hold_html}
 <h2>Watchlist</h2>{table(watch,wcol)}{alerts_html}"""
-    lt=""
+    lt=GV.guest_lt(R.get('long_term',{}),table,os.path.exists(f"{ROOT}/dashboard/longterm.png")) if guest else ""
     if not guest:
         lr=list(R.get('long_term',{}).values())
         lt=f"""<h2>Long-term holdings</h2><div class=note>Separate from swing: no stops, targets or caps. Alert once on a close below the 200-day average (info once when back above). Judged on finished closes only.</div>
@@ -132,7 +133,7 @@ def build(guest):
 {table(reg,['index','peak','trough','depth_pct','down_days','recovered','recovery_days'])}<img src=seasonality.png alt=seasonality>
 {table(cyc,['ticker','phase','days','median_regime_days','fft_days','history_since'],['ticker','phase','days in phase','median phase length','FFT cycle (trading days)','history since'])}
 <h2>Run stats</h2><div class=note>Slot {e(R.get('slot',''))}. Prices updated for {DL['ok']} tickers, failed: {e(', '.join(DL['fail'][:30])) or 'none'}. Analysis {R['runtime_s']}s.</div>"""
-    tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('bt','Backtest',btab),('mk','Market',market)]
+    tabs=[('swing','Swing',swing)]+[('lt','Long-term',lt)]+[('bt','Backtest',btab),('mk','Market',market)]
     radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}><label for=t_{k}>{n}</label>" for i,(k,n,_) in enumerate(tabs))
     panes="".join(f"<section class=pane id=p_{k}>{c}</section>" for k,_,c in tabs)
     css_show=" ".join(f"#t_{k}:checked~#p_{k}{{display:block}}" for k,_,_ in tabs)
@@ -145,10 +146,10 @@ h2{{margin:22px 0 6px;font-size:18px;border-bottom:1px solid #ddd}} img{{width:1
 .tw{{overflow-x:auto}} table{{border-collapse:collapse;font-size:13px;width:100%;background:#fff}} td,th{{border:1px solid #e3e3e3;padding:4px 6px;white-space:nowrap;text-align:left}} th{{background:#f0f0f0}}
 .src{{color:#777;font-size:12px}} .tag{{font-size:11px;padding:1px 5px;border-radius:6px}} .ok{{background:#d7f5dd}} .no{{background:#fde2e1}} .note{{color:#555;font-size:13px}}
 details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:6px 0;padding:6px 10px}} details.why summary{{cursor:pointer;font-weight:600;padding:4px 0}} details.why h4{{margin:10px 0 4px;font-size:14px}} td.ok{{background:#d7f5dd}} td.no{{background:#fde2e1}} td.nt,.nt{{background:#eee}} details.why ul{{padding-left:18px;margin:4px 0}}
-input[name=tab]{{display:none}} input[name=tab]+label{{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600}}
+.lo{{float:right;margin-top:4px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;text-decoration:none;font-weight:600}} input[name=tab]{{display:none}} input[name=tab]+label{{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600}}
 input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:1px solid #ccc;padding-top:6px}} {css_show}
 </style></head><body>
-<h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>
+<a class=lo href=/logout onclick="try{{var x=new XMLHttpRequest();x.open('GET','/logout',true,'logout','logout');x.onloadend=function(){{location.href='/logout'}};x.send();return false}}catch(_){{return true}}">Log out</a><h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>
 <div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
 <div class=miss id=miss><b>Run missed.</b> The scheduled run due <span id=due></span> has not updated this page. Start one from GitHub Actions (stock-desk, Run workflow) or check the Actions log.</div>
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};
@@ -160,15 +161,8 @@ if os.path.exists(f"{ROOT}/results/equity.png"): shutil.copy(f"{ROOT}/results/eq
 G=f"{ROOT}/dashboard/guest"; shutil.rmtree(G,ignore_errors=True); os.makedirs(G)
 for f in ("market.png","backtest.png","seasonality.png"):
     if os.path.exists(f"{ROOT}/dashboard/{f}"): shutil.copy(f"{ROOT}/dashboard/{f}",f"{G}/{f}")
+if os.path.exists(f"{ROOT}/dashboard/longterm.png"): shutil.copy(f"{ROOT}/dashboard/longterm.png",f"{G}/{GV.CHART}")
 gp=build(True)
-def leak_check(page):
-    """Guest page must not contain any held ticker or company name, holdings sections, share counts, cost basis, P&L or sizes."""
-    held=list(R['holdings'])+list(R.get('long_term',{}))
-    leaks=[t for t in held if re.search(rf'(?<![A-Za-z0-9]){re.escape(t)}(?![A-Za-z0-9])',page)]
-    leaks+=[n for n in (name(t) for t in held) if n and n.lower() in page.lower()]
-    low=page.lower()
-    leaks+=[w for w in ('your holdings','your swing holdings','holdings.png','longterm.png','long-term holdings','trade tracker','swing book','<th>shares</th>','<th>cost $</th>','p&amp;l','<th>size €</th>','<th>risk €</th>','already held','incl.') if w in low]
-    return leaks
-leaks=leak_check(gp)
+leaks=GV.leak_check(gp,R['holdings'],R.get('long_term',{}),name)
 if leaks: raise SystemExit(f"guest page leak check failed: {leaks}")
 open(f"{G}/index.html","w").write(gp); log("dashboard written (full + guest), guest leak check passed")
