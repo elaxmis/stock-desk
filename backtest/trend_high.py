@@ -16,7 +16,7 @@ def set_threshold(x):
     sg=bt.D_NOHI&hmask(x); bt.SIG['D']=sg
     bt.REP_T,bt.REP_W=bt.repeat_counts(sg); bt.SCORE=bt.score(bt.REP_T,bt.REP_W)
 def job(per):
-    r=bt.sim(*LIVE,per,red='funds_strong',order='rank'); r.pop('equity',None); r.pop('trade_list',None); return per,r
+    r=bt.sim(*LIVE,per,**bt.LIVE_KW); r.pop('equity',None); r.pop('trade_list',None); return per,r
 BK=((0,10,'0-10%'),(10,20,'10-20%'),(20,35,'20-35%'),(35,1e9,'35%+'))
 def cand(per):
     """Every rule-D setup without the 52-week-high condition and without an earnings block, traded alone with the live exits."""
@@ -43,7 +43,7 @@ if __name__=='__main__':
     pick=max(ok,key=lambda k:M[k]['full']['ret_dd']) if ok else '35'
     json.dump({'variants':M,'trend_pass_per_day':T,'buckets':B,'qualify':ok,'live':pick},open(f"{bt.OUT}/trend_high.json","w"),indent=1,default=float)
     L=["## Trend filter: the 'within 35% of the 52-week high' condition (6 Dec 2026)\n",
-       "Live rules + ranking (entry D, baseline exits, RED = STRONG only within the 50% cap, 3-decimal fractions), same data, costs and periods as above, "
+       f"Live rules (entry D, baseline exits, {bt.LIVE_DESC}, 3-decimal fractions), same data, costs and periods as above, "
        "with the trend condition 'close within X% of the 52-week closing high' at 35% (live), 25%, 50% or removed. The other trend conditions stay "
        "(above the 200-day, 50-day above the 200-day, 6-month return in the top half). Repeat counts and ranking scores are rebuilt for each variant. "
        "Run with `python backtest/trend_high.py` (writes results/trend_high.json). Trend pass/day = average number of liquid index members passing the trend filter each day.\n",

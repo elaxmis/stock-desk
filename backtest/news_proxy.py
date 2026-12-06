@@ -8,11 +8,11 @@ from multiprocessing import Pool
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import backtest as bt
 from backtest import LIVE, PER, PN, f2
-VAR=[('live','Current live rules (ranking order)',None),('both','Live + skip news-like drops (gap >5% or 3x volume)','both'),
+VAR=[('live','Current live rules',None),('both','Live + skip news-like drops (gap >5% or 3x volume)','both'),
      ('gap','Live + skip gap-down >5% only','gap'),('vol','Live + skip 3x-volume down day only','vol')]
 def job(a):
     k,per=a; npx=dict((v[0],v[2]) for v in VAR)[k]
-    r=bt.sim(*LIVE,per,red='funds_strong',order='rank',npx=npx); r.pop('equity',None); r.pop('trade_list',None)
+    r=bt.sim(*LIVE,per,**dict(bt.LIVE_KW,npx=npx)); r.pop('equity',None); r.pop('trade_list',None)
     return k,per,r
 if __name__=='__main__':
     with Pool(int(os.environ.get('BT_WORKERS','4'))) as pool: res=pool.map(job,[(k,p) for k,_,_ in VAR for p in PER])
@@ -27,7 +27,7 @@ if __name__=='__main__':
        "**The live news check (RULES.md 4.3) is not backtested:** free historical headlines with reliable timestamps are not available, and making some up would be fake. "
        "It is a judgement rule: material bad news in the last 3 trading days blocks a setup, mildly negative news costs 30 ranking points, clearly positive news adds 10.\n",
        "**News proxy (tested instead):** a news-driven drop usually shows in the prices, so this skips a setup if, in the 5 sessions before the signal, a day opened more than 5% below the prior close or closed down on more than 3x its 50-day average volume. "
-       "Same data, costs, periods and live rules as the ranking test above (entry D, baseline exits, ranking order, RED = STRONG only within the 50% cap). Run with `python backtest/news_proxy.py`.\n",
+       f"Same data, costs and periods; live rules (entry D, baseline exits, {bt.LIVE_DESC}). Run with `python backtest/news_proxy.py`.\n",
        "| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades/month | setups/week |","|---|---|---|---|---|---|---|---|---|"]
     for p in PER:
         for k,nm,_ in VAR:

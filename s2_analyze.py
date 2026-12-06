@@ -350,7 +350,7 @@ tax=0.30*min(taxable,30000)+0.34*max(0,taxable-30000)
 R['tracker']={'year':yr_,'closed_trades':tl,'realised_eur':round(gains,2),'loss_carry_forward_eur':carry,'tax_set_aside_eur':round(tax,2),'mistakes':TR.get('mistakes') or []}
 # ---- backtest summary (computed offline by backtest/backtest.py; not re-run here to keep runs cheap)
 BTF=f"{ROOT}/results/backtest.json"; BT=json.load(open(BTF)) if os.path.exists(BTF) else {}
-# chosen_metrics = the live rules (ranking order, RED = STRONG only, fixed EUR 10,000 sizing); grid_pick = the walk-forward grid winner
+# chosen_metrics = the live rules as set in portfolio.yml (fixed EUR 10,000 sizing); grid_pick = the walk-forward grid winner
 R['backtest']={k:BT.get(k) for k in ('chosen','periods','benchmarks','chosen_metrics','grid_pick','passes','fails','caveats','generated','sizing')} if BT else None
 # ---- alerts (built here; sending is a separate CI step, never from this script)
 state_f=f"{ROOT}/data/state.json"; st0=json.load(open(state_f)) if os.path.exists(state_f) else {}

@@ -218,7 +218,14 @@ def bench(period):
     out['VWCE']=metrics(sp.loc[a:b],None); out['VWCE']['note']=f"VT in EUR before {s0.date() if s0 is not None else 'n/a'}, VWCE.DE after"
     return out
 # ------------------------------------------------------------ shared by the variant scripts (rank_repeat.py, news_proxy.py, trend_high.py)
-LIVE=('D','baseline',7.0,30)   # live combo: entry, exit style, break-even, time stop (with red='funds_strong', order='rank')
+LIVE=('D','baseline',7.0,30)   # live combo: entry, exit style, break-even, time stop; the live filters and RED mode come from portfolio.yml
+import yaml
+LCFG=RL.Cfg.from_yaml(yaml.safe_load(open(f"{ROOT}/portfolio.yml")))
+LIVE_KW=dict(red={'strong':'funds_strong','funds':'funds','slots':'slots'}[LCFG.red_mode],order='rank',rep=LCFG.repeat_filter,nh=LCFG.near_high_exclude,
+             npx='both' if LCFG.news_proxy_filter else None)   # sim() keyword arguments for the live rules (live always ranks)
+LIVE_FLAGS=('rank',)+(('rep',) if LCFG.repeat_filter else ())+(('nh',) if LCFG.near_high_exclude else ())+(('npx',) if LCFG.news_proxy_filter else ())   # the same, for --one
+LIVE_DESC=", ".join(["ranking order"]+(["repeat filter"] if LCFG.repeat_filter else [])+(["52-week-high exclusion"] if LCFG.near_high_exclude else [])
+                    +(["news proxy"] if LCFG.news_proxy_filter else [])+[{'strong':'RED = STRONG setups only within the 50% cap','funds':'RED = dip or STRONG within the 50% cap','slots':'RED = 2 dip trades at half size'}[LCFG.red_mode]])
 PER=('in_sample','out_of_sample','full'); PN={'in_sample':'First 7 years','out_of_sample':'Last 3 years','full':'Full 10 years'}
 f2=lambda v,d=2: '–' if v is None or (isinstance(v,float) and np.isnan(v)) else f"{v:.{d}f}"
 def write_section(tag,md): replace_section(f"{OUT}/backtest.md",tag,md)
@@ -229,8 +236,8 @@ def run(args): return sim(*args)
 if __name__=='__main__':
     if '--one' in sys.argv:   # used by the survivorship checks: print one combo's metrics as JSON
         a_=sys.argv[sys.argv.index('--one')+1].split(','); e,x,b,ts=a_[:4]; rm=a_[4] if len(a_)>4 else 'slots'; out={}
-        flags=a_[5:]   # optional: rep (repeat filter), nh (52-week-high exclusion), rank (ranking order instead of factor)
-        for p in ('in_sample','out_of_sample','full'): out[p]=sim(e,x,float(b),int(ts),p,red=rm,rep='rep' in flags,nh='nh' in flags,order='rank' if 'rank' in flags else 'factor')
+        flags=a_[5:]   # optional: rep (repeat filter), nh (52-week-high exclusion), npx (news proxy), rank (ranking order instead of factor)
+        for p in ('in_sample','out_of_sample','full'): out[p]=sim(e,x,float(b),int(ts),p,red=rm,rep='rep' in flags,nh='nh' in flags,order='rank' if 'rank' in flags else 'factor',npx='both' if 'npx' in flags else None)
         print('JSON'+json.dumps(out,default=float)); raise SystemExit
     log(f"universe={UNIV}; periods: "+", ".join(f"{k} {a.date()}..{b.date()}" for k,(a,b) in PERIODS.items()))
     jobs=[g+(p,) for g in GRID for p in ('in_sample','out_of_sample')]
