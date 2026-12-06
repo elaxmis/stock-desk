@@ -32,6 +32,23 @@ swing_rules:                # RULES.md explains each one; picked by the walk-for
   news_proxy_filter: false  # price/volume stand-in for news-driven drops (gap down >5% or 3x-volume down day in the 5 sessions before): see results/backtest.md
   trend_max_below_high_pct: 35   # trend filter: close within 35% of the 52-week high; null = off. 25/50/off tested, none better in both periods (results/backtest.md)
 
+recovery:                   # Recovery WATCH table (RULES.md 9): no allocation, no orders, no trading alerts; never changes swing_rules. Not backtested.
+  enabled: true
+  min_below_high_pct: 50    # close at least 50% below the 52-week closing high (required to be listed)
+  min_above_low_pct: 15     # trend: at least +15% off the 52-week low ...
+  sma50_slope_days: 10      #   ... close above the 20- and 50-day, 50-day higher than 10 sessions ago
+  higher_low_days: 20       #   ... lowest close of the last 20 sessions above the lowest close of the 20 before
+  news_lookback_tdays: 10   # news check (RULES.md 4.3) over 10 trading days: positive or neutral only
+  max_pe: 30                # positive trailing EPS, P/E under 30 ...
+  max_pe_vs_sector: 1.5     #   ... and at most 1.5x the sector median P/E (universe, Yahoo trailing P/E)
+  max_rev_decline_pct: 5    # quarterly and TTM (or FY) revenue not down more than 5% y/y
+  max_eps_decline_pct: 25   # TTM (or FY) EPS not down more than 25% y/y
+  min_current_ratio: 1.5    # cash: net cash, or current ratio > 1.5 with debt/equity < 1; plus positive FCF
+  max_debt_to_equity: 1.0
+  near_miss_min: 5          # near misses: 5-6 of 7 criteria
+  near_miss_show: 10
+  fund_cache_days: 7        # fundamentals re-pulled weekly (data/recovery_fund.json, data/recovery_pe.json)
+
 holdings:
   - ticker: NVDA
     shares: 80

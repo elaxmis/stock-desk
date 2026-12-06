@@ -1,11 +1,13 @@
 """Static mobile dashboard: dashboard/index.html (owner) and dashboard/guest/index.html (no holdings, share counts,
-cost basis, P&L or sizes). Tabs: Swing, Long-term (guest: public 200-day rule facts only, see guest_view.py), Backtest, Market. Guest page is leak-checked before writing."""
+cost basis, P&L or sizes). Tabs: Swing, Long-term (guest: public 200-day rule facts only, see guest_view.py), Recovery (watch only, recovery.py; guest without held names), Backtest, Market. Guest page is leak-checked before writing."""
 import json, html, os, shutil
 from common import log, ROOT, label, name
 import guest_view as GV
+import recovery as RC
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
 DL=json.load(open(f"{ROOT}/data/download.json")) if os.path.exists(f"{ROOT}/data/download.json") else {'ok':0,'fail':[]}
+RCV=json.load(open(f"{ROOT}/data/recovery.json")) if os.path.exists(f"{ROOT}/data/recovery.json") else None   # recovery.py (watch only)
 hb=R.get('heartbeat') or json.load(open(f"{ROOT}/data/heartbeat.json"))
 e=html.escape; L=R['light']; col={'GREEN':'#1a7f37','YELLOW':'#b8860b','RED':'#c62828'}[L['today']]; FINAL=R.get('bar_final',True)
 SZ=R['sizing']; fx=R['fx']
@@ -142,7 +144,9 @@ def build(guest):
 {table(reg,['index','peak','trough','depth_pct','down_days','recovered','recovery_days'])}<img src=seasonality.png alt=seasonality>
 {table(cyc,['ticker','phase','days','median_regime_days','fft_days','history_since'],['ticker','phase','days in phase','median phase length','FFT cycle (trading days)','history since'])}
 <h2>Run stats</h2><div class=note>Slot {e(R.get('slot',''))}. Prices updated for {DL['ok']} tickers, failed: {e(', '.join(DL['fail'][:30])) or 'none'}. Analysis {R['runtime_s']}s.</div>"""
-    tabs=[('swing','Swing',swing)]+[('lt','Long-term',lt)]+[('bt','Backtest',btab),('mk','Market',market)]
+    held=set(R['holdings'])|set(R.get('long_term',{}))
+    rcv=RC.render(RCV,guest,held,lambda h:GV.safe_text(h,R['holdings'],R.get('long_term',{}),name))
+    tabs=[('swing','Swing',swing)]+[('lt','Long-term',lt)]+[('rc','Recovery',rcv),('bt','Backtest',btab),('mk','Market',market)]
     radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}><label for=t_{k}>{n}</label>" for i,(k,n,_) in enumerate(tabs))
     panes="".join(f"<section class=pane id=p_{k}>{c}</section>" for k,_,c in tabs)
     css_show=" ".join(f"#t_{k}:checked~#p_{k}{{display:block}}" for k,_,_ in tabs)
@@ -175,4 +179,4 @@ if os.path.exists(f"{ROOT}/dashboard/longterm.png"): shutil.copy(f"{ROOT}/dashbo
 gp=build(True)
 leaks=GV.leak_check(gp,R['holdings'],R.get('long_term',{}),name)
 if leaks: raise SystemExit(f"guest page leak check failed: {leaks}")
-open(f"{G}/index.html","w").write(gp); log("dashboard written (full + guest), guest leak check passed")
+open(f"{G}/index.html","w").write(gp); log("dashboard written (full + guest), guest leak check passed"+(f"; recovery tab rows: {len(RCV['full'])} pass all 7, {len(RCV['near'])} near misses" if RCV else "; recovery tab: no data"))
