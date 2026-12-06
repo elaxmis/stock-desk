@@ -1,6 +1,6 @@
 # Low-cost US stock screen: plan for review
 
-Status: plan only. Nothing has been run yet, and no orders will ever be placed. This is general guidance, not personalised advice. You place every trade yourself in IBKR.
+Status: running. **The rules in force are in RULES.md** (picked on 6 Dec 2026 by the walk-forward test in results/backtest.md); the sections below are the original plan and history. No orders will ever be placed. This is general guidance, not personalised advice. You place every trade yourself in IBKR.
 
 Based on the 3 Dec 2026 discussion (GitHub tools, a master reviewer, free screen first) and the trading-desk rules v3, with the fixes we agreed.
 
@@ -226,3 +226,18 @@ Output: a shortlist of 15 to 25 stocks where at least 2 or 3 signals agree.
   - ntfy alerts at max priority (5) ring loudly on the iPhone.
   - Calendar pop-ups act as backup alarms for scheduled events.
 - Nothing in the calendar or the alarms places a trade.
+
+## 14. Swing rules update (6 Dec)
+- **Scope:** swing only, EUR 10,000 account (ECB FX). NVDA keeps its long-term 200-day rule on its own Long-term tab, outside every swing limit.
+- **Bugs fixed (each with a test in tests/):** position limit and sector cap now count current holdings; 70% invested and 5% open-risk caps enforced;
+  the 19:30 run marks new signals and exits PENDING until the real close and never updates the light or the 200-day state from an unfinished bar;
+  the time stop, break-even and trail are checked on live holdings by replaying each holding from its purchase day; the dip slot allows up to 2
+  half-size dip trades under RED; scheduled runs no longer get dropped when GitHub starts them late.
+- **Universe:** S&P 500 + Nasdaq-100 + S&P 400, price > $10 and > $20M a day. Watchlist view: top 3 per sector, all 11 sectors. The dashboard
+  counts candidates per rule per week.
+- **Tested:** entries A (baseline strict), B (mild dip), C (medium dip), D (B or C), each dip with RSI(2)/RSI(14) filters; exits baseline, 1/3+1/3
+  scale-out with ATR trail, half at +15% with ATR trail, ATR trail only; break-even +5/7/10/15%; time stop 30 and 20 days. 10 years, in-sample
+  7 years, out-of-sample 3 years, 0.2% per order plus 0.1% FX, point-in-time S&P 500/400 members.
+- **Result:** nothing passed every check in both periods. Entry D with the baseline exits was the most robust and is now the rule set; the ATR
+  trail variants lost and stay switchable in portfolio.yml. Full table and caveats: results/backtest.md.
+- **Still open:** ARM's purchase date (portfolio.yml) so its time stop and trail can be checked; the trading-desk skill should point to RULES.md.
