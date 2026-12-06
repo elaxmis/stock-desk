@@ -16,6 +16,11 @@ rule: 18.36% / -11.68% and 4.32%; the dip-or-STRONG funds rule: 6.53% / -14.02% 
 results/backtest.md. `swing_rules.red_mode` in `portfolio.yml` selects the mode: `strong` (live), `funds` (dip or STRONG,
 same cap) or `slots` (the old 2 dip trades).
 
+**Ranking, REPEAT filter and 52-week-high exclusion (6 Dec 2026):** setups are now **ranked best first (#1, #2, ...)**
+on the owner dashboard, the guest view and in alerts, and capital is allocated in rank order (4.2). The REPEAT filter and
+the 52-week-high exclusion (4.1) are built and shown on every setup but are **off**: in the 10-year test each lowered
+return per unit of drawdown in both periods (see "REPEAT filter, 52-week-high exclusion and ranking" in results/backtest.md).
+
 ## 1. Scope
 
 - **Swing trades only.** Long-term holdings (`rule: long_term_200dma`, today NVDA) are never sized, capped or stopped by
@@ -44,10 +49,39 @@ Trend filter (both B and C): price above the 200-day, 50-day above the 200-day, 
 - **C, medium dip:** the lowest of the last 3 closes is 8-15% below the 20-day closing high, still above the 200-day.
 - **Bounce day (both):** today closes higher than yesterday and in the upper half of today's range.
 - **No entry** within 5 trading days of earnings.
-- When several stocks qualify, the highest factor score goes first (momentum, low volatility, RSI near 60, distance to
-  the averages, volume trend, drawdown). The factor score and the cycle phase only rank; they never create a trade.
+- When several stocks qualify, they are ranked by the score in 4.2. The factor score (momentum, low volatility, RSI near
+  60, distance to the averages, volume trend, drawdown) and the cycle phase only rank; they never create a trade.
 - Signals are judged on the **finished close**. The ~19:30 Helsinki run sees an unfinished bar, so anything it finds is
   marked **PENDING close** and is confirmed (or dropped) by the next run after the US close. Act at the next open.
+
+### 4.1 REPEAT history (shown on every setup; filter off)
+
+- **Counted setups:** the days rule D fired in the previous **126 trading days** (about 6 months, today excluded). Counted
+  from the oldest, a setup counts only if it is **at least 10 trading days** after the previous counted one, so one long
+  dip counts once.
+- **Worked:** after entry at the next open, the price (daily high) reached **+5%** or got back to its **prior 20-day
+  closing high**, whichever is lower, before the daily low touched the stop (the tighter of 2x ATR and -7.5%). A day that
+  touches both counts as stopped; a setup still open today has not worked yet.
+- Each setup shows "repeats worked/counted" and the dates with worked or failed.
+- **REPEAT filter** (`swing_rules.repeat_filter`, **off**): when on, a setup needs at least `repeat_min_worked` (2)
+  counted setups that worked; others show "BLOCKED: repeat filter". Off because it lowered CAGR/DD in both test periods:
+  setups whose earlier dips had worked twice or more did worse on average than first-time dips.
+- **52-week-high exclusion** (`swing_rules.near_high_exclude`, **off**, `near_high_pct` 3): when on, setups closing within
+  3% of the 52-week closing high are blocked. Off because it lowered CAGR/DD in both test periods. The room below the
+  52-week high still counts in the ranking.
+
+### 4.2 Ranking (live)
+
+**score = 100 if STRONG (5.1), else 0; plus 40 x min(repeats worked, 3)/3 + 20 x repeat success rate (worked/counted)
++ 30 x factor score/100 + 10 x min(room below the 52-week high, 15%)/15%.** Highest score = **#1**.
+
+- STRONG setups always rank above the rest; within each group the 0-100 points reward a repeat track record, the
+  factor score and room below the 52-week high (capped at 15%, so a deep fall does not score extra).
+- Every signal today is ranked; the dashboard shows the best 25. Capital is allocated in rank order (#1 first), then
+  every cap applies as before. The guest view numbers its holdings-free list from #1 without gaps.
+- Tested: versus the old factor order it cut the 10-year max drawdown from -20.0% to -13.8% and lifted 10-year CAGR from
+  2.9% to 4.5%, but the last 3 years returned 6.7% a year instead of 14.9%. Rank buckets are not cleanly monotonic, so
+  treat the order as a tie-breaker, not a proven edge.
 
 ## 5. Size and limits
 
@@ -81,7 +115,7 @@ A setup is **STRONG** when all of these hold on the finished close:
 all 25 candidates, because dip setups that pass the trend filter nearly always rank in the top 20%; it would not single
 anything out.
 
-STRONG setups get a highlighted box at the top of the Swing tab (the guest view shows a holdings-free form: ticker, rule,
+STRONG setups (which always rank first, 4.2) get a highlighted box at the top of the Swing tab (the guest view shows a holdings-free form: ticker, rule,
 entry, stop and agreeing signals only), are listed first, and get a high-priority ntfy alert starting with "STRONG".
 Under RED they are the **only** setups allowed (half size, within the 50% cap; open-risk, sector and max-position caps
 still apply). Non-STRONG setups, dip entries included, show as "BLOCKED: RED light, STRONG setups only". (In the

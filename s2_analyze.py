@@ -201,13 +201,7 @@ sw_val=sum(x['value_eur'] for x in swing_caps); sw_risk=sum(x['risk_eur'] for x 
 R['swing_book']={'account_eur':ACCT,'invested_eur':round(sw_val),'invested_pct':round(sw_val/ACCT*100,1),'open_risk_eur':round(sw_risk),'open_risk_pct':round(sw_risk/ACCT*100,2),
   'positions':len(swing_caps),'max_positions':RL.LIGHT_MAX_POS[light],'invest_cap_pct':RL.invest_cap_pct(light,CFG),'cash_room_eur':round(max(0,RL.invest_cap_pct(light,CFG)/100*ACCT-sw_val)),'risk_room_eur':round(max(0,CFG.max_open_risk_pct/100*ACCT-sw_risk))}
 # ---- new setups: the live entry rule (+ the dip rule under RED); STRONG flag (RULES.md 5.1)
-cand=tab[(tab['sig_'+E_LIVE])|((light=='RED')&tab['sig_'+E_DIP])].sort_values('factor',ascending=False).head(25)
 cyc={}
-for s in list(dict.fromkeys(list(cand.index[:15])+holds+watch+['SPY','QQQ'])):
-    if s in px: cyc[s]={'fft_days':fft_cycle(px[s].Close),**phase(px[s].Close),'history_since':str(px[s].index[0].date())}
-R['cycles']=cyc
-sec_m1=tab[tab.liquid].assign(m1=(I['C'].iloc[-1]/I['C'].iloc[-22]-1).reindex(tab[tab.liquid].index)).groupby('sector').m1.median()
-sec_rank=sec_m1.rank(pct=True)
 def agree(s):
     r=tab.loc[s]; out=[k for k in ('A','B','C') if r['sig_'+k]]
     if r.factor_top20: out.append('factor top 20%')
@@ -215,6 +209,29 @@ def agree(s):
     if r.rsi2<10 or r['p_RSI(2)<10 yesterday']: out.append('RSI(2) oversold')
     if r['p_RSI(14)<40 yesterday']: out.append('RSI(14) oversold')
     return out
+# REPEAT history, filters and ranking (RULES.md 4.1, 4.2) for every signal today; the best 25 by rank are shown
+sig_all=tab[(tab['sig_'+E_LIVE])|((light=='RED')&tab['sig_'+E_DIP])]
+hi20_=I['C'].shift(1).rolling(20,min_periods=20).max(); dts=I['C'].index; REP={}; RK=[]
+for s in sig_all.index:
+    rl=E_LIVE if tab.loc[s,'sig_'+E_LIVE] else E_DIP; sg=S[rl][s].fillna(False).to_numpy(dtype=bool); tl=len(sg)-1
+    res_,wk_=RL.setup_outcomes(sg,I['O'][s].to_numpy(float),I['H'][s].to_numpy(float),I['L'][s].to_numpy(float),hi20_[s].to_numpy(float),I['atr'][s].to_numpy(float),CFG)
+    tot,nw,lst=RL.repeat_stats(sg,res_,wk_,tl,CFG); r=tab.loc[s]
+    strong_=RL.is_strong(True,agree(s),False,CFG) and not earn_soon(s)   # earnings looked up only for would-be STRONG names
+    nh_=RL.near_high(float(r.close),float(r.hi52),CFG); fb=None
+    if CFG.repeat_filter and not RL.passes_repeat(nw,CFG): fb=f"repeat filter ({nw} of {tot} earlier setups worked, need {CFG.repeat_min_worked})"
+    elif CFG.near_high_exclude and nh_: fb=f"within {CFG.near_high_pct:g}% of the 52-week high"
+    REP[s]={'repeat_total':tot,'repeat_worked':nw,'repeat_dates':[f"{dts[i].date()} {'worked' if w else 'failed'}" for i,w in lst],'near_high':nh_,'filter_block':fb,
+            'score':round(RL.rank_score(strong_,nw,tot,float(r.factor),float(r.close),float(r.hi52)),1)}
+    RK.append({'ticker':s,'score':REP[s]['score'],'filter_block':fb,'strong':strong_})
+RK=RL.rank_order(RK)
+for x in RK: REP[x['ticker']]['rank']=x['rank']
+cand=tab.loc[[x['ticker'] for x in RK[:25]]]
+R['ranking']={'formula':RL.RANK_FORMULA,'signals_today':len(RK),'shown':len(cand),'repeat_filter':CFG.repeat_filter,'near_high_exclude':CFG.near_high_exclude}
+for s in list(dict.fromkeys(list(cand.index[:15])+holds+watch+['SPY','QQQ'])):
+    if s in px: cyc[s]={'fft_days':fft_cycle(px[s].Close),**phase(px[s].Close),'history_since':str(px[s].index[0].date())}
+R['cycles']=cyc
+sec_m1=tab[tab.liquid].assign(m1=(I['C'].iloc[-1]/I['C'].iloc[-22]-1).reindex(tab[tab.liquid].index)).groupby('sector').m1.median()
+sec_rank=sec_m1.rank(pct=True)
 def bull_bear(s):
     r=tab.loc[s]; c=r.close; atrp=r.atr/c*100; dip=(1-I['C'][s].iloc[-4:-1].min()/I['C'][s].iloc[-21:-1].max())*100
     bull=[f"Uptrend: {(c/r.sma200-1)*100:+.0f}% vs the 200-day, 50-day above 200-day",f"6-month return in the top {max(1,round((1-r.m6rank)*100))}% of the universe",
@@ -236,16 +253,20 @@ cands=[]
 for s,r in cand.iterrows():
     st=RL.entry_stop(r.close,r.atr,CFG); dip_=bool(tab.loc[s,'sig_'+E_DIP]); eb=earn_soon(s)
     strong=RL.is_strong(bool(r['sig_'+E_LIVE]),agree(s),eb,CFG)
-    cands.append({'ticker':s,'sector':r.sector,'entry':float(r.close),'stop':st,'dip':dip_ if light=='RED' else (E_LIVE in RL.DIP_ENTRIES),'strong':strong,'earn_block':eb,'pending':not FINAL})
+    cands.append({'ticker':s,'sector':r.sector,'entry':float(r.close),'stop':st,'dip':dip_ if light=='RED' else (E_LIVE in RL.DIP_ENTRIES),'strong':strong,'earn_block':eb,'pending':not FINAL,
+                  'rank':REP[s]['rank'],'score':REP[s]['score'],'filter_block':REP[s]['filter_block']})
 alloc_l=RL.allocate(cands,swing_caps,light,ACCT,CFG); alloc={a['ticker']:a for a in alloc_l}
-order_={a['ticker']:i for i,a in enumerate(alloc_l)}; cands=sorted(cands,key=lambda c:(not c['strong'],order_[c['ticker']]))   # STRONG first everywhere
+cands=sorted(cands,key=lambda c:c['rank'])   # best first everywhere (STRONG always ranks above non-STRONG)
 rows=[]
 for c_ in cands:
     s=c_['ticker']; r=tab.loc[s]; a=alloc[s]; e=c_['entry']; st=c_['stop']; b,br=bull_bear(s)
     eur=a['size_eur'] or RL.base_size_eur(ACCT,e,st,light,CFG); sh_=RL.shares_for(eur,U2E,e,CFG)
     rows.append({'flag':'STRONG' if c_['strong'] else None,'ticker':s,'sector':r.sector,'entry':round(e,2),'stop':round(st,2),'stop_pct':round((st/e-1)*100,1),'atr':round(r.atr,2),'first_profit':round(e+(e-st),2) if CFG.exit_style=='thirds' else (round(e*1.15,2) if CFG.exit_style in ('half15','baseline') else None),
       'shares':sh_,'eur':round(sh_*e*U2E),'size_note':None if a['size_eur'] else 'normal size (blocked)','usd':round(sh_*e),'inr':round(sh_*e*usd_inr) if usd_inr else None,'risk_eur':round(sh_*(e-st)*U2E),'factor':float(r.factor),'factor_pct':round(float(r.factor_pct)*100,1),'rsi':float(r.rsi),
-      'earnings':earn(s)[0],'status':a['status'],'agree':agree(s),'bull':b,'bear':br,'rule':E_LIVE if r['sig_'+E_LIVE] else E_DIP})
+      'earnings':earn(s)[0],'status':a['status'],'agree':agree(s),'bull':b,'bear':br,'rule':E_LIVE if r['sig_'+E_LIVE] else E_DIP,
+      'rank':REP[s]['rank'],'score':REP[s]['score'],'repeat_total':REP[s]['repeat_total'],'repeat_worked':REP[s]['repeat_worked'],'repeat_dates':REP[s]['repeat_dates'],
+      'repeats':f"{REP[s]['repeat_worked']}/{REP[s]['repeat_total']}"+(': '+', '.join(REP[s]['repeat_dates']) if REP[s]['repeat_dates'] else ''),
+      'near_high':REP[s]['near_high'],'room_52w_pct':round((1-float(r.close)/float(r.hi52))*100,1) if np.isfinite(r.hi52) and r.hi52>0 else None})
 R['setups']=rows
 R['sizing']={'account_eur':ACCT,'risk_per_trade_eur':round(CFG.risk_pct/100*ACCT),'max_position_eur':round(CFG.max_position_pct/100*ACCT),'max_invested_eur':round(CFG.max_invested_pct/100*ACCT),
   'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.LIGHT_MAX_POS[light],
@@ -321,8 +342,8 @@ for s,w in wv.items():
     if w.get('valid_entry'): add(f'watch:{s}',f"Watchlist {label(s)} entry signal ~{w['entry']:.2f}, ATR stop {w['stop']}, size ~EUR {w['eur']}",'high')
 for r in rows:
     if r['flag']=='STRONG' and r['status'] in ('OK','PENDING close'):
-        add(f"strong:{r['ticker']}",f"STRONG {light}: {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh"+(' (PENDING close)' if r['status']!='OK' else '')+f" ({', '.join(r['agree'])})",'high')
-    elif r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh ({', '.join(r['agree'])})",'normal')
+        add(f"strong:{r['ticker']}",f"#{r['rank']} STRONG {light}: {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh"+(' (PENDING close)' if r['status']!='OK' else '')+f" ({', '.join(r['agree'])}; repeats worked {r['repeats'].split(':')[0]})",'high')
+    elif r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"#{r['rank']} Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh ({', '.join(r['agree'])})",'normal')
 if R['light']['QQQ_1d_pct']<=-3: add('bigmove:qqq',f"{label('QQQ')} {R['light']['QQQ_1d_pct']}% today",'high')
 if (vix_now or 0)>30: add('bigmove:vix',f"VIX {vix_now:.1f}: trails tightened to {CFG.tight_k} ATR",'high')
 hel_hour=pd.Timestamp.now(tz='Europe/Helsinki').hour; quiet=hel_hour>=23 or hel_hour<7

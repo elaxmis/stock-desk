@@ -37,3 +37,10 @@ def test_strong_banner_owner_and_guest():
     for w in ('0.816','€',' sh','OK','1,000','size','risk'): assert w not in g
     assert GV.leak_check(page(g),HOLD,LT,name)==[]
     assert GV.strong_banner(SETUPS[1:],'RED',True)==''
+
+def test_guest_ranks_renumbered_without_gaps():
+    rows=[{'ticker':'RGA','rank':1},{'ticker':'ARM','rank':2},{'ticker':'AIZ','rank':3}]
+    g=GV.ranked([r for r in rows if r['ticker'] not in HOLD])
+    assert [(r['ticker'],r['rank_label']) for r in g]==[('RGA','#1'),('AIZ','#2')]
+    b=GV.strong_banner([dict(SETUPS[0],rank=1)],'RED',True)
+    assert '#1 ' in b and GV.leak_check(page(b),HOLD,LT,name)==[]

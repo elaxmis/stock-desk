@@ -44,7 +44,11 @@ def leak_check(page,holdings,long_term,name):
             forms={str(v),f"{v:,}",f"{v:,.2f}"}
             if any(re.search(rf'(?<![\d.,]){re.escape(f)}(?![\d])',lt) for f in forms): leaks.append(f'lt:{k}')
     return leaks
-STRONG_PUBLIC=('ticker','rule','entry','stop','agree')
+STRONG_PUBLIC=('rank','ticker','rule','entry','stop','agree')
+def ranked(setups):
+    """Number setups #1, #2, ... in the order given (already best first by the ranking score, RULES.md 4.2).
+    Used after the guest view removes held names, so the guest numbering has no gaps that would hint at a holding."""
+    return [dict(r,rank=i+1,rank_label=f"#{i+1}") for i,r in enumerate(sorted(setups,key=lambda r:r.get('rank',10**6)))]
 def strong_banner(setups,light,guest,label=lambda t:t,red_text=None):
     """Prominent STRONG-opportunity box (RULES.md 5.1). setups: rows already filtered for the viewer (guest: held tickers removed).
     Guest form shows only public signal facts (ticker, rule, entry, stop, agreeing signals): never size, shares, risk or status."""
@@ -52,7 +56,7 @@ def strong_banner(setups,light,guest,label=lambda t:t,red_text=None):
     if not st: return ''
     def one(r):
         ag=r['agree'] if isinstance(r['agree'],str) else ', '.join(r['agree'])
-        base=f"<li><b>{e(label(r['ticker']))}</b> · rule {e(str(r['rule']))} · entry ~{r['entry']} · stop {r['stop']} · {e(ag)}"
+        base=f"<li>{'#'+str(r['rank'])+' ' if r.get('rank') else ''}<b>{e(label(r['ticker']))}</b> · rule {e(str(r['rule']))} · entry ~{r['entry']} · stop {r['stop']} · {e(ag)}"
         if guest: return base+"</li>"
         return base+f" · <b>€{r['eur']:,} = {r['shares']:g} sh</b> · {e(r['status'])}</li>"
     head=(f"STRONG opportunity under a {e(light)} light" if light!='GREEN' else "STRONG opportunity")
