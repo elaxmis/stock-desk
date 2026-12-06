@@ -50,7 +50,6 @@ if REFRESH or not os.path.exists(mf):
             a,r_,d=ch['added'],ch['removed'],ch['date']
             if a and a in mem: out.append((a,d,open_.pop(a))); mem.discard(a)
             if r_ and r_ not in mem: mem.add(r_); open_[r_]=d
-        earliest=min(x['date'] for x in changes[idx])
         for s,end in open_.items(): out.append((s,'1900-01-01',end))   # member since before the table starts
         iv[idx]=[{'ticker':s,'start':st,'end':en} for s,st,en in out]
     iv['NDX']=[{'ticker':s,'start':'1900-01-01','end':None} for s in cur['NDX']]  # current members only (survivorship bias)

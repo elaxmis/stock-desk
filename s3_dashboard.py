@@ -1,10 +1,9 @@
 """Static mobile dashboard: dashboard/index.html (owner) and dashboard/guest/index.html (no holdings, share counts,
 cost basis, P&L or sizes). Tabs: Swing, Long-term (guest: public 200-day rule facts only, see guest_view.py), Backtest, Market. Guest page is leak-checked before writing."""
-import json, html, os, re, shutil
+import json, html, os, shutil
 from common import log, ROOT, label, name
 import guest_view as GV
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
-N=json.load(open(f"{ROOT}/news.json")) if os.path.exists(f"{ROOT}/news.json") else {'items':{}}
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
 DL=json.load(open(f"{ROOT}/data/download.json")) if os.path.exists(f"{ROOT}/data/download.json") else {'ok':0,'fail':[]}
 hb=R.get('heartbeat') or json.load(open(f"{ROOT}/data/heartbeat.json"))
@@ -33,9 +32,8 @@ def heat(c,v):
     x=max(-1,min(1,x)); return f" style='background:{'rgba(26,127,55,%.2f)'%(abs(x)*.55) if x>0 else 'rgba(198,40,40,%.2f)'%(abs(x)*.55)}'"
 TAGC={'supports':'ok','against':'no','neutral':'nt'}
 def news_for(t):
-    li=[f"<li><a href='{e(n['url'])}'>{e(n['title'])}</a> <span class=src>{e(n['source'])} · {e(n['date'])}</span></li>" for n in N.get('items',{}).get(t,{}).get('news',[]) if n.get('tag')=='verified']
-    li+=[f"<li><a href='{e(i['url'])}'>{e(i['form'])}: {e(i['title'])}</a> <span class=src>SEC EDGAR · {e(i['date'])}</span></li>" for i in NE.get('items',{}).get(t,[])]
-    return "<ul>"+"".join(li)+"</ul>" if li else "<p class=note>No verified news found.</p>"
+    li=[f"<li><a href='{e(i['url'])}'>{e(i['form'])}: {e(i['title'])}</a> <span class=src>SEC EDGAR · {e(i['date'])}</span></li>" for i in NE.get('items',{}).get(t,[])]
+    return "<ul>"+"".join(li)+"</ul>" if li else "<p class=note>No recent SEC filings found (headlines for ranked setups are in the news list above).</p>"
 def trk(s_,what):
     if not s_: return ''
     if not s_.get('enough'): return f"<li>{e(what)}: not enough history ({s_.get('n',0)} trades)</li>"
@@ -57,7 +55,7 @@ def card(t,guest):
     bb=""
     s=SETUP.get(t)
     if s: bb=f"<p><b>Bull:</b> {e('; '.join(s['bull']))}<br><b>Bear:</b> {e('; '.join(s['bear']))}<br><b>Rules that agree:</b> {e(', '.join(s['agree']) or 'only the entry rule')}</p>"
-    tr="<ul>"+trk(w.get('track_ticker'),f"The rules on {label(t)} in the 10-year backtest")+("".join([f"<li>The chosen rules across the universe (10 years): {w['track_universe']['trades']} trades, win rate {w['track_universe']['win_rate']:.1f}%, expectancy {w['track_universe']['expectancy']:+.2f}% per trade</li>"]) if w.get('track_universe') else '')
+    tr="<ul>"+trk(w.get('track_ticker'),f"The rules on {label(t)} in the 10-year backtest")+("".join([f"<li>The live rules across the universe (10 years): {w['track_universe']['trades']} trades, win rate {w['track_universe']['win_rate']:.1f}%, expectancy {w['track_universe']['expectancy']:+.2f}% per trade</li>"]) if w.get('track_universe') else '')
     if w.get('track_rule') and not guest:
         r=w['track_rule']
         tr+=(f"<li>Closes below the 200-day on {e(label(t))} (since {r['since']}): {r['n']} crosses, median {r['median_days_below']} trading days below, 60 days later avg {r['avg_60d_return_pct']:+.1f}% and positive {r['pct_60d_positive']:.0f}% of the time</li>" if r.get('enough') else f"<li>200-day crosses: not enough history ({r['n']})</li>")
@@ -84,14 +82,14 @@ def build(guest):
                f"negative news -{NWS.get('penalty',30):g} points, positive +{NWS.get('bonus',10):g}. Window since {e(str(NWS.get('since_utc')))}. Keyword rules, so read the headline yourself.</div>"
                +GV.news_list(setups,guest,*HOLDS,name,label)) if NWS.get('enabled') else ''
     mkt_banner=GV.market_banner(NWS.get('market'),guest,*HOLDS,name)
-    rank_note=f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} Repeats: earlier rule-D setups in the last 126 trading days, at least 10 days apart; 'worked' = +5% or back to the prior 20-day high before the stop.</div>"
+    rank_note=f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} {e(R.get('ranking',{}).get('repeat_text',''))}</div>"
     watch=[w for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
     wcol=["ticker","close","hi52","lo52","below_hi_pct","above_lo_pct","in_uptrend","valid_entry","blocked_by","stop","factor","rsi","earnings","phase"]+([] if guest else ["eur","shares"])
     secw=[{'sector':s,**x} for s,lst in R.get('sector_watch',{}).items() for x in lst if x['ticker'] not in HOLD]
     rc=[{'rule':k,**v} for k,v in R.get('rule_counts',{}).items()]
     sw_cards="".join(card(r['ticker'],guest) for r in setups)+"".join(card(w['ticker'],guest) for w in watch)
     banner="" if FINAL else f"<div class=pend><b>Intraday run.</b> {e(R['bar_note'])} Entries and exits below are marked PENDING and are confirmed by the next run after the US close.</div>"
-    verdict={'RED':f"<b>{e(SZ.get('red_rule_text','RED: only STRONG setups, half size, up to 50% of the fund invested'))}</b> (€{SZ.get('invest_cap_eur',5000):,}, holdings count).",'YELLOW':'<b>Up to 3 positions at half size.</b>','GREEN':'<b>Up to 5 positions.</b>'}[L['today']]
+    verdict={'RED':f"<b>{e(SZ.get('red_rule_text','RED: only STRONG setups, half size, up to 50% of the fund invested'))}</b> (€{SZ.get('invest_cap_eur',5000):,}, holdings count).",'YELLOW':f"<b>Up to {SZ.get('max_positions')} positions at half size.</b>",'GREEN':f"<b>Up to {SZ.get('max_positions')} positions.</b>"}[L['today']]
     acct=f"<div class=note>Swing account €{SZ['account_eur']:,.0f} · risk €{SZ['risk_per_trade_eur']}/trade · max €{SZ['max_position_eur']:,}/position · max €{SZ['max_invested_eur']:,} invested · max €{SZ['max_open_risk_eur']} open risk · ECB {e(str(fx['ecb_date']))}: €1 = ${fx.get('EUR_USD')} · rules (RULES.md): entry {e(SZ['entry_rule'])}, RED mode {e(SZ.get('red_mode','strong'))}, exits {e(SZ['exit_style'])}. {e(SZ.get('exits_text',''))}</div>"
     book=""
     if not guest:
@@ -125,19 +123,21 @@ def build(guest):
     bt=R.get('backtest') or {}
     if bt:
         ch=bt['chosen']; cm=bt['chosen_metrics']; bm=bt['benchmarks']
-        rows=[{'what':f"rules {p}",**{k:cm[p].get(k) for k in ('cagr','max_dd','ret_dd','expectancy','win_rate','trades_per_month')}} for p in ('in_sample','out_of_sample','full')]
+        lm=bt.get('live_metrics') or {}; MK=('cagr','max_dd','ret_dd','expectancy','win_rate','trades_per_month')
+        rows=[{'what':f"live rules {p}",**{k:lm[p].get(k) for k in MK}} for p in ('in_sample','out_of_sample','full') if p in lm]
+        rows+=[{'what':f"grid pick, old RED rule {p}",**{k:cm[p].get(k) for k in MK}} for p in ('in_sample','out_of_sample','full')]
         rows+=[{'what':f"{k} {p}",**{x:bm[p][k].get(x) for x in ('cagr','max_dd','ret_dd')}} for p in ('in_sample','out_of_sample','full') for k in ('SPY','QQQ','VWCE')]
         rows=[{k:(round(v,2) if isinstance(v,float) else v) for k,v in r.items()} for r in rows]
         btab=f"""<h2>Backtest of the rules</h2><div class=note>Chosen: entry {e(ch['entry'])}, exits {e(ch['exit'])}, break-even +{ch['be']}%, time stop {ch['tstop']} days. Passes all checks: <b>{'yes' if bt.get('passes') else 'no'}</b>. In-sample {e(' to '.join(bt['periods']['in_sample']))}, out-of-sample {e(' to '.join(bt['periods']['out_of_sample']))}. All in EUR.</div>
+<div class=note>"Live rules" = what runs now (ranking order, RED = STRONG setups only within the 50% cap, 3-decimal fractions; results/backtest.md, ranking section). "Grid pick, old RED rule" = the original walk-forward pick with the old 2-dip-trade RED rule and factor order (the equity chart shows that one).</div>
 <img src=backtest.png alt="backtest equity">{table(rows,['what','cagr','max_dd','ret_dd','expectancy','win_rate','trades_per_month'],['','CAGR %','max DD %','CAGR / DD','expectancy %/trade','win %','trades/month'])}<div class=note>{e(bt.get('caveats',''))} Full table: results/backtest.md in the repo.</div>"""
     else: btab="<p class=note>No backtest results yet.</p>"
     _H=HOLD
     reg=[{'index':k,**b} for k in ['SPY','QQQ'] for b in R['regimes'][k]['bears']]
     cyc=[{'ticker':k,**v} for k,v in R['cycles'].items() if k not in _H]
-    news="".join(f"<h3>{e(label(t))}</h3><ul>"+"".join(f"<li><a href='{e(n['url'])}'>{e(n['title'])}</a> <span class=src>{e(n['source'])} · {e(n['date'])}</span> <span class='tag {'ok' if n['tag']=='verified' else 'no'}'>{e(n['tag'])}</span></li>" for n in v['news'])+"</ul>" for t,v in N['items'].items() if t not in _H)
     edg="".join(f"<li><a href='{e(i['url'])}'>{e(label(t))} {e(i['form'])}: {e(i['title'])}</a> <span class=src>SEC EDGAR · {e(i['date'])}</span></li>" for t,lst in NE.get('items',{}).items() if t not in _H for i in lst)
     mo={int(k):v for k,v in R['seasonality']['SPY'].items()}; dec=mo[12]
-    market=f"""<img src=market.png alt="QQQ and SPY charts"><h2>Verified news</h2>{news or '<p class=note>None this run.</p>'}{('<h3>Latest SEC filings</h3><ul>'+edg+'</ul>') if edg else ''}
+    market=f"""<img src=market.png alt="QQQ and SPY charts">{('<h2>Latest SEC filings</h2><ul>'+edg+'</ul>') if edg else ''}
 <h2>Cycles</h2><div class=note>{e(label('SPY'))} now {R['regimes']['SPY']['current']['from_peak_pct']}% from its peak, {e(label('QQQ'))} {R['regimes']['QQQ']['current']['from_peak_pct']}%. Average bear (≥20% drop) took {R['regimes']['SPY']['avg_bear_days']} days on SPY and {R['regimes']['QQQ']['avg_bear_days']} on QQQ. December: SPY average {dec['avg_pct']}%, up in {int(dec['pos_pct'])}% of years. Midterm years average {R['election_cycle_SPY']['midterm']['avg_pct']}%, pre-election years {R['election_cycle_SPY']['pre-election']['avg_pct']}%. Cycles are used for ranking context only.</div>
 {table(reg,['index','peak','trough','depth_pct','down_days','recovered','recovery_days'])}<img src=seasonality.png alt=seasonality>
 {table(cyc,['ticker','phase','days','median_regime_days','fft_days','history_since'],['ticker','phase','days in phase','median phase length','FFT cycle (trading days)','history since'])}

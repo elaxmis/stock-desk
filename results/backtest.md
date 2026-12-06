@@ -392,4 +392,5 @@ Every rule-D setup with the 52-week-high condition removed and no earnings block
 | Full 10 years | 0.14 (46% win, 104372) | 0.61 (44% win, 21642) | 1.68 (44% win, 4079) | 1.25 (40% win, 667) |
 
 **Adoption rule:** a threshold replaces 35% only if it does not lower CAGR/DD in BOTH the first 7 years and the last 3 years. Qualifying: none. **Live: within 35%.**
+
 **Reading:** removing the condition adds only about 1-2 stocks a day to the trend filter (the 200-day and 6-month-return conditions already exclude most stocks far below their high), but those few change which setups get the capital. 25% lifted the first 7 years slightly but lowered the last 3 years and the full 10 years; 50% and removed (identical in practice) lowered the first 7 years and the full 10 years. Deep-discount setups (20%+ below the high) did well in the first 7 years but lost money in the last 3 years on few trades, so the edge is not stable. 35% stays.

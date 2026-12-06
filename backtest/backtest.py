@@ -3,11 +3,12 @@ Writes results/backtest.md, results/backtest.json and results/equity.png. Nothin
 
 Mechanics: signals and exits are decided on the daily close and executed at the next day's open.
 Account EUR 10,000; USD trades converted at the ECB reference rate; costs 0.2% per order (each side) + 0.1% FX per conversion."""
-import json, os, sys, time, itertools
+import json, os, sys, time
 from multiprocessing import Pool
 import numpy as np, pandas as pd
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,ROOT)
 import rules as RL
+from common import replace_section
 B=f"{ROOT}/bt_cache"; PX=f"{B}/prices"; OUT=f"{ROOT}/results"; os.makedirs(OUT,exist_ok=True)
 COST=0.002; FXC=0.001; ACCT=10000.0
 def log(m): print(time.strftime('%H:%M:%S'),m,flush=True)
@@ -48,7 +49,7 @@ _SN,_PN=RL.entry_signals(I,RL.Cfg(trend_max_below_high_pct=None))   # trend filt
 D_NOHI=_SN['D'].fillna(False).to_numpy(dtype=bool); TREND_NOHI=(I['univ']&_PN['relaxed trend']).fillna(False).to_numpy(dtype=bool); del _SN,_PN
 light=RL.market_light(rd('QQQ').Close.reindex(dates).ffill(),spy.Close.reindex(dates).ffill())
 vix=rd('^VIX').Close.reindex(dates).ffill()
-fx=pd.read_csv(f"{B}/ecb_usd.csv",index_col=0,parse_dates=True)['USD'].reindex(dates.union(pd.read_csv(f"{B}/ecb_usd.csv",index_col=0,parse_dates=True).index)).ffill().reindex(dates)  # USD per EUR
+_fx=pd.read_csv(f"{B}/ecb_usd.csv",index_col=0,parse_dates=True)['USD']; fx=_fx.reindex(dates.union(_fx.index)).ffill().reindex(dates)  # USD per EUR
 # earnings: trading days until the next 8-K item 2.02 filing (0 = today)
 nd=len(dates); earn_soon=np.zeros((nd,len(tick)),dtype=bool); has_earn=0
 for j,t in enumerate(tick):
@@ -60,10 +61,10 @@ for j,t in enumerate(tick):
     for p_ in pos:
         if p_<nd: nxt[p_]=p_
     nxt=np.minimum.accumulate(nxt[::-1])[::-1][:nd]
-    earn_soon[:,j]=(nxt-np.arange(nd))<=5
+    earn_soon[:,j]=(nxt-np.arange(nd))<=RL.Cfg().earnings_block_tdays
 log(f"earnings dates for {has_earn}/{len(tick)} tickers")
 A={k:I[k].to_numpy(dtype='float64') for k in ('atr','rsi14','s20','s50','factor')}
-FTOP=((I['factor'].rank(axis=1,pct=True)>=0.8)&RL.strong_extra(I,S)).to_numpy()   # STRONG: factor top 20% of that day's universe + rule A or RSI oversold (entry signal and earnings checked below)
+FTOP=((I['factor'].rank(axis=1,pct=True)>=RL.STRONG_FACTOR_PCT)&RL.strong_extra(I,S)).to_numpy()   # STRONG: factor top 20% of that day's universe + rule A or RSI oversold (entry signal and earnings checked below)
 CL=C.ffill(limit=5).to_numpy(); OP=O.to_numpy(); RAWC=C.to_numpy()
 SIG={k:v.fillna(False).to_numpy(dtype=bool) for k,v in S.items()}
 LIGHT=light.to_numpy(); VIX=vix.to_numpy(); FX=fx.to_numpy()
@@ -71,18 +72,19 @@ SEC=[sector[t] for t in tick]
 # REPEAT filter and ranking inputs for the live entry rule D (RULES.md 4.1 / 4.2): computed once, same functions as live
 _t0=time.time(); RCFG=RL.Cfg()
 HI52=I['hi52'].to_numpy(); HI20=C.shift(1).rolling(20,min_periods=20).max().to_numpy(); HA,LA=H.to_numpy(),L.to_numpy()
-REP_T=np.zeros((nd,len(tick)),dtype=np.int16); REP_W=np.zeros((nd,len(tick)),dtype=np.int16)
-for j in range(len(tick)):
-    sg=SIG['D'][:,j]
-    if not sg.any(): continue
-    res,wk=RL.setup_outcomes(sg,OP[:,j],HA[:,j],LA[:,j],HI20[:,j],A['atr'][:,j],RCFG)
-    for t in np.flatnonzero(sg):
-        tot,nw,_=RL.repeat_stats(sg,res,wk,t,RCFG); REP_T[t,j]=tot; REP_W[t,j]=nw
-NEARHI=(RAWC>=HI52*(1-RCFG.near_high_pct/100))&np.isfinite(HI52)
-_fac=np.nan_to_num(A['factor'],nan=0.0); _room=np.clip(np.nan_to_num(1-RAWC/HI52,nan=0.0),0,0.15)
-_rate=np.where(REP_T>0,REP_W/np.maximum(REP_T,1),0.0)
+def repeat_counts(sig):
+    """REPEAT history for every signal day of a (days x tickers) signal array: (counted, worked), same functions as live."""
+    RT=np.zeros(sig.shape,dtype=np.int16); RW=np.zeros(sig.shape,dtype=np.int16)
+    for j in range(sig.shape[1]):
+        sg=sig[:,j]
+        if not sg.any(): continue
+        res,wk=RL.setup_outcomes(sg,OP[:,j],HA[:,j],LA[:,j],HI20[:,j],A['atr'][:,j],RCFG)
+        for t in np.flatnonzero(sg): RT[t,j],RW[t,j],_=RL.repeat_stats(sg,res,wk,t,RCFG)
+    return RT,RW
 STRONGA=FTOP&~earn_soon
-SCORE=np.where(STRONGA,100.0,0.0)+40*np.minimum(REP_W,3)/3+20*_rate+30*_fac/100+10*_room/0.15   # = RL.rank_score, vectorised
+def score(RT,RW): return RL.rank_score(STRONGA,RW,RT,A['factor'],RAWC,HI52)   # the live ranking score, vectorised
+REP_T,REP_W=repeat_counts(SIG['D']); SCORE=score(REP_T,REP_W)
+NEARHI=(RAWC>=HI52*(1-RCFG.near_high_pct/100))&np.isfinite(HI52)
 REPOK=REP_W>=RCFG.repeat_min_worked
 log(f"repeat stats for D in {time.time()-_t0:.0f}s: {int(SIG['D'].sum())} signals, {int((SIG['D']&REPOK).sum())} pass the repeat filter, {int((SIG['D']&NEARHI).sum())} within 3% of the 52-week high")
 # news proxy (RULES.md 4.3): gap down >5% or a 3x-volume down day in the 5 sessions before the signal; gap-only and volume-only variants
@@ -90,8 +92,7 @@ _Cf=C.ffill(limit=5)
 NPX={'both':RL.news_proxy(O,_Cf,V,RL.Cfg()).to_numpy(),'gap':RL.news_proxy(O,_Cf,V,RL.Cfg(news_proxy_vol_mult=1e9)).to_numpy(),
      'vol':RL.news_proxy(O,_Cf,V,RL.Cfg(news_proxy_gap_pct=1e9)).to_numpy()}
 log(f"news proxy: {int((SIG['D']&NPX['both']).sum())} of {int(SIG['D'].sum())} rule-D signals had a gap down >5% or 3x-volume down day in the 5 sessions before")
-HA_,LA_=HA,LA   # kept for trend_high.py (rebuilds the repeat counts)
-del I,O,H,L,V,HA,LA,_Cf
+del I,O,H,L,V,_Cf
 CAND={}
 for k,s in SIG.items():
     lst=[]
@@ -116,8 +117,8 @@ def day_cands(entry,t,rep,nh,order,npx=None):
 def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,order='factor',npx=None):
     """red='slots': the old RED rule (2 dip trades, unrounded fractional shares). red='funds': RED invests up to 50% of
     equity, STRONG setups first (entry rule + factor top 20% + rule A or RSI oversold + no earnings block), shares rounded down to 3 decimals."""
-    cfg=RL.Cfg(entry=entry,exit_style=style,breakeven_pct=be,time_stop_days=tstop,red_mode='slots' if red=='slots' else 'funds')
-    q=10**cfg.share_decimals if red!='slots' else None   # red='funds_strong' (comparison only): RED allows STRONG setups only
+    cfg=RL.Cfg(entry=entry,exit_style=style,breakeven_pct=be,time_stop_days=tstop,red_mode={'slots':'slots','funds':'funds','funds_strong':'strong'}[red])
+    q=10**cfg.share_decimals if red!='slots' else None   # red='funds_strong' = the live 'strong' mode: RED allows STRONG setups only
     i0=dates.get_loc(PERIODS[period][0]); i1=dates.get_loc(PERIODS[period][1])
     cash=ACCT; pos={}; buys=[]; sells=[]; eq=[]; trades=[]; inv=[]; dip=entry in RL.DIP_ENTRIES; RANK={}; NRANK={}
     for t in range(i0,i1+1):
@@ -169,7 +170,7 @@ def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,or
         for j in dc:
             c=RAWC[t,j]; st=RL.entry_stop(c,A['atr'][t,j],cfg)
             eb=bool(earn_soon[t,j])
-            cands.append({'ticker':j,'sector':SEC[j],'entry':c,'stop':st,'dip':dip and not (red=='funds_strong' and lt=='RED'),'earn_block':eb,'strong':bool(FTOP[t,j]) and not eb})
+            cands.append({'ticker':j,'sector':SEC[j],'entry':c,'stop':st,'dip':dip,'earn_block':eb,'strong':bool(FTOP[t,j]) and not eb})
         if not cands: continue
         exiting={j for j,frac,why in sells if not why.startswith('book')}
         alloc=RL.allocate(cands,[h for h in hold if h['ticker'] not in exiting],lt,val,cfg)
@@ -214,6 +215,11 @@ def bench(period):
     else: sp=vt; s0=None
     out['VWCE']=metrics(sp.loc[a:b],None); out['VWCE']['note']=f"VT in EUR before {s0.date() if s0 is not None else 'n/a'}, VWCE.DE after"
     return out
+# ------------------------------------------------------------ shared by the variant scripts (rank_repeat.py, news_proxy.py, trend_high.py)
+LIVE=('D','baseline',7.0,30)   # live combo: entry, exit style, break-even, time stop (with red='funds_strong', order='rank')
+PER=('in_sample','out_of_sample','full'); PN={'in_sample':'First 7 years','out_of_sample':'Last 3 years','full':'Full 10 years'}
+f2=lambda v,d=2: '–' if v is None or (isinstance(v,float) and np.isnan(v)) else f"{v:.{d}f}"
+def write_section(tag,md): replace_section(f"{OUT}/backtest.md",tag,md)
 # ------------------------------------------------------------ grid
 ENTRIES=['A','B','C','D','B_rsi2','B_rsi14','C_rsi2','C_rsi14','D_rsi2','D_rsi14']
 GRID=[(e,'baseline',7,30) for e in ENTRIES]+[(e,x,b,30) for e in ENTRIES for x in ('thirds','half15','trail') for b in (5,7,10,15)]

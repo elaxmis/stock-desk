@@ -19,3 +19,14 @@ def name(t):
     return f"{m.group(2)} {m.group(1)}" if m else n
 def label(t):
     n=name(t); return f"{t} ({n})" if n and n!=t else str(t)
+
+def replace_section(f,tag,md):
+    """Replace the markdown section whose heading starts with tag (up to the next '## ' heading) in file f, or append it.
+    Every other section is kept (the backtest scripts each own one section of results/backtest.md)."""
+    old=open(f).read() if os.path.exists(f) else ''
+    i=old.find(tag)
+    if i<0: new=old.rstrip()+"\n\n"+md.strip()+"\n"
+    else:
+        j=old.find("\n## ",i+len(tag)); tail=old[j:] if j>=0 else ''
+        new=old[:i].rstrip()+"\n\n"+md.strip()+"\n"+tail
+    open(f,"w").write(new.lstrip())

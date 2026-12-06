@@ -5,7 +5,7 @@ at the top of the hour, so a late trigger still runs the latest slot that is due
   premarket window: from 15 min before its target until 15 min before the intraday target
   intraday window:  from 15 min before its target until 6 hours after the close (a late run then sees the real close)
 The (date, slot) marker restored from actions/cache by the workflow stops duplicates."""
-import os, sys
+import os
 import pandas as pd
 
 def slot_targets(open_, close):

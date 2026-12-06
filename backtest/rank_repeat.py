@@ -3,16 +3,15 @@ Same data, costs and periods as backtest.py. Writes results/rank_repeat.json and
 to results/backtest.md. Nothing here places orders."""
 import json, os, sys
 from multiprocessing import Pool
-import numpy as np, pandas as pd
+import numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import backtest as bt, rules as RL
-LIVE=('D','baseline',7.0,30)
+from backtest import LIVE, PER, PN, f2
 VAR=[('live_factor','Current live rules (factor order, as published)',dict(order='factor')),
      ('live','Live rules + ranking',dict(order='rank')),
      ('rep','Live + ranking + repeat filter',dict(order='rank',rep=True)),
      ('rep_nh','Live + ranking + repeat + 52-week-high exclusion',dict(order='rank',rep=True,nh=True)),
      ('nh','Live + ranking + 52-week-high exclusion only',dict(order='rank',nh=True))]
-PER=('in_sample','out_of_sample','full')
 def job(a):
     k,per=a; kw=dict(VAR[[v[0] for v in VAR].index(k)][2])
     r=bt.sim(*LIVE,per,keep=True,red='funds_strong',**kw); tl=r.pop('trade_list'); r.pop('equity')
@@ -25,7 +24,7 @@ def bucket(pairs):
         r=np.array([x for k,x in pairs if lo<=k<=hi])
         out[nm]={'n':int(len(r)),'avg_ret_pct':float(r.mean()*100) if len(r) else None,'win_pct':float((r>0).mean()*100) if len(r) else None}
     return out
-CF=RL.Cfg(entry='D',exit_style='baseline',breakeven_pct=7,time_stop_days=30)
+CF=RL.Cfg(entry=LIVE[0],exit_style=LIVE[1],breakeven_pct=LIVE[2],time_stop_days=LIVE[3])
 K2=((1-bt.COST)*(1-bt.FXC))**2
 def standalone(t,j):
     """One setup traded alone with the live exits: buy the next open, sell at the open after each exit signal (USD return, costs included)."""
@@ -58,8 +57,6 @@ def grp(rows,key,names):
         x=[q[2] for q in rows if f(q)]
         out[nm]={'n':len(x),'avg_ret_pct':float(np.mean(x)*100) if x else None,'win_pct':float(np.mean(np.array(x)>0)*100) if x else None}
     return out
-PN={'in_sample':'First 7 years','out_of_sample':'Last 3 years','full':'Full 10 years'}
-f2=lambda v,d=2: '–' if v is None or (isinstance(v,float) and np.isnan(v)) else f"{v:.{d}f}"
 def markdown(M,C,adopt):
     L=["## REPEAT filter, 52-week-high exclusion and ranking (6 Dec 2026)\n",
        "Same combo, data, costs and periods as above (entry D, baseline exits, break-even +7%, 30-day time stop, RED = STRONG only within the 50% cap, 3-decimal fractions). "
@@ -109,8 +106,5 @@ if __name__=='__main__':
         ok=all(M[k][p]['ret_dd']>=base[p]['ret_dd'] for p in ('in_sample','out_of_sample')) and min(M[k][p]['actionable_week'] for p in ('in_sample','out_of_sample'))>=3
         adopt[k]={'on':bool(ok)}
     json.dump({'variants':M,'candidates':C,'adopt':adopt,'formula':RL.RANK_FORMULA,'periods':{k:[str(a.date()),str(b.date())] for k,(a,b) in bt.PERIODS.items()}},open(f"{bt.OUT}/rank_repeat.json","w"),indent=1,default=float)
-    md=markdown(M,C,adopt); f=f"{bt.OUT}/backtest.md"; old=open(f).read()
-    tag="## REPEAT filter, 52-week-high exclusion and ranking"
-    old=old[:old.index(tag)].rstrip()+"\n" if tag in old else old.rstrip()+"\n"
-    open(f,"w").write(old+"\n"+md)
+    bt.write_section("## REPEAT filter, 52-week-high exclusion and ranking",markdown(M,C,adopt))
     print('saved results/rank_repeat.json and the section in results/backtest.md; adopt:',adopt)

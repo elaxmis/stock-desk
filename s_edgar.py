@@ -1,16 +1,11 @@
 """Free, allow-listed news for CI: latest SEC EDGAR filings (official) for holdings, watchlist and top setups. Best-effort; never fails the run."""
-import json, os, requests, yaml, xml.etree.ElementTree as ET
+import json, requests, yaml
 from common import log, ROOT
-UA={"User-Agent":"StockDesk elaxmis@users.noreply.github.com","Accept-Encoding":"gzip, deflate"}
+from news import cik_map, UA_SEC as UA
 try:
     P=yaml.safe_load(open(f"{ROOT}/portfolio.yml")); R=json.load(open(f"{ROOT}/results.json"))
     tick=[h['ticker'] for h in P['holdings']]+[w['ticker'] for w in P.get('watchlist',[])]+[r['ticker'] for r in R.get('setups',[])[:3]]
-    cf=f"{ROOT}/data/sec_tickers.json"   # ticker -> CIK map is static: re-pulled at most weekly (data/ is in actions/cache)
-    import time
-    if os.path.exists(cf) and time.time()-os.path.getmtime(cf)<7*86400: cik=json.load(open(cf))
-    else:
-        cik={v['ticker']:str(v['cik_str']).zfill(10) for v in requests.get("https://www.sec.gov/files/company_tickers.json",headers=UA,timeout=20).json().values()}
-        json.dump(cik,open(cf,"w"))
+    cik=cik_map(ROOT)   # ticker -> CIK, re-pulled at most weekly (data/ is in actions/cache)
     out={}
     for t in dict.fromkeys(tick):
         c=cik.get(t.replace('-','.')) or cik.get(t)

@@ -5,18 +5,15 @@ Run after bt_data.py: python backtest/news_proxy.py. Same data, costs, periods a
 Writes results/news_proxy.json and a section of results/backtest.md. Nothing here places orders."""
 import json, os, sys
 from multiprocessing import Pool
-import numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import backtest as bt
-LIVE=('D','baseline',7.0,30)
+from backtest import LIVE, PER, PN, f2
 VAR=[('live','Current live rules (ranking order)',None),('both','Live + skip news-like drops (gap >5% or 3x volume)','both'),
      ('gap','Live + skip gap-down >5% only','gap'),('vol','Live + skip 3x-volume down day only','vol')]
-PER=('in_sample','out_of_sample','full'); PN={'in_sample':'First 7 years','out_of_sample':'Last 3 years','full':'Full 10 years'}
 def job(a):
     k,per=a; npx=dict((v[0],v[2]) for v in VAR)[k]
     r=bt.sim(*LIVE,per,red='funds_strong',order='rank',npx=npx); r.pop('equity',None); r.pop('trade_list',None)
     return k,per,r
-f2=lambda v,d=2: '–' if v is None or (isinstance(v,float) and np.isnan(v)) else f"{v:.{d}f}"
 if __name__=='__main__':
     with Pool(int(os.environ.get('BT_WORKERS','4'))) as pool: res=pool.map(job,[(k,p) for k,_,_ in VAR for p in PER])
     M={}
@@ -40,6 +37,4 @@ if __name__=='__main__':
         L.append(f"- **{nm}: {'ON' if adopt[k]['on'] else 'OFF'}.** CAGR first 7 years {f2(M[k]['in_sample']['cagr'])} vs {f2(base['in_sample']['cagr'])}, last 3 years {f2(M[k]['out_of_sample']['cagr'])} vs {f2(base['out_of_sample']['cagr'])}; CAGR/DD {f2(M[k]['in_sample']['ret_dd'])} vs {f2(base['in_sample']['ret_dd'])} and {f2(M[k]['out_of_sample']['ret_dd'])} vs {f2(base['out_of_sample']['ret_dd'])}.")
     nf=int((bt.SIG['D']&bt.NPX['both']).sum()); nt=int(bt.SIG['D'].sum())
     L.append(f"\n**Reading:** {nf:,} of {nt:,} rule-D signals over the whole history ({nf/nt*100:.1f}%) had such a drop. Skipping them lowered return and return/drawdown in every period, so these dips were not traps on average for these rules; the proxy stays off. The news check itself stays on as a judgement rule.")
-    md="\n".join(L)+"\n"; f=f"{bt.OUT}/backtest.md"; old=open(f).read(); tag="## News check and the news proxy"
-    old=old[:old.index(tag)].rstrip()+"\n" if tag in old else old.rstrip()+"\n"
-    open(f,"w").write(old+"\n"+md); print('adopt:',adopt)
+    bt.write_section("## News check and the news proxy","\n".join(L)); print('adopt:',adopt)

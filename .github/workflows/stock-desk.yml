@@ -78,6 +78,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run pipeline
+        id: pipe
         if: steps.go.outputs.go == 'true'
         env:
           RUN_SLOT: ${{ steps.gate.outputs.slot }}
@@ -89,17 +90,6 @@ jobs:
         with:
           path: data
           key: prices-${{ github.run_id }}
-
-      - name: Mark slot done
-        if: steps.go.outputs.go == 'true' && success()
-        run: echo "${{ github.run_id }}" > .ran-marker
-
-      - name: Save slot marker
-        if: steps.go.outputs.go == 'true' && success()
-        uses: actions/cache/save@v6
-        with:
-          path: .ran-marker
-          key: ran-${{ steps.gate.outputs.date }}-${{ steps.gate.outputs.slot }}
 
       - name: Upload dashboard
         if: steps.go.outputs.go == 'true'
@@ -117,8 +107,8 @@ jobs:
       # functions/_middleware.js (deployed from the repo root) puts HTTP Basic Auth on every route of
       # production AND preview deployments: laxmi (DASHBOARD_PASSWORD) sees everything, guest (GUEST_PASSWORD)
       # only /guest/ (no holdings). Fails closed if either Pages secret is unset.
-      # Fail-closed guard: real data is published only when the auth middleware is present in the bundle;
-      # otherwise the data-free placeholder is deployed.
+      # Fail-closed guard: real data is published only when the auth middleware is present in the bundle and the
+      # guest page exists without holdings wording; otherwise the job fails and nothing is deployed.
       - name: Check auth middleware
         id: auth
         if: steps.go.outputs.go == 'true'
@@ -129,7 +119,7 @@ jobs:
              && [ -f dashboard/guest/index.html ] && ! grep -qiE 'your holdings|holdings\.png' dashboard/guest/index.html; then
             echo "dir=dashboard" >> "$GITHUB_OUTPUT"; echo "auth middleware present: publishing dashboard"
           else
-            echo "dir=site-placeholder" >> "$GITHUB_OUTPUT"; echo "::warning::auth middleware missing: publishing placeholder only"
+            echo "::error::auth middleware or clean guest page missing: nothing deployed"; exit 1
           fi
 
       - name: Deploy to Cloudflare Pages
@@ -141,10 +131,25 @@ jobs:
           command: pages deploy ${{ steps.auth.outputs.dir }} --project-name=stock-desk --branch=main --commit-dirty=true
       # ----------------------------------------------------------------------------------
 
+      # The slot counts as done only after a successful deploy, so a failed deploy is retried by the next backup trigger
+      # (alerts are not repeated: data/state.json, saved above, remembers what was already queued, and the ntfy step
+      # below runs whenever the pipeline succeeded, even if the deploy failed).
+      - name: Mark slot done
+        if: steps.go.outputs.go == 'true' && success()
+        run: echo "${{ github.run_id }}" > .ran-marker
+
+      - name: Save slot marker
+        if: steps.go.outputs.go == 'true' && success()
+        uses: actions/cache/save@v6
+        with:
+          path: .ran-marker
+          key: ran-${{ steps.gate.outputs.date }}-${{ steps.gate.outputs.slot }}
+
       # Push alert via ntfy. Skipped unless the NTFY_TOPIC secret exists, and only on scheduled runs
       # (manual test runs never send). Quiet hours 23:00-07:00 Helsinki are applied in s2_analyze.py.
+      # always(): a failed deploy must not swallow alerts that s2 already marked as sent.
       - name: Send alert (ntfy)
-        if: steps.go.outputs.go == 'true' && env.NTFY_TOPIC != '' && github.event_name == 'schedule'
+        if: always() && steps.pipe.outcome == 'success' && env.NTFY_TOPIC != '' && github.event_name == 'schedule'
         run: |
           python - <<'PY'
           import json, os, urllib.request
