@@ -52,14 +52,25 @@ log(f"screened {len(tab)} ({int(tab.liquid.sum())} liquid): "+", ".join(f"{k} {i
 R['rule_counts']={k:{'today':int(v.iloc[-1].sum()),'last_5_sessions':int(v.iloc[-5:].values.sum()),'per_week_last_20':round(float(v.iloc[-20:].values.sum())/4,1)} for k,v in S.items()}
 # ---- earnings (trading days ahead) for candidates, holdings and watchlist
 sched=nyse.schedule(start_date=data_date,end_date=data_date+pd.Timedelta(days=30)); tdays=list(sched.index.normalize())
-E={}
+E={}; EF=f"{D}/earnings.json"   # earnings dates cached per ticker, re-pulled from Yahoo at most once a day
+try: EC=json.load(open(EF))
+except Exception: EC={}
+TODAY=str(pd.Timestamp.now().date())
 def earn(s):
     if s in E: return E[s]
-    r=(None,None)
-    try:
-        cal=yf.Ticker(s).calendar; e=cal.get('Earnings Date') if isinstance(cal,dict) else None
-        if e: e=pd.Timestamp(e[0]); r=(str(e.date()),sum(1 for t in tdays if data_date<t<=e))
-    except Exception: pass
+    c=EC.get(s)
+    if not (c and c.get('fetched')==TODAY):
+        d=None
+        try:
+            cal=yf.Ticker(s).calendar; e=cal.get('Earnings Date') if isinstance(cal,dict) else None
+            if e: d=str(pd.Timestamp(e[0]).date())
+            c=EC[s]={'date':d,'fetched':TODAY}
+            json.dump(EC,open(EF,'w'),indent=0,sort_keys=True)
+        except Exception:
+            c=c or {'date':None}
+    d=c.get('date'); r=(None,None)
+    if d:
+        e=pd.Timestamp(d); r=(d,sum(1 for t in tdays if data_date<t<=e))
     E[s]=r; return r
 def earn_soon(s): n=earn(s)[1]; return n is not None and n<=CFG.earnings_block_tdays
 # ---- cycles (ranking context only)
@@ -238,7 +249,7 @@ for c_ in cands:
 R['setups']=rows
 R['sizing']={'account_eur':ACCT,'risk_per_trade_eur':round(CFG.risk_pct/100*ACCT),'max_position_eur':round(CFG.max_position_pct/100*ACCT),'max_invested_eur':round(CFG.max_invested_pct/100*ACCT),
   'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.LIGHT_MAX_POS[light],
-  'invest_cap_pct':RL.invest_cap_pct(light,CFG),'invest_cap_eur':round(RL.invest_cap_pct(light,CFG)/100*ACCT),'red_invested_pct':CFG.red_invested_pct,'share_decimals':CFG.share_decimals,
+  'invest_cap_pct':RL.invest_cap_pct(light,CFG),'invest_cap_eur':round(RL.invest_cap_pct(light,CFG)/100*ACCT),'red_invested_pct':CFG.red_invested_pct,'red_mode':CFG.red_mode,'red_rule_text':RL.red_rule_text(CFG),'share_decimals':CFG.share_decimals,
   'strong':[r['ticker'] for r in rows if r['flag']],'entry_rule':E_LIVE,'dip_rule':E_DIP,
   'exit_style':CFG.exit_style,'breakeven_pct':CFG.breakeven_pct,'time_stop_days':CFG.time_stop_days,'exits_text':RL.describe_exits(CFG)}
 # ---- sectors: heat map and top names per sector (all 11)
@@ -380,7 +391,7 @@ for t in list(dict.fromkeys([r['ticker'] for r in rows]+list(wv)+list(hv)+list(l
     if kind=='holding': summ=f"{label(t)} is {hv[t]['pnl_pct']:+.1f}% vs cost; stop {hv[t]['stop']} ({hv[t]['stop_mode']}); status: {hv[t]['status']}."
     elif kind=='long_term': summ=f"{label(t)} is held under the long-term rule ({lv[t]['vs_200d_pct']:+.1f}% vs its 200-day); no swing stop applies."
     else:
-        gate=(f"the RED light allows dip or STRONG setups up to {CFG.red_invested_pct:g}% invested"+(' and this one is STRONG' if SETUP_STRONG.get(t) else '')) if light=='RED' else f"the {light} light allows entries"
+        gate=(RL.red_rule_text(CFG).replace('RED:','the RED light allows',1)+(' and this one is STRONG' if SETUP_STRONG.get(t) else '')) if light=='RED' else f"the {light} light allows entries"
         summ=f"{label(t)} {'passes' if ttp else 'fails'} the trend filter and {'has' if sig else 'has no'} entry signal ({E_LIVE}) today{'' if FINAL else ' (pending close)'}; {gate}; {trs}."
     w['summary']=summ; WHY[t]=w
 R['why']=WHY

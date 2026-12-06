@@ -32,7 +32,8 @@ class Cfg:
     min_price: float=10.0
     min_dollar_volume: float=20e6
     min_fill_frac: float=0.25      # a cap may shrink a position, but not below 25% of its normal size
-    red_mode: str='funds'          # 'funds': RED may invest up to red_invested_pct of the fund; 'slots': old rule, 2 dip trades
+    red_mode: str='strong'         # 'strong' (live): RED allows STRONG setups only, up to red_invested_pct of the fund;
+                                   # 'funds': dip or STRONG setups within the same cap; 'slots': old rule, 2 dip trades
     red_invested_pct: float=50.0   # EUR 5,000 of 10,000 under a RED light (holdings count)
     share_decimals: int=3          # fractional shares (IBKR supports fractions of US stocks)
     @staticmethod
@@ -146,18 +147,29 @@ def strong_extra(I,S):
     """Backtest form of the extra confirmation (same definitions as agree() in s2_analyze.py)."""
     return S['A'].fillna(False)|(I['rsi2']<10)|(I['rsi2'].shift(1)<10)|(I['rsi14'].shift(1)<40)
 
+RED_MODES=('strong','funds','slots')
+
 def invest_cap_pct(light,cfg):
-    return min(cfg.max_invested_pct,cfg.red_invested_pct) if (light=='RED' and cfg.red_mode=='funds') else cfg.max_invested_pct
+    return min(cfg.max_invested_pct,cfg.red_invested_pct) if (light=='RED' and cfg.red_mode in ('funds','strong')) else cfg.max_invested_pct
+
+def red_rule_text(cfg):
+    """One-line description of what a RED light allows, for the dashboard, guest view, why cards and alerts."""
+    p=f"{cfg.red_invested_pct:g}%"
+    return {'strong':f"RED: only STRONG setups, half size, up to {p} of the fund invested",
+            'funds':f"RED: dip or STRONG setups (STRONG first), half size, up to {p} of the fund invested",
+            'slots':f"RED: dip setups only, up to {LIGHT_MAX_POS_OLD_RED} at half size"}[cfg.red_mode]
 
 def allocate(cands,holdings,light,equity,cfg):
     """Decide which new setups fit. Counts CURRENT swing holdings against every cap.
     cands: dicts sorted best first: ticker, sector, entry, stop, dip (bool), strong (bool), earn_block (bool), pending (bool)
     holdings: swing holdings only: ticker, sector, value_eur, risk_eur (max(0, entry-stop) x shares, in EUR)
-    RED ('funds' mode): no position count; invested (holdings + new) up to red_invested_pct of the fund, half size, only dip
-    entries or STRONG setups, STRONG ones first. GREEN/YELLOW: position limit 5/3. Always: max position, sector cap,
+    RED ('strong' mode, live): no position count; invested (holdings + new) up to red_invested_pct of the fund, half size,
+    STRONG setups only. 'funds' mode: the same cap, dip entries or STRONG setups, STRONG first. 'slots': 2 dip trades. GREEN/YELLOW: position limit 5/3. Always: max position, sector cap,
     the overall invested cap and the 5% open-risk cap.
     Returns a list of dicts: ticker, status, size_eur, risk_eur, strong."""
-    red_funds=light=='RED' and cfg.red_mode=='funds'
+    if cfg.red_mode not in RED_MODES: raise ValueError(f'red_mode must be one of {RED_MODES}')
+    red_funds=light=='RED' and cfg.red_mode in ('funds','strong')
+    red_strong=light=='RED' and cfg.red_mode=='strong'
     nmax=LIGHT_MAX_POS_OLD_RED if (light=='RED' and not red_funds) else LIGHT_MAX_POS[light]
     if red_funds: cands=sorted(cands,key=lambda c:not c.get('strong'))   # stable: STRONG first, then the given order
     npos=len(holdings); secs={}
@@ -170,6 +182,7 @@ def allocate(cands,holdings,light,equity,cfg):
         st='OK'; size=0.0; rk=0.0
         if c['ticker'] in held: st='already held'
         elif c.get('earn_block'): st='BLOCKED: earnings within %d trading days'%cfg.earnings_block_tdays
+        elif red_strong and not c.get('strong'): st='BLOCKED: RED light, STRONG setups only'
         elif light=='RED' and not c.get('dip') and not (red_funds and c.get('strong')):
             st='BLOCKED: RED light, dip or STRONG setups only' if red_funds else 'BLOCKED: RED light, dip slot only'
         elif nmax is not None and npos>=nmax: st=f'BLOCKED: position limit {nmax} ({light}) incl. {len(holdings)} held'

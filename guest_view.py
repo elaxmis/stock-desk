@@ -45,7 +45,7 @@ def leak_check(page,holdings,long_term,name):
             if any(re.search(rf'(?<![\d.,]){re.escape(f)}(?![\d])',lt) for f in forms): leaks.append(f'lt:{k}')
     return leaks
 STRONG_PUBLIC=('ticker','rule','entry','stop','agree')
-def strong_banner(setups,light,guest,label=lambda t:t):
+def strong_banner(setups,light,guest,label=lambda t:t,red_text=None):
     """Prominent STRONG-opportunity box (RULES.md 5.1). setups: rows already filtered for the viewer (guest: held tickers removed).
     Guest form shows only public signal facts (ticker, rule, entry, stop, agreeing signals): never size, shares, risk or status."""
     st=[r for r in setups if r.get('flag')=='STRONG']
@@ -56,6 +56,6 @@ def strong_banner(setups,light,guest,label=lambda t:t):
         if guest: return base+"</li>"
         return base+f" · <b>€{r['eur']:,} = {r['shares']:g} sh</b> · {e(r['status'])}</li>"
     head=(f"STRONG opportunity under a {e(light)} light" if light!='GREEN' else "STRONG opportunity")
-    sub=("Passes the full GREEN entry rules plus a top-20% factor score, an extra confirmation (rule A or RSI oversold) and no earnings block, so it is allowed even in RED (within the 50% funds cap). Act at the next open if you agree; nothing is ordered."
+    sub=("Passes the full GREEN entry rules plus a top-20% factor score, an extra confirmation (rule A or RSI oversold) and no earnings block, so it is allowed even in RED ("+e(red_text or 'RED: only STRONG setups, half size, up to 50% of the fund invested')+"). Act at the next open if you agree; nothing is ordered."
          if not guest else "Passes the full GREEN entry rules plus a top-20% factor score, an extra confirmation (rule A or RSI oversold) and no earnings block. Signal only, guidance not advice.")
     return f"<div class=strong><b>{head}</b><ul>{''.join(one(r) for r in st)}</ul><div class=note>{sub}</div></div>"

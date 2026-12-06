@@ -5,7 +5,12 @@ UA={"User-Agent":"StockDesk elaxmis@users.noreply.github.com","Accept-Encoding":
 try:
     P=yaml.safe_load(open(f"{ROOT}/portfolio.yml")); R=json.load(open(f"{ROOT}/results.json"))
     tick=[h['ticker'] for h in P['holdings']]+[w['ticker'] for w in P.get('watchlist',[])]+[r['ticker'] for r in R.get('setups',[])[:3]]
-    cik={v['ticker']:str(v['cik_str']).zfill(10) for v in requests.get("https://www.sec.gov/files/company_tickers.json",headers=UA,timeout=20).json().values()}
+    cf=f"{ROOT}/data/sec_tickers.json"   # ticker -> CIK map is static: re-pulled at most weekly (data/ is in actions/cache)
+    import time
+    if os.path.exists(cf) and time.time()-os.path.getmtime(cf)<7*86400: cik=json.load(open(cf))
+    else:
+        cik={v['ticker']:str(v['cik_str']).zfill(10) for v in requests.get("https://www.sec.gov/files/company_tickers.json",headers=UA,timeout=20).json().values()}
+        json.dump(cik,open(cf,"w"))
     out={}
     for t in dict.fromkeys(tick):
         c=cik.get(t.replace('-','.')) or cik.get(t)

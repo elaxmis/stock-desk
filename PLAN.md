@@ -61,7 +61,7 @@ Output: a shortlist of 15 to 25 stocks where at least 2 or 3 signals agree.
 - Position and exposure limits:
   - GREEN: up to 5 positions.
   - YELLOW: up to 3 positions at half size.
-  - RED: the dip slot only.
+  - RED: only STRONG setups, half size, up to 50% of the fund invested.
   - At most 2 positions per sector, and at most 70% of the account invested.
   - Risk about 1% of the account per trade, roughly €70 on a €7,000 account. The account size is an assumption, so please confirm it.
 - Exit rules:
@@ -160,7 +160,7 @@ Output: a shortlist of 15 to 25 stocks where at least 2 or 3 signals agree.
 - Sizing follows the traffic light:
   - GREEN: up to 5 positions.
   - YELLOW: 3 positions at half size.
-  - RED: the dip slot only.
+  - RED: only STRONG setups, half size, up to 50% of the fund invested.
 
 ### Universe
 - The **S&P 500 plus the Nasdaq-100**, about 520 unique stocks after overlaps.
@@ -231,8 +231,8 @@ Output: a shortlist of 15 to 25 stocks where at least 2 or 3 signals agree.
 - **Scope:** swing only, EUR 10,000 account (ECB FX). NVDA keeps its long-term 200-day rule on its own Long-term tab, outside every swing limit.
 - **Bugs fixed (each with a test in tests/):** position limit and sector cap now count current holdings; 70% invested and 5% open-risk caps enforced;
   the 19:30 run marks new signals and exits PENDING until the real close and never updates the light or the 200-day state from an unfinished bar;
-  the time stop, break-even and trail are checked on live holdings by replaying each holding from its purchase day; the dip slot allows up to 2
-  half-size dip trades under RED; scheduled runs no longer get dropped when GitHub starts them late.
+  the time stop, break-even and trail are checked on live holdings by replaying each holding from its purchase day; RED (since 6 Dec 2026) allows only STRONG
+  setups at half size up to 50% of the fund invested; scheduled runs no longer get dropped when GitHub starts them late.
 - **Universe:** S&P 500 + Nasdaq-100 + S&P 400, price > $10 and > $20M a day. Watchlist view: top 3 per sector, all 11 sectors. The dashboard
   counts candidates per rule per week.
 - **Tested:** entries A (baseline strict), B (mild dip), C (medium dip), D (B or C), each dip with RSI(2)/RSI(14) filters; exits baseline, 1/3+1/3
