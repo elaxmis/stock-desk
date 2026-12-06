@@ -16,3 +16,6 @@ __pycache__/
 .env
 *.token
 secrets*
+# backtest downloads (rebuild with backtest/bt_data.py)
+bt_cache/
+.pytest_cache/
