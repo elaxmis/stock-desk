@@ -42,7 +42,9 @@ export async function onRequest(ctx) {
   const auth = ctx.request.headers.get("Authorization") || "";
   if (!auth.startsWith("Basic ")) return deny(401, "Authentication required.");
   let given = "";
-  try { given = atob(auth.slice(6).trim()); } catch { return deny(401, "Authentication required."); }
+  // Basic credentials are base64 of UTF-8 bytes: decode the bytes as UTF-8 so non-ASCII passwords compare correctly.
+  try { given = new TextDecoder().decode(Uint8Array.from(atob(auth.slice(6).trim()), (c) => c.charCodeAt(0))); }
+  catch { return deny(401, "Authentication required."); }
   // Always run both comparisons so timing does not reveal which account matched.
   const [isOwner, isGuest] = await Promise.all([safeEqual(given, `laxmi:${full}`), safeEqual(given, `guest:${guestPw}`)]);
   if (isOwner) return secure(await ctx.next());

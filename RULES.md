@@ -4,32 +4,36 @@ These are the swing rules the code follows (`rules.py`, settings in `portfolio.y
 They were picked by the 10-year walk-forward test in [results/backtest.md](results/backtest.md). General guidance only:
 the desk sends alerts and never places an order. You decide and trade in IBKR yourself.
 
-**Honest status:** no tested combination passed every check in both test periods. The chosen one has positive expectancy
-after costs in both periods and passes every check out-of-sample, but in-sample (Dec 2016 to Dec 2023) its worst drop was
-about 20% and its return per unit of drawdown was below simply holding SPY. Treat it as a disciplined way to trade
+**Honest status:** no tested combination passed every check in both test periods. Under fixed sizing (5) the live
+rules make a small positive return in both periods, but their return per unit of drawdown is below simply holding SPY in
+both, and in the last 3 years the worst drop (-17.5%) is over the 15% limit. Treat it as a disciplined way to trade
 dips, not as a proven edge.
 
-**Live rules today, same 10-year test** (entry D, the exits in 6, ranking order, RED = STRONG only within the 50% cap):
-first 7 years 3.62% a year (max drawdown -13.71%), last 3 years 6.69% (-12.77%), full 10 years 4.51% (-13.81%). Holding
-SPY in EUR made 14.4% a year over the same 10 years. The Backtest tab shows these next to the original grid pick.
+**Live rules today, same 10-year test** (entry D, the exits in 6, ranking order, RED = STRONG only within the 50% cap,
+sized on a fixed EUR 10,000, 5): first 7 years 3.21% a year (max drawdown -12.78%), last 3 years 3.30% (-17.52%), full 10
+years 3.00% (-14.70%). Holding SPY in EUR made 14.4% a year over the same 10 years (QQQ 19.5%, VWCE 11.7%). The Backtest
+tab shows these next to the grid pick, and its equity chart shows the live rules.
 
 **RED rule (6 Dec 2026, adopted):** RED allows **only STRONG setups (5.1), half size, up to 50% of the fund invested**
 (EUR 5,000, holdings count); the open-risk, sector and max-position caps still apply and non-STRONG setups are blocked.
-In the same 10-year test: last 3 years 14.93% a year, max drawdown -15.79%; full 10 years 2.89% a year (old 2-dip-trade
-rule: 18.36% / -11.68% and 4.32%; the dip-or-STRONG funds rule: 6.53% / -14.02% and 2.78%). See the RED rule section of
+In the same 10-year test (fixed sizing, old factor order): last 3 years 11.91% a year, max drawdown -13.00%; full 10
+years 3.41% a year (old 2-dip-trade rule: 15.39% / -9.48% and 4.04%; the dip-or-STRONG funds rule: 5.06% / -13.85% and
+2.51%). Under fixed sizing the old 2-dip-trade rule did better in the last 3 years and the full 10 years; the mode stays
+`strong` until the owner decides. See the RED rule section of
 results/backtest.md. `swing_rules.red_mode` in `portfolio.yml` selects the mode: `strong` (live), `funds` (dip or STRONG,
 same cap) or `slots` (the old 2 dip trades).
 
 **Ranking, REPEAT filter and 52-week-high exclusion (6 Dec 2026):** setups are now **ranked best first (#1, #2, ...)**
 on the owner dashboard, the guest view and in alerts, and capital is allocated in rank order (4.2). The REPEAT filter and
-the 52-week-high exclusion (4.1) are built and shown on every setup but are **off**: in the 10-year test each lowered
-return per unit of drawdown in both periods (see "REPEAT filter, 52-week-high exclusion and ranking" in results/backtest.md).
+the 52-week-high exclusion (4.1) are built and shown on every setup but are **off**. Under fixed sizing the REPEAT filter
+now raises return per unit of drawdown in both periods (it qualifies; stays off until the owner decides); the
+52-week-high exclusion lowers it in the first 7 years (see "REPEAT filter, 52-week-high exclusion and ranking" in results/backtest.md).
 
 **News check (6 Dec 2026):** the top 25 setup candidates are checked against headlines from the last 3 trading days
 (4.3). Material bad news blocks a setup and the capital moves to the next rank; mildly negative news costs 30 ranking
 points, clearly positive news adds 10; a market-wide warning banner shows on big macro bad news. It cannot be
 backtested (no free historical headlines); a price/volume proxy for news-driven drops was tested and is **off** because
-it lowered return and return/drawdown in both periods (results/backtest.md, "News check and the news proxy").
+no variant raised return/drawdown in both periods (each lowered the first 7 years) (results/backtest.md, "News check and the news proxy").
 
 ## 1. Scope
 
@@ -56,8 +60,8 @@ Trend filter (both B and C): price above the 200-day, 50-day above the 200-day, 
 
 The 52-week-high condition is `swing_rules.trend_max_below_high_pct` in `portfolio.yml` (**35**, live; `null` = off).
 Tested 6 Dec 2026 at 25%, 50% and removed (section "Trend filter: the 'within 35% of the 52-week high' condition" in
-results/backtest.md): none kept CAGR/DD in both periods (25% lowered the last 3 years, 50% and removed lowered the first
-7 years and the full 10 years), and removing it adds only ~1-2 stocks a day to the trend filter, so 35% stays. Setups,
+results/backtest.md): none beat 35% on CAGR/DD in both periods under fixed sizing (25% lowered the first 7 years and the
+full 10 years but raised the last 3; 50% and removed lowered both), and removing it adds only ~1-2 stocks a day to the trend filter, so 35% stays. Setups,
 watchlist and holdings tables show the 52-week closing high and low, % below the high and % above the low (shown only,
 no effect on the rules).
 
@@ -81,10 +85,13 @@ no effect on the rules).
   touches both counts as stopped; a setup still open today has not worked yet.
 - Each setup shows "repeats worked/counted" and the dates with worked or failed.
 - **REPEAT filter** (`swing_rules.repeat_filter`, **off**): when on, a setup needs at least `repeat_min_worked` (2)
-  counted setups that worked; others show "BLOCKED: repeat filter". Off because it lowered CAGR/DD in both test periods:
-  setups whose earlier dips had worked twice or more did worse on average than first-time dips.
+  counted setups that worked; others show "BLOCKED: repeat filter". Under fixed sizing it **qualifies**: CAGR/DD 0.41 vs 0.25
+  (first 7 years) and 0.35 vs 0.19 (last 3 years), CAGR 4.70% / 4.71% / 3.88% (first 7 / last 3 / full). It stays off
+  until the owner decides. Standalone, setups whose earlier dips had worked twice or more still averaged less per trade
+  than first-time dips; the gain comes from which setups get the capital.
 - **52-week-high exclusion** (`swing_rules.near_high_exclude`, **off**, `near_high_pct` 3): when on, setups closing within
-  3% of the 52-week closing high are blocked. Off because it lowered CAGR/DD in both test periods. The room below the
+  3% of the 52-week closing high are blocked. Off: under fixed sizing it lowered CAGR/DD in the first 7 years (0.11 vs
+  0.25) and raised it in the last 3 (0.39 vs 0.19), so it does not qualify. The room below the
   52-week high still counts in the ranking.
 
 ### 4.2 Ranking (live)
@@ -96,8 +103,9 @@ no effect on the rules).
   factor score and room below the 52-week high (capped at 15%, so a deep fall does not score extra).
 - Every signal today is ranked; the dashboard shows the best 25. Capital is allocated in rank order (#1 first), then
   every cap applies as before. The guest view numbers its holdings-free list from #1 without gaps.
-- Tested: versus the old factor order it cut the 10-year max drawdown from -20.0% to -13.8% and lifted 10-year CAGR from
-  2.9% to 4.5%, but the last 3 years returned 6.7% a year instead of 14.9%. Rank buckets are not cleanly monotonic, so
+- Tested (fixed sizing): versus the old factor order, CAGR/DD was 0.25 vs 0.17 in the first 7 years, 0.19 vs 0.92 in
+  the last 3 years and 0.20 vs 0.20 over 10 years (CAGR 3.00% vs 3.41%, max drawdown -14.7% vs -16.7%). The earlier
+  10-year advantage is gone; the order stays live until the owner decides. Rank buckets are not cleanly monotonic, so
   treat the order as a tie-breaker, not a proven edge.
 
 ### 4.3 News check (live; `swing_rules.news_filter`)
@@ -132,7 +140,8 @@ no effect on the rules).
   judgement rule written down in advance. Keyword rules can misread a headline: read it yourself before buying.
 - **News proxy** (`news_proxy_filter`, **off**): skip a setup if, in the 5 sessions before the signal, a day opened more
   than 5% below the prior close or closed down on more than 3x its 50-day average volume. Tested over the same periods it
-  lowered CAGR and CAGR/DD in both (first 7 years 2.71% vs 3.62%, last 3 years 3.34% vs 6.69%), so it stays off; each setup
+  (fixed sizing) lowered CAGR and CAGR/DD in the first 7 years (2.62% vs 3.21%) but raised them in the last 3 years
+  (4.97% vs 3.30%); it does not help in both periods, so it stays off; each setup
   still records whether it had such a drop.
 
 ## 5. Size and limits
@@ -143,6 +152,9 @@ no effect on the rules).
 | YELLOW | 3 positions, 70% invested | the live entry rule (D) | half |
 | RED | no position count: **up to 50% of the fund invested** (EUR 5,000) | **STRONG setups only** (5.1); everything else blocked | half |
 
+- **Fixed sizing base: EUR 10,000** (`account.size_eur` in `portfolio.yml`), live and in the backtest. Profits are not compounded: they stay
+  as cash. Losses reduce the cash available (in the backtest a buy never exceeds the cash on hand). All caps below use the EUR 10,000
+  base.
 - Full size: risk 1% of the account (about EUR 100) between entry and initial stop, capped at EUR 2,000 per position.
   With the 7.5% stop that is about EUR 1,333 full and EUR 667 half.
 - **Fractional shares:** IBKR trades fractions of US stocks, so the size in EUR is turned into shares rounded *down* to

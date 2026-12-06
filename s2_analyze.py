@@ -350,10 +350,8 @@ tax=0.30*min(taxable,30000)+0.34*max(0,taxable-30000)
 R['tracker']={'year':yr_,'closed_trades':tl,'realised_eur':round(gains,2),'loss_carry_forward_eur':carry,'tax_set_aside_eur':round(tax,2),'mistakes':TR.get('mistakes') or []}
 # ---- backtest summary (computed offline by backtest/backtest.py; not re-run here to keep runs cheap)
 BTF=f"{ROOT}/results/backtest.json"; BT=json.load(open(BTF)) if os.path.exists(BTF) else {}
-# live rules as configured now (ranking order, RED = STRONG only within the 50% cap): the 'live' variant of backtest/rank_repeat.py.
-# chosen_metrics above are the original grid pick (factor order, old 2-dip-trade RED rule), kept for comparison.
-RRF=f"{ROOT}/results/rank_repeat.json"; LIVE_BT=(json.load(open(RRF)).get('variants') or {}).get('live') if os.path.exists(RRF) else None
-R['backtest']=({k:BT.get(k) for k in ('chosen','periods','benchmarks','chosen_metrics','passes','caveats','generated')}|{'live_metrics':LIVE_BT}) if BT else None
+# chosen_metrics = the live rules (ranking order, RED = STRONG only, fixed EUR 10,000 sizing); grid_pick = the walk-forward grid winner
+R['backtest']={k:BT.get(k) for k in ('chosen','periods','benchmarks','chosen_metrics','grid_pick','passes','fails','caveats','generated','sizing')} if BT else None
 # ---- alerts (built here; sending is a separate CI step, never from this script)
 state_f=f"{ROOT}/data/state.json"; st0=json.load(open(state_f)) if os.path.exists(state_f) else {}
 today=R['data_date']; sent=st0.get('alerted',{}); sent={k:v for k,v in sent.items() if v>=str((data_date-pd.Timedelta(days=10)).date())}
@@ -448,7 +446,7 @@ for t in list(dict.fromkeys([r['ticker'] for r in rows]+list(wv)+list(hv)+list(l
     if t not in px: continue
     ph=cyc.get(t) or phase(px[t].Close); cyc.setdefault(t,{**ph,'fft_days':fft_cycle(px[t].Close)})
     ms=month_seas(t); kind='holding' if t in hv else ('long_term' if t in lv else ('watchlist' if t in wv else 'setup'))
-    w={'ticker':t,'kind':kind,'conditions':conditions(t),'track_ticker':BT_T.get(t,{'n':0,'enough':False}),'track_universe':(LIVE_BT or BT.get('chosen_metrics') or {}).get('full') if BT else None,
+    w={'ticker':t,'kind':kind,'conditions':conditions(t),'track_ticker':BT_T.get(t,{'n':0,'enough':False}),'track_universe':(BT.get('chosen_metrics') or {}).get('full') if BT else None,
        'context':[{'factor':f'Market traffic light {light}','tag':tag_light()},
                   {'factor':(f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mon-1]} seasonality: avg {ms['avg_pct']:+.2f}%, up {ms['hit_pct']:.0f}% of {ms['years']} years") if ms else 'Month seasonality: not enough history','tag':tag_seas(ms)},
                   {'factor':f"Cycle phase: {ph.get('phase','n/a')} ({ph.get('days','?')} days; FFT ~{cyc[t].get('fft_days') or 'n/a'} trading days)",'tag':tag_phase(ph.get('phase'))}]}

@@ -8,7 +8,6 @@ import numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import backtest as bt, rank_repeat as rr
 from backtest import LIVE, PER, PN, f2
-RD='**Reading:** removing the condition adds only about 1-2 stocks a day to the trend filter (the 200-day and 6-month-return conditions already exclude most stocks far below their high), but those few change which setups get the capital. 25% lifted the first 7 years slightly but lowered the last 3 years and the full 10 years; 50% and removed (identical in practice) lowered the first 7 years and the full 10 years. Deep-discount setups (20%+ below the high) did well in the first 7 years but lost money in the last 3 years on few trades, so the edge is not stable. 35% stays.'
 VAR=[('35','Live: within 35% of the 52-week high',35.0),('25','Within 25%',25.0),('50','Within 50%',50.0),('off','Condition removed',None)]
 D0=bt.SIG['D'].copy()
 def hmask(x): return np.ones_like(bt.D_NOHI) if x is None else (bt.RAWC>=(1-x/100)*bt.HI52)&np.isfinite(bt.HI52)
@@ -56,6 +55,8 @@ if __name__=='__main__':
         "| period | "+" | ".join(nm for *_,nm in BK)+" |","|---"*(len(BK)+1)+"|"]
     for p in PER: L.append(f"| {PN[p]} | "+" | ".join(f"{f2(B[p][nm]['avg_ret_pct'])} ({f2(B[p][nm]['win_pct'],0)}% win, {B[p][nm]['n']})" for *_,nm in BK)+" |")
     L.append(f"\n**Adoption rule:** a threshold replaces 35% only if it does not lower CAGR/DD in BOTH the first 7 years and the last 3 years. "
-             f"Qualifying: {', '.join(dict((k,n) for k,n,_ in VAR)[k] for k in ok) if ok else 'none'}. **Live: {'within %g%%'%dict((k,x) for k,_,x in VAR)[pick] if dict((k,x) for k,_,x in VAR)[pick] is not None else 'condition removed'}.**\n")
-    L.append(RD)
+             f"Qualifying: {', '.join(dict((k,n) for k,n,_ in VAR)[k] for k in ok) if ok else 'none'}{' (best: '+dict((k,n) for k,n,_ in VAR)[pick]+'; the owner decides)' if ok else ''}. **Live: within 35% (portfolio.yml).**\n")
+    better=lambda k:[PN[p].lower() for p in ('in_sample','out_of_sample') if M[k][p]['ret_dd']>base[p]['ret_dd']]
+    L.append("**Reading (fixed EUR 10,000 sizing):** "+"; ".join(f"{nm} beat 35% on CAGR/DD in: {', '.join(better(k)) or 'neither period'}" for k,nm,_ in VAR[1:])
+             +". A threshold must beat 35% in both periods to replace it. Trend pass/day shows how few extra stocks a looser condition adds.")
     bt.write_section("## Trend filter: the 'within 35% of the 52-week high' condition","\n".join(L)); print('qualify',ok,'live',pick)

@@ -123,13 +123,13 @@ def build(guest):
     bt=R.get('backtest') or {}
     if bt:
         ch=bt['chosen']; cm=bt['chosen_metrics']; bm=bt['benchmarks']
-        lm=bt.get('live_metrics') or {}; MK=('cagr','max_dd','ret_dd','expectancy','win_rate','trades_per_month')
-        rows=[{'what':f"live rules {p}",**{k:lm[p].get(k) for k in MK}} for p in ('in_sample','out_of_sample','full') if p in lm]
-        rows+=[{'what':f"grid pick, old RED rule {p}",**{k:cm[p].get(k) for k in MK}} for p in ('in_sample','out_of_sample','full')]
+        gp=bt.get('grid_pick') or {}; gm=gp.get('metrics') or {}; MK=('cagr','max_dd','ret_dd','expectancy','win_rate','trades_per_month')
+        rows=[{'what':f"live rules {p}",**{k:cm[p].get(k) for k in MK}} for p in ('in_sample','out_of_sample','full')]
+        rows+=[{'what':f"grid pick {gp.get('entry')}/{gp.get('exit')}, old RED rule {p}",**{k:gm[p].get(k) for k in MK}} for p in ('in_sample','out_of_sample','full') if p in gm]
         rows+=[{'what':f"{k} {p}",**{x:bm[p][k].get(x) for x in ('cagr','max_dd','ret_dd')}} for p in ('in_sample','out_of_sample','full') for k in ('SPY','QQQ','VWCE')]
         rows=[{k:(round(v,2) if isinstance(v,float) else v) for k,v in r.items()} for r in rows]
-        btab=f"""<h2>Backtest of the rules</h2><div class=note>Chosen: entry {e(ch['entry'])}, exits {e(ch['exit'])}, break-even +{ch['be']}%, time stop {ch['tstop']} days. Passes all checks: <b>{'yes' if bt.get('passes') else 'no'}</b>. In-sample {e(' to '.join(bt['periods']['in_sample']))}, out-of-sample {e(' to '.join(bt['periods']['out_of_sample']))}. All in EUR.</div>
-<div class=note>"Live rules" = what runs now (ranking order, RED = STRONG setups only within the 50% cap, 3-decimal fractions; results/backtest.md, ranking section). "Grid pick, old RED rule" = the original walk-forward pick with the old 2-dip-trade RED rule and factor order (the equity chart shows that one).</div>
+        btab=f"""<h2>Backtest of the rules</h2><div class=note>Live rules: entry {e(ch['entry'])}, exits {e(ch['exit'])}, break-even +{ch['be']}%, time stop {ch['tstop']} days, ranking order, RED = STRONG only; {e(bt.get('sizing') or 'fixed EUR 10,000 sizing')}. Passes all checks: <b>{'yes' if bt.get('passes') else 'no'}</b>. In-sample {e(' to '.join(bt['periods']['in_sample']))}, out-of-sample {e(' to '.join(bt['periods']['out_of_sample']))}. All in EUR.</div>
+<div class=note>"Live rules" = what runs now; the equity chart shows them. "Grid pick, old RED rule" = the walk-forward grid winner with factor order and the old 2-dip-trade RED rule, for comparison.</div>
 <img src=backtest.png alt="backtest equity">{table(rows,['what','cagr','max_dd','ret_dd','expectancy','win_rate','trades_per_month'],['','CAGR %','max DD %','CAGR / DD','expectancy %/trade','win %','trades/month'])}<div class=note>{e(bt.get('caveats',''))} Full table: results/backtest.md in the repo.</div>"""
     else: btab="<p class=note>No backtest results yet.</p>"
     _H=HOLD

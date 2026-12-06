@@ -7,6 +7,8 @@ import numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import backtest as bt, rules as RL
 from backtest import LIVE, PER, PN, f2
+import yaml
+LCFG=RL.Cfg.from_yaml(yaml.safe_load(open(f"{bt.ROOT}/portfolio.yml")))   # live settings, for the report text only
 VAR=[('live_factor','Current live rules (factor order, as published)',dict(order='factor')),
      ('live','Live rules + ranking',dict(order='rank')),
      ('rep','Live + ranking + repeat filter',dict(order='rank',rep=True)),
@@ -84,10 +86,15 @@ def markdown(M,C,adopt):
     for p in PER:
         c=C[p]; g=lambda d,k: f"{f2(d[k]['avg_ret_pct'])} ({d[k]['n']})"
         L.append(f"| {PN[p]} | {g(c['strong'],'yes')} | {g(c['strong'],'no')} | {g(c['repeats_worked'],'0')} | {g(c['repeats_worked'],'1')} | {g(c['repeats_worked'],'2+')} | {g(c['near_high'],'within 3%')} | {g(c['near_high'],'further below')} |")
-    L+=["\n**Adoption rule:** a filter goes live only if, versus the live rules (with the ranking, which is always adopted), it does not lower CAGR/DD in BOTH periods and still gives at least ~3 setups a week.\n"]
+    L+=["\n**Adoption rule:** a filter qualifies to go live (the owner decides) only if, versus the live rules (with the ranking, which is always adopted), it does not lower CAGR/DD in BOTH periods and still gives at least ~3 setups a week.\n"]
     for k,nm in (('rep','Repeat filter'),('rep_nh','Repeat + 52-week-high exclusion'),('nh','52-week-high exclusion')):
-        a=adopt[k]; L.append(f"- **{nm}: {'ON' if a['on'] else 'OFF'}.** CAGR/DD first 7 years {f2(M[k]['in_sample']['ret_dd'])} vs {f2(M['live']['in_sample']['ret_dd'])}, last 3 years {f2(M[k]['out_of_sample']['ret_dd'])} vs {f2(M['live']['out_of_sample']['ret_dd'])}; setups/week {f2(M[k]['out_of_sample']['actionable_week'],1)}.")
-    L.append("\n**Reading:** the ranking cut drawdown and lifted 10-year CAGR versus the old factor order, but returned less over the last 3 years, and the rank buckets are not cleanly monotonic: treat the order as a tie-breaker, not an edge. Setups whose earlier dips had already worked twice did *worse* on average than first-time dips, so the repeat filter does not help these rules. Setups within 3% of the 52-week high did worse in the first 7 years and about the same in the last 3, but excluding them lowered the portfolio's CAGR/DD in both periods. Against the old factor-order live row the answer is the same: every filter variant has a lower last-3-years CAGR/DD. Survivorship caveats above still apply.\n")
+        a=adopt[k]; L.append(f"- **{nm}: {'qualifies' if a['on'] else 'does not qualify'}.** CAGR/DD first 7 years {f2(M[k]['in_sample']['ret_dd'])} vs {f2(M['live']['in_sample']['ret_dd'])}, last 3 years {f2(M[k]['out_of_sample']['ret_dd'])} vs {f2(M['live']['out_of_sample']['ret_dd'])}; setups/week {f2(M[k]['out_of_sample']['actionable_week'],1)}.")
+    lv,lf=M['live'],M['live_factor']; cf=C['full']; g=lambda k:f2(cf['repeats_worked'][k]['avg_ret_pct'])
+    rr=lambda m:", ".join(f"{PN[p].lower()} {f2(m[p]['ret_dd'])}" for p in PER)
+    L.append(f"\n**Reading (fixed EUR 10,000 sizing):** CAGR/DD with the ranking: {rr(lv)}; with the old factor order: {rr(lf)}. "
+             f"The rank buckets are not cleanly monotonic, so treat the order as a tie-breaker, not an edge. Standalone, setups whose earlier dips had worked 2+ times "
+             f"averaged {g('2+')}% per trade over 10 years vs {g('0')}% for first-time dips, even where the filter helps the portfolio (it changes which setups get the capital). "
+             f"Filters are switched in portfolio.yml by the owner; live now: repeat filter {'on' if LCFG.repeat_filter else 'off'}, 52-week-high exclusion {'on' if LCFG.near_high_exclude else 'off'}. Survivorship caveats above still apply.\n")
     return "\n".join(L)
 if __name__=='__main__':
     with Pool(int(os.environ.get('BT_WORKERS','4'))) as pool:
