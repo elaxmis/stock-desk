@@ -32,9 +32,11 @@ if __name__=='__main__':
     for p in PER:
         for k,nm,_ in VAR:
             r=M[k][p]; L.append(f"| {PN[p]} | {nm} | {f2(r['cagr'])} | {f2(r['max_dd'])} | {f2(r['ret_dd'])} | {f2(r['win_rate'],1)} | {f2(r['expectancy'])} | {f2(r['trades_per_month'])} | {f2(r['actionable_week'],1)} |")
-    L.append("\n**Adoption rule:** the proxy goes live only if it lowers neither CAGR nor CAGR/DD in BOTH the first 7 years and the last 3 years.\n")
+    L.append("\n**Adoption rule:** the proxy qualifies to go live (the owner decides) only if it lowers neither CAGR nor CAGR/DD in BOTH the first 7 years and the last 3 years.\n")
     for k,nm,_ in VAR[1:]:
-        L.append(f"- **{nm}: {'ON' if adopt[k]['on'] else 'OFF'}.** CAGR first 7 years {f2(M[k]['in_sample']['cagr'])} vs {f2(base['in_sample']['cagr'])}, last 3 years {f2(M[k]['out_of_sample']['cagr'])} vs {f2(base['out_of_sample']['cagr'])}; CAGR/DD {f2(M[k]['in_sample']['ret_dd'])} vs {f2(base['in_sample']['ret_dd'])} and {f2(M[k]['out_of_sample']['ret_dd'])} vs {f2(base['out_of_sample']['ret_dd'])}.")
+        L.append(f"- **{nm}: {'qualifies' if adopt[k]['on'] else 'does not qualify'}.** CAGR first 7 years {f2(M[k]['in_sample']['cagr'])} vs {f2(base['in_sample']['cagr'])}, last 3 years {f2(M[k]['out_of_sample']['cagr'])} vs {f2(base['out_of_sample']['cagr'])}; CAGR/DD {f2(M[k]['in_sample']['ret_dd'])} vs {f2(base['in_sample']['ret_dd'])} and {f2(M[k]['out_of_sample']['ret_dd'])} vs {f2(base['out_of_sample']['ret_dd'])}.")
     nf=int((bt.SIG['D']&bt.NPX['both']).sum()); nt=int(bt.SIG['D'].sum())
-    L.append(f"\n**Reading:** {nf:,} of {nt:,} rule-D signals over the whole history ({nf/nt*100:.1f}%) had such a drop. Skipping them lowered return and return/drawdown in every period, so these dips were not traps on average for these rules; the proxy stays off. The news check itself stays on as a judgement rule.")
+    lo={p:sum(M[k][p]['ret_dd']<base[p]['ret_dd'] for k in ('both','gap','vol')) for p in ('in_sample','out_of_sample')}
+    L.append(f"\n**Reading (fixed EUR 10,000 sizing):** {nf:,} of {nt:,} rule-D signals over the whole history ({nf/nt*100:.1f}%) had such a drop. Skipping them lowered CAGR/DD in "
+             f"{lo['in_sample']} of 3 variants in the first 7 years and {lo['out_of_sample']} of 3 in the last 3 years, so no variant helps in both periods; the proxy stays off. The news check itself stays on as a judgement rule.")
     bt.write_section("## News check and the news proxy","\n".join(L)); print('adopt:',adopt)

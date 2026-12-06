@@ -173,7 +173,9 @@ def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,or
             cands.append({'ticker':j,'sector':SEC[j],'entry':c,'stop':st,'dip':dip,'earn_block':eb,'strong':bool(FTOP[t,j]) and not eb})
         if not cands: continue
         exiting={j for j,frac,why in sells if not why.startswith('book')}
-        alloc=RL.allocate(cands,[h for h in hold if h['ticker'] not in exiting],lt,val,cfg)
+        # sizing base is the fixed account (RULES.md 5), as live: no compounding; profits stay as cash, losses shrink the cash
+        # that can be spent (buys never exceed cash), every cap is a share of the fixed EUR 10,000
+        alloc=RL.allocate(cands,[h for h in hold if h['ticker'] not in exiting],lt,ACCT,cfg)
         room=cash
         for a in alloc:
             if a['status']=='OK' and a['size_eur']<=room: buys.append((a['ticker'],a['size_eur'])); room-=a['size_eur']; RANK[a['ticker']]=NRANK.get(a['ticker'])
