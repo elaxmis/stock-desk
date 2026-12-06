@@ -5,7 +5,8 @@ Nothing here places orders; outputs are suggestions and alerts."""
 from dataclasses import dataclass, field
 import numpy as np, pandas as pd
 
-LIGHT_MAX_POS={'GREEN':5,'YELLOW':3,'RED':2}       # RED: dip slot only
+LIGHT_MAX_POS={'GREEN':5,'YELLOW':3,'RED':None}    # RED: no slot count, a funds cap instead (red_invested_pct)
+LIGHT_MAX_POS_OLD_RED=2                             # the pre-Dec-2026 RED rule (red_mode='slots'), kept for the backtest comparison
 LIGHT_SIZE={'GREEN':1.0,'YELLOW':0.5,'RED':0.5}
 LIGHT_K={'GREEN':3.0,'YELLOW':2.5,'RED':2.0}
 DIP_ENTRIES={'B','C','D','B_rsi2','B_rsi14','C_rsi2','C_rsi14','D_rsi2','D_rsi14'}
@@ -31,6 +32,9 @@ class Cfg:
     min_price: float=10.0
     min_dollar_volume: float=20e6
     min_fill_frac: float=0.25      # a cap may shrink a position, but not below 25% of its normal size
+    red_mode: str='funds'          # 'funds': RED may invest up to red_invested_pct of the fund; 'slots': old rule, 2 dip trades
+    red_invested_pct: float=50.0   # EUR 5,000 of 10,000 under a RED light (holdings count)
+    share_decimals: int=3          # fractional shares (IBKR supports fractions of US stocks)
     @staticmethod
     def from_yaml(P):
         a=P.get('account',{}); r=P.get('swing_rules',{})
@@ -38,7 +42,7 @@ class Cfg:
         c.account_eur=float(a.get('size_eur',c.account_eur)); c.risk_pct=float(a.get('risk_per_trade_pct',c.risk_pct))
         c.max_position_pct=float(a.get('max_position_eur',2000))/c.account_eur*100; c.max_invested_pct=float(a.get('max_invested_pct',c.max_invested_pct))
         c.max_open_risk_pct=float(a.get('max_open_risk_pct',c.max_open_risk_pct))
-        for k in ('sector_cap','entry','dip_entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume'):
+        for k in ('sector_cap','entry','dip_entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume','red_mode','red_invested_pct','share_decimals'):
             if k in r: setattr(c,k,type(getattr(c,k))(r[k]))
         return c
 
@@ -123,36 +127,64 @@ def base_size_eur(equity,entry,stop,light,cfg):
     amt=min(cfg.risk_pct/100*equity/max(risk_frac,1e-6), cfg.max_position_pct/100*equity)
     return amt*LIGHT_SIZE[light]
 
+def shares_for(eur,usd_per_eur_inv,price,cfg):
+    """Fractional share count for a EUR amount (usd_per_eur_inv = EUR per USD). Rounded DOWN to cfg.share_decimals."""
+    if not price or price<=0 or eur<=0: return 0.0
+    q=10**cfg.share_decimals
+    return float(np.floor(eur/usd_per_eur_inv/price*q+1e-9)/q)
+
+STRONG_CONFIRM='factor top 20%'
+STRONG_EXTRA=('A','RSI(2) oversold','RSI(14) oversold')   # independent of the dip rule and the trend filter
+def is_strong(entry_signal,agree,earn_block,cfg=None):
+    """STRONG opportunity (RULES.md 5.1): the live entry rule fires (so it would qualify under GREEN), the factor score is
+    in the top 20% of the universe, at least one independent extra confirmation (strict rule A, or RSI(2) / RSI(14)
+    oversold), so at least 3 agreeing signals, and no earnings block. 'cycle up' is shown but does not count: the trend
+    filter already requires the 50-day above the 200-day, so it adds almost nothing."""
+    return bool(entry_signal) and not earn_block and STRONG_CONFIRM in agree and any(x in agree for x in STRONG_EXTRA)
+
+def strong_extra(I,S):
+    """Backtest form of the extra confirmation (same definitions as agree() in s2_analyze.py)."""
+    return S['A'].fillna(False)|(I['rsi2']<10)|(I['rsi2'].shift(1)<10)|(I['rsi14'].shift(1)<40)
+
+def invest_cap_pct(light,cfg):
+    return min(cfg.max_invested_pct,cfg.red_invested_pct) if (light=='RED' and cfg.red_mode=='funds') else cfg.max_invested_pct
+
 def allocate(cands,holdings,light,equity,cfg):
     """Decide which new setups fit. Counts CURRENT swing holdings against every cap.
-    cands: dicts sorted best first: ticker, sector, entry, stop, dip (bool), earn_block (bool), pending (bool)
+    cands: dicts sorted best first: ticker, sector, entry, stop, dip (bool), strong (bool), earn_block (bool), pending (bool)
     holdings: swing holdings only: ticker, sector, value_eur, risk_eur (max(0, entry-stop) x shares, in EUR)
-    Returns a list of dicts: ticker, status, size_eur, risk_eur."""
-    nmax=LIGHT_MAX_POS[light]
+    RED ('funds' mode): no position count; invested (holdings + new) up to red_invested_pct of the fund, half size, only dip
+    entries or STRONG setups, STRONG ones first. GREEN/YELLOW: position limit 5/3. Always: max position, sector cap,
+    the overall invested cap and the 5% open-risk cap.
+    Returns a list of dicts: ticker, status, size_eur, risk_eur, strong."""
+    red_funds=light=='RED' and cfg.red_mode=='funds'
+    nmax=LIGHT_MAX_POS_OLD_RED if (light=='RED' and not red_funds) else LIGHT_MAX_POS[light]
+    if red_funds: cands=sorted(cands,key=lambda c:not c.get('strong'))   # stable: STRONG first, then the given order
     npos=len(holdings); secs={}
     for h in holdings: secs[h['sector']]=secs.get(h['sector'],0)+1
     inv=sum(h['value_eur'] for h in holdings); risk=sum(h['risk_eur'] for h in holdings)
-    inv_cap=cfg.max_invested_pct/100*equity; risk_cap=cfg.max_open_risk_pct/100*equity
+    cap_pct=invest_cap_pct(light,cfg); inv_cap=cap_pct/100*equity; risk_cap=cfg.max_open_risk_pct/100*equity
+    cap_name=f"{cap_pct:g}% invested cap"+(' (RED)' if red_funds else '')
     out=[]; held={h['ticker'] for h in holdings}
     for c in cands:
         st='OK'; size=0.0; rk=0.0
         if c['ticker'] in held: st='already held'
         elif c.get('earn_block'): st='BLOCKED: earnings within %d trading days'%cfg.earnings_block_tdays
-        elif light=='RED' and not c.get('dip'): st='BLOCKED: RED light, dip slot only'
-        elif npos>=nmax: st=f'BLOCKED: position limit {nmax} ({light}) incl. {len(holdings)} held'
+        elif light=='RED' and not c.get('dip') and not (red_funds and c.get('strong')):
+            st='BLOCKED: RED light, dip or STRONG setups only' if red_funds else 'BLOCKED: RED light, dip slot only'
+        elif nmax is not None and npos>=nmax: st=f'BLOCKED: position limit {nmax} ({light}) incl. {len(holdings)} held'
         elif secs.get(c['sector'],0)>=cfg.sector_cap: st=f"BLOCKED: sector cap {cfg.sector_cap} ({c['sector']})"
         else:
-            size=base_size_eur(equity,c['entry'],c['stop'],light,cfg); rf=(c['entry']-c['stop'])/c['entry']
-            size=min(size,inv_cap-inv,(risk_cap-risk)/max(rf,1e-6))
-            normal=base_size_eur(equity,c['entry'],c['stop'],light,cfg)
+            normal=base_size_eur(equity,c['entry'],c['stop'],light,cfg); rf=(c['entry']-c['stop'])/c['entry']
+            size=min(normal,inv_cap-inv,(risk_cap-risk)/max(rf,1e-6))
             if size<cfg.min_fill_frac*normal or size<=0:
-                st='BLOCKED: 70% invested cap' if inv_cap-inv<cfg.min_fill_frac*normal else 'BLOCKED: 5% open-risk cap'; size=0.0
+                st=f'BLOCKED: {cap_name}' if inv_cap-inv<cfg.min_fill_frac*normal else 'BLOCKED: 5% open-risk cap'; size=0.0
             else:
                 rk=size*rf
                 if c.get('pending'): st='PENDING close'
         if size>0:
             npos+=1; secs[c['sector']]=secs.get(c['sector'],0)+1; inv+=size; risk+=rk
-        out.append({'ticker':c['ticker'],'status':st,'size_eur':round(size,2),'risk_eur':round(rk,2)})
+        out.append({'ticker':c['ticker'],'status':st,'size_eur':round(size,2),'risk_eur':round(rk,2),'strong':bool(c.get('strong'))})
     return out
 
 # ---------------------------------------------------------------- exits (one position, one close at a time)

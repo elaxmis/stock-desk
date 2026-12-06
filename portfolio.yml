@@ -18,6 +18,9 @@ swing_rules:                # RULES.md explains each one; picked by the walk-for
   time_stop_min_gain_pct: 5
   sector_cap: 2
   earnings_block_tdays: 5
+  red_mode: funds           # RED: invest up to red_invested_pct of the fund (dip or STRONG setups, half size); 'slots' = the old 2 dip trades
+  red_invested_pct: 50      # EUR 5,000 of 10,000; holdings count
+  share_decimals: 3         # fractional shares (IBKR), rounded down
 
 holdings:
   - ticker: NVDA

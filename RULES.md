@@ -9,6 +9,11 @@ after costs in both periods and passes every check out-of-sample, but in-sample 
 about 20% and its return per unit of drawdown was below simply holding SPY. Treat it as a disciplined way to trade
 dips, not as a proven edge.
 
+**RED rule (6 Dec 2026):** the RED light now allows up to 50% of the fund invested (dip or STRONG setups) instead of 2 dip
+trades. In the same 10-year test this traded more but returned less than the old 2-trade rule in every period (last 3
+years: 6.5% a year vs 18.4%; see the RED rule section of results/backtest.md). It is live because the owner chose it;
+`swing_rules.red_mode: slots` in `portfolio.yml` switches back.
+
 ## 1. Scope
 
 - **Swing trades only.** Long-term holdings (`rule: long_term_200dma`, today NVDA) are never sized, capped or stopped by
@@ -44,17 +49,41 @@ Trend filter (both B and C): price above the 200-day, 50-day above the 200-day, 
 
 ## 5. Size and limits
 
-| Light | Max swing positions (holdings count) | Size |
-|---|---|---|
-| GREEN | 5 | full |
-| YELLOW | 3 | half |
-| RED | 2, dip-slot trades only (B or C entries) | half |
+| Light | Limit (holdings count) | Which setups | Size |
+|---|---|---|---|
+| GREEN | 5 positions, 70% invested | the live entry rule (D) | full |
+| YELLOW | 3 positions, 70% invested | the live entry rule (D) | half |
+| RED | no position count: **up to 50% of the fund invested** (EUR 5,000) | dip entries (B, C, D) and STRONG setups; STRONG first | half |
 
 - Full size: risk 1% of the account (about EUR 100) between entry and initial stop, capped at EUR 2,000 per position.
+  With the 7.5% stop that is about EUR 1,333 full and EUR 667 half.
+- **Fractional shares:** IBKR trades fractions of US stocks, so the size in EUR is turned into shares rounded *down* to
+  3 decimals (e.g. EUR 667 of a $1,424 stock = 0.505 shares). Shown on the dashboard, in alerts and in the backtest.
 - At most 2 positions per sector, counting what you already hold.
-- At most 70% of the account invested (EUR 7,000) and at most 5% at risk across all open swing positions (EUR 500;
-  risk = entry minus stop, zero once the stop is at or above entry). A cap may shrink a new position, but never below a
-  quarter of its normal size; below that it is blocked.
+- At most 70% of the account invested (EUR 7,000; 50% under RED) and at most 5% at risk across all open swing positions
+  (EUR 500; risk = entry minus stop, zero once the stop is at or above entry). A cap may shrink a new position, but never
+  below a quarter of its normal size; below that it is blocked.
+
+### 5.1 STRONG opportunity
+
+A setup is **STRONG** when all of these hold on the finished close:
+
+1. The live entry rule (D) fires, i.e. it passes everything it would need under a GREEN light (trend filter, dip, bounce).
+2. Its factor score is in the **top 20%** of the whole universe that day.
+3. At least one **independent extra confirmation**: the strict rule A also fires, or RSI(2) is below 10 (today or
+   yesterday), or RSI(14) was below 40 yesterday. So at least 3 signals agree.
+4. **No earnings** within 5 trading days.
+
+"Cycle up" is shown in the agreeing list but does not count: the trend filter already requires the 50-day above the
+200-day, so it adds almost nothing. A looser "entry rule + factor top 20%" test was tried on 4 Dec 2026 data and flagged
+all 25 candidates, because dip setups that pass the trend filter nearly always rank in the top 20%; it would not single
+anything out.
+
+STRONG setups get a highlighted box at the top of the Swing tab (the guest view shows a holdings-free form: ticker, rule,
+entry, stop and agreeing signals only), are listed first, and get a high-priority ntfy alert starting with "STRONG".
+Under RED they are allowed within the 50% cap and fill it before any other dip setup. Non-STRONG setups in RED are still
+allowed when they are dip entries (B, C or D), ranked after STRONG; under RED a non-dip setup is allowed only if STRONG.
+An intraday STRONG stays **PENDING close** like any other signal.
 
 ## 6. Exits (the baseline exit style, which beat the ATR-trail variants in the test)
 

@@ -23,7 +23,7 @@ def table(rows,cols,hdr=None,cellstyle=None):
     h="".join(f"<th>{e(hdr[i] if hdr else c)}</th>" for i,c in enumerate(cols))
     def td(c,r):
         v=r.get(c); st=cellstyle(c,v) if cellstyle else ''
-        txt='–' if v is None else (label(v) if c=='ticker' else fmt(v))
+        txt='–' if v is None else (label(v) if c=='ticker' else (f"{v:g}" if c=='shares' and isinstance(v,(int,float)) else fmt(v)))
         return f"<td{st}>{e(txt)}</td>"
     b="".join("<tr>"+"".join(td(c,r) for c in cols)+"</tr>" for r in rows)
     return f"<div class=tw><table><tr>{h}</tr>{b}</table></div>"
@@ -69,25 +69,26 @@ def card(t,guest):
 <h4>3. Context</h4>{ctx}
 <h4>4. News</h4>{news_for(t)}
 <p><b>{e(w['summary'])}</b> Guidance only, not advice.</p></details>"""
-GUEST_STATUS=lambda s: s if s.startswith(('PENDING','BLOCKED: earnings','BLOCKED: RED')) else 'signal'
+GUEST_STATUS=lambda s: s if s.startswith(('PENDING','BLOCKED: earnings','BLOCKED: RED light')) else 'signal'   # caps and limits depend on holdings: hidden
 def build(guest):
     HOLD=set(R['holdings'])|set(R.get('long_term',{})) if guest else set()
     setups=[dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD]
     if guest: setups=[dict(r,status=GUEST_STATUS(r['status'])) for r in setups]
     scol=["ticker","sector","rule","entry","stop","stop_pct","first_profit","agree","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop_pct","eur","shares","risk_eur","first_profit","agree","earnings","status"]
     shdr=["ticker","sector","rule","entry","stop","stop %","first profit","rules agreeing","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop %","size €","shares","risk €","first profit","rules agreeing","earnings","status"]
+    scol=['flag']+scol; shdr=['']+shdr
     watch=[w for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
     wcol=["ticker","close","in_uptrend","valid_entry","blocked_by","stop","factor","rsi","earnings","phase"]+([] if guest else ["eur","shares"])
     secw=[{'sector':s,**x} for s,lst in R.get('sector_watch',{}).items() for x in lst if x['ticker'] not in HOLD]
     rc=[{'rule':k,**v} for k,v in R.get('rule_counts',{}).items()]
     sw_cards="".join(card(r['ticker'],guest) for r in setups)+"".join(card(w['ticker'],guest) for w in watch)
     banner="" if FINAL else f"<div class=pend><b>Intraday run.</b> {e(R['bar_note'])} Entries and exits below are marked PENDING and are confirmed by the next run after the US close.</div>"
-    verdict={'RED':'<b>No new swing trades except the dip slot</b> (up to 2 dip trades at half size).','YELLOW':'<b>Up to 3 positions at half size.</b>','GREEN':'<b>Up to 5 positions.</b>'}[L['today']]
+    verdict={'RED':f"<b>Dip or STRONG setups only, half size, up to {SZ.get('red_invested_pct',50):g}% of the fund invested</b> (€{SZ.get('invest_cap_eur',5000):,}, holdings count; STRONG first).",'YELLOW':'<b>Up to 3 positions at half size.</b>','GREEN':'<b>Up to 5 positions.</b>'}[L['today']]
     acct=f"<div class=note>Swing account €{SZ['account_eur']:,.0f} · risk €{SZ['risk_per_trade_eur']}/trade · max €{SZ['max_position_eur']:,}/position · max €{SZ['max_invested_eur']:,} invested · max €{SZ['max_open_risk_eur']} open risk · ECB {e(str(fx['ecb_date']))}: €1 = ${fx.get('EUR_USD')} · rules (RULES.md): entry {e(SZ['entry_rule'])}, dip slot {e(SZ['dip_rule'])}, exits {e(SZ['exit_style'])}. {e(SZ.get('exits_text',''))}</div>"
     book=""
     if not guest:
         b=R['swing_book']
-        book=f"<div class=note>Swing book now: {b['positions']}/{b['max_positions']} positions, €{b['invested_eur']:,} invested ({b['invested_pct']}%), €{b['open_risk_eur']} open risk ({b['open_risk_pct']}%); room €{b['cash_room_eur']:,} and €{b['risk_room_eur']} risk. Caps count these holdings.</div>"
+        book=f"<div class=note>Swing book now: {b['positions']}{'/'+str(b['max_positions']) if b.get('max_positions') else ''} positions (cap now {b.get('invest_cap_pct',70):g}% invested), €{b['invested_eur']:,} invested ({b['invested_pct']}%), €{b['open_risk_eur']} open risk ({b['open_risk_pct']}%); room €{b['cash_room_eur']:,} and €{b['risk_room_eur']} risk. Caps count these holdings.</div>"
     hold_html=""
     if not guest:
         hr=[{**h,'next_profit':fmt(h.get('next_profit')) if h.get('next_profit') else None,'time':f"{h['days_held']}/{h['time_stop_day']}" if h.get('days_held') is not None else '?'} for h in R['holdings'].values()]
@@ -101,7 +102,7 @@ def build(guest):
     ali="".join(f"<li>{e(a['msg'])} <span class=src>({e(a['priority'])})</span></li>" for a in A['items'])
     alerts_html="" if guest else f"<h2>Alerts this run</h2><div class=note>Merged message: {e(A.get('merged_message') or 'nothing to send')} · quiet hours: {A['quiet_hours_now']} · sent only by CI when NTFY_TOPIC is set</div><ul>{ali}</ul>"
     swing=f"""{banner}<div class=light><b>{L['today']}</b>{' (pending close)' if not FINAL else ''} — {e(label('QQQ'))} {L['QQQ']} vs 50-day {L['QQQ_sma50']} (20-day {L['QQQ_sma20']}); {e(label('SPY'))} {L['SPY']} vs 50-day {L['SPY_sma50']}; VIX {L['VIX']}.<br>Verdict: {verdict}</div>
-<h2>Setups today</h2>{acct}{book}{table(setups,scol,shdr)}{sw_cards}
+{GV.strong_banner(setups,L['today'],guest,label)}<h2>Setups today</h2>{acct}{book}{table(setups,scol,shdr)}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
 <h2>Sector heat map</h2>{table(R.get('sectors',[]),['sector','names','w1_pct','m1_pct','above_50d_pct','in_uptrend_pct','setups_today','setups_5d'],['sector','liquid names','1-week median %','1-month median %','% above 50-day','% in uptrend','setups today','setups last 5 days'],heat)}
 <h2>Top names per sector (in uptrend, by factor score)</h2>{table(secw,['sector','ticker','close','factor','rsi','m6_pct','w1_pct','setup'],['sector','ticker','close','factor','RSI','6-month %','1-week %','setup today'])}
 <h2>Candidates per rule</h2>{table(rc,['rule','today','last_5_sessions','per_week_last_20'],['rule','today','last 5 sessions','per week (last 20 sessions)'])}<div class=note>A = baseline strict rules; B mild dip; C medium dip; D = B or C; _rsi2 / _rsi14 = with the oversold filter. Live: {e(SZ['entry_rule'])}.</div>
@@ -141,6 +142,7 @@ def build(guest):
 <meta name=apple-mobile-web-app-capable content=yes><title>Stock desk{" (guest)" if guest else ""}</title><style>
 body{{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0;padding:12px;max-width:960px;margin:auto;color:#222;background:#fafafa}}
 .light{{background:{col};color:#fff;border-radius:12px;padding:14px;margin:8px 0}} .light b{{font-size:22px}} .pend{{background:#fff4ce;border:1px solid #e0c060;border-radius:10px;padding:10px;margin:8px 0}}
+.strong{{background:#fff8e1;border:3px solid #f9a825;border-radius:12px;padding:12px;margin:10px 0;font-size:16px}} .strong>b{{font-size:20px;color:#e65100}}
 .miss{{display:none;background:#fde2e1;border:1px solid #c62828;border-radius:10px;padding:10px;margin:8px 0}}
 h2{{margin:22px 0 6px;font-size:18px;border-bottom:1px solid #ddd}} img{{width:100%;height:auto;border:1px solid #eee;border-radius:8px;background:#fff}}
 .tw{{overflow-x:auto}} table{{border-collapse:collapse;font-size:13px;width:100%;background:#fff}} td,th{{border:1px solid #e3e3e3;padding:4px 6px;white-space:nowrap;text-align:left}} th{{background:#f0f0f0}}

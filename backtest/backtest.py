@@ -61,6 +61,7 @@ for j,t in enumerate(tick):
     earn_soon[:,j]=(nxt-np.arange(nd))<=5
 log(f"earnings dates for {has_earn}/{len(tick)} tickers")
 A={k:I[k].to_numpy(dtype='float64') for k in ('atr','rsi14','s20','s50','factor')}
+FTOP=((I['factor'].rank(axis=1,pct=True)>=0.8)&RL.strong_extra(I,S)).to_numpy()   # STRONG: factor top 20% of that day's universe + rule A or RSI oversold (entry signal and earnings checked below)
 CL=C.ffill(limit=5).to_numpy(); OP=O.to_numpy(); RAWC=C.to_numpy()
 SIG={k:v.fillna(False).to_numpy(dtype=bool) for k,v in S.items()}
 LIGHT=light.to_numpy(); VIX=vix.to_numpy(); FX=fx.to_numpy()
@@ -77,8 +78,11 @@ log("signals ready: "+", ".join(f"{k}={int(v.sum())}" for k,v in SIG.items()))
 end=dates[-1]; start10=dates[dates>=end-pd.DateOffset(years=10)][0]; split=dates[dates>=start10+pd.DateOffset(years=7)][0]
 PERIODS={'in_sample':(start10,dates[dates<split][-1]),'out_of_sample':(split,end),'full':(start10,end)}
 # ------------------------------------------------------------ simulator
-def sim(entry,style,be,tstop,period,keep=False):
-    cfg=RL.Cfg(entry=entry,exit_style=style,breakeven_pct=be,time_stop_days=tstop)
+def sim(entry,style,be,tstop,period,keep=False,red='slots'):
+    """red='slots': the old RED rule (2 dip trades, unrounded fractional shares). red='funds': RED invests up to 50% of
+    equity, STRONG setups first (entry rule + factor top 20% + rule A or RSI oversold + no earnings block), shares rounded down to 3 decimals."""
+    cfg=RL.Cfg(entry=entry,exit_style=style,breakeven_pct=be,time_stop_days=tstop,red_mode='slots' if red=='slots' else 'funds')
+    q=10**cfg.share_decimals if red!='slots' else None   # red='funds_strong' (comparison only): RED allows STRONG setups only
     i0=dates.get_loc(PERIODS[period][0]); i1=dates.get_loc(PERIODS[period][1])
     cash=ACCT; pos={}; buys=[]; sells=[]; eq=[]; trades=[]; inv=[]; dip=entry in RL.DIP_ENTRIES
     for t in range(i0,i1+1):
@@ -96,7 +100,10 @@ def sim(entry,style,be,tstop,period,keep=False):
         for j,eur in buys:
             px_=OP[t,j]
             if not np.isfinite(px_) or eur>cash: continue
-            usd=eur*(1-FXC)*f; sh=usd*(1-COST)/px_; cash-=eur
+            usd=eur*(1-FXC)*f; sh=usd*(1-COST)/px_
+            if q: sh=np.floor(sh*q)/q; eur=sh*px_/(1-COST)/f/(1-FXC)
+            if sh<=0: continue
+            cash-=eur
             a_=A['atr'][t-1,j]
             st=RL.entry_stop(px_,a_,cfg)
             pos[j]={'sh':sh,'sh0':sh,'cost':eur,'proceeds':0.0,'i':t,'P':RL.Position(entry=px_,init_stop=st,stop=st,high=px_),'sec':SEC[j],'stale':0}
@@ -120,11 +127,12 @@ def sim(entry,style,be,tstop,period,keep=False):
             acts=RL.update(p['P'],c,A['atr'][t,j],A['rsi14'][t,j],A['s20'][t,j],A['s50'][t,j],lt,VIX[t],earn_soon[t,j],cfg)
             for frac,why in acts: sells.append((j,frac,why))
         # 4. new entries decided on today's close
-        if lt=='RED' and not dip: continue
+        if lt=='RED' and not dip and red=='slots': continue
         cands=[]
         for j in CAND[entry][t]:
             c=RAWC[t,j]; st=RL.entry_stop(c,A['atr'][t,j],cfg)
-            cands.append({'ticker':j,'sector':SEC[j],'entry':c,'stop':st,'dip':dip,'earn_block':bool(earn_soon[t,j])})
+            eb=bool(earn_soon[t,j])
+            cands.append({'ticker':j,'sector':SEC[j],'entry':c,'stop':st,'dip':dip and not (red=='funds_strong' and lt=='RED'),'earn_block':eb,'strong':bool(FTOP[t,j]) and not eb})
         if not cands: continue
         exiting={j for j,frac,why in sells if not why.startswith('book')}
         alloc=RL.allocate(cands,[h for h in hold if h['ticker'] not in exiting],lt,val,cfg)
@@ -138,7 +146,7 @@ def sim(entry,style,be,tstop,period,keep=False):
         trades.append({'ticker':tick[j],'entry_date':str(dates[p['i']].date()),'exit_date':'open','days':i1-p['i'],'ret':(p['proceeds']+eur)/p['cost']-1,'pnl':p['proceeds']+eur-p['cost'],'why':'open at end'})
     e=pd.Series(eq,index=dates[i0:i0+len(eq)])
     res=metrics(e,trades,inv); res.update(signals_per_week(entry,i0,i1))
-    res.update({'entry':entry,'exit':style,'be':be,'tstop':tstop,'period':period})
+    res.update({'entry':entry,'exit':style,'be':be,'tstop':tstop,'period':period,'red':red})
     if keep: res['equity']=e; res['trade_list']=trades
     return res
 def metrics(e,trades,inv=None):
@@ -172,8 +180,8 @@ GRID=[(e,'baseline',7,30) for e in ENTRIES]+[(e,x,b,30) for e in ENTRIES for x i
 def run(args): return sim(*args)
 if __name__=='__main__':
     if '--one' in sys.argv:   # used by the survivorship checks: print one combo's metrics as JSON
-        e,x,b,ts=sys.argv[sys.argv.index('--one')+1].split(','); out={}
-        for p in ('in_sample','out_of_sample','full'): out[p]=sim(e,x,float(b),int(ts),p)
+        a_=sys.argv[sys.argv.index('--one')+1].split(','); e,x,b,ts=a_[:4]; rm=a_[4] if len(a_)>4 else 'slots'; out={}
+        for p in ('in_sample','out_of_sample','full'): out[p]=sim(e,x,float(b),int(ts),p,red=rm)
         print('JSON'+json.dumps(out,default=float)); raise SystemExit
     log(f"universe={UNIV}; periods: "+", ".join(f"{k} {a.date()}..{b.date()}" for k,(a,b) in PERIODS.items()))
     jobs=[g+(p,) for g in GRID for p in ('in_sample','out_of_sample')]

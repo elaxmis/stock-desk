@@ -1,5 +1,5 @@
 """Bugs 1-5: portfolio caps count current holdings, invested and open-risk caps, pending intraday bars,
-time stop on live holdings, dip slot under RED."""
+time stop on live holdings, RED funds cap and STRONG setups, fractional shares."""
 import numpy as np, pandas as pd
 import rules as RL
 
@@ -75,13 +75,63 @@ def test_time_stop_20_day_variant():
     p,ev=RL.replay(entry=100.0,cfg=dataclasses.replace(CFG,time_stop_days=20),**d)
     assert ev[-1][0]==20
 
-# ---- bug 5: dip slot under RED
-def test_red_allows_only_dip_trades_max_two_half_size():
+# ---- RED: funds cap (50% of the fund, holdings count), dip or STRONG setups, STRONG first
+def test_old_red_slot_rule_still_available_for_backtest():
     cs=[cand('N1',sector='A'),cand('D1',sector='B',dip=True),cand('D2',sector='C',dip=True),cand('D3',sector='D',dip=True)]
-    res=RL.allocate(cs,[],'RED',10000,CFG)
+    res=RL.allocate(cs,[],'RED',10000,RL.Cfg(red_mode='slots'))
     assert OK(res)==['D1','D2'] and 'dip slot only' in res[0]['status'] and 'position limit 2' in res[3]['status']
-    full=RL.allocate([cand('Z',sector='B',dip=True)],[],'GREEN',10000,CFG)[0]['size_eur']
-    assert abs(res[1]['size_eur']-full/2)<0.01
+def test_red_half_size_no_slot_count():
+    cs=[cand(f'D{i}',sector=f'S{i}',dip=True,stop=95.0) for i in range(4)]   # 5% stop -> 1% risk = 2,000 = max position -> half = 1,000
+    res=RL.allocate(cs,[],'RED',10000,CFG)
+    assert OK(res)==['D0','D1','D2','D3'] and all(abs(r['size_eur']-1000)<0.01 for r in res)
+def test_red_50pct_cap_counts_holdings():
+    hs=[hold('ARM','Tech',value=2000.0,risk=0.0),hold('ANT','Energy',value=2000.0,risk=0.0)]   # EUR 4,000 held -> EUR 1,000 room
+    cs=[cand('X',sector='A',dip=True,stop=95.0),cand('Y',sector='B',dip=True,stop=95.0)]
+    res=RL.allocate(cs,hs,'RED',10000,CFG)
+    assert res[0]['status']=='OK' and abs(res[0]['size_eur']-1000)<0.01
+    assert res[1]['status']=='BLOCKED: 50% invested cap (RED)'
+    assert sum(h['value_eur'] for h in hs)+sum(r['size_eur'] for r in res)<=5000+1e-6
+def test_red_cap_shrinks_then_blocks():
+    hs=[hold('H1','Tech',value=4600.0,risk=0.0)]          # room 400 >= 25% of 1,000 -> shrunk to 400
+    r=RL.allocate([cand('X',sector='A',dip=True,stop=95.0)],hs,'RED',10000,CFG)[0]
+    assert r['status']=='OK' and abs(r['size_eur']-400)<0.01
+    hs=[hold('H1','Tech',value=4900.0,risk=0.0)]          # room 100 < 250 -> blocked
+    assert 'invested cap (RED)' in RL.allocate([cand('X',sector='A',dip=True,stop=95.0)],hs,'RED',10000,CFG)[0]['status']
+def test_red_open_risk_cap_still_binding():
+    hs=[hold('H1','Tech',value=1000.0,risk=495.0)]        # EUR 5 of risk room left
+    r=RL.allocate([cand('X',sector='A',dip=True,entry=100,stop=94)],hs,'RED',10000,CFG)[0]
+    assert r['status']=='BLOCKED: 5% open-risk cap' and r['size_eur']==0
+def test_red_sector_and_max_position_caps_still_apply():
+    hs=[hold('H1','Tech',value=500.0,risk=0.0),hold('H2','Tech',value=500.0,risk=0.0)]
+    res=RL.allocate([cand('X',sector='Tech',dip=True,strong=True)],hs,'RED',10000,CFG)
+    assert 'sector cap' in res[0]['status']
+    r=RL.allocate([cand('Y',sector='A',dip=True,entry=100,stop=99)],[],'RED',10000,CFG)[0]
+    assert r['size_eur']<=1000+1e-6                    # half of the EUR 2,000 max position
+def test_red_non_dip_only_if_strong_and_strong_first():
+    cs=[cand('N1',sector='A'),cand('D1',sector='B',dip=True),cand('S1',sector='C',strong=True)]
+    res={r['ticker']:r for r in RL.allocate(cs,[],'RED',10000,CFG)}
+    assert 'dip or STRONG' in res['N1']['status'] and res['D1']['status']=='OK' and res['S1']['status']=='OK'
+    assert [r['ticker'] for r in RL.allocate(cs,[],'RED',10000,CFG)][0]=='S1'
+def test_green_and_yellow_unchanged():
+    assert RL.invest_cap_pct('GREEN',CFG)==70 and RL.invest_cap_pct('YELLOW',CFG)==70 and RL.invest_cap_pct('RED',CFG)==50
+    assert RL.LIGHT_MAX_POS['GREEN']==5 and RL.LIGHT_MAX_POS['YELLOW']==3
+def test_strong_flag():
+    assert RL.is_strong(True,['B','factor top 20%','RSI(2) oversold'],False)
+    assert RL.is_strong(True,['A','C','factor top 20%'],False)
+    assert not RL.is_strong(True,['B','factor top 20%','RSI(2) oversold'],True)   # earnings block
+    assert not RL.is_strong(True,['B','factor top 20%','cycle up'],False)         # cycle up does not count
+    assert not RL.is_strong(True,['B','cycle up','RSI(2) oversold'],False)        # factor top 20% required
+    assert not RL.is_strong(False,['B','factor top 20%','RSI(2) oversold'],False) # live entry rule must fire
+
+# ---- fractional shares
+def test_fractional_shares_lly():
+    # LLY ~$1,424, RED half size EUR 1,000 at EUR 0.86/USD -> 0.816 shares, not 0
+    sh=RL.shares_for(1000,0.86,1424.0,CFG)
+    assert sh==0.816 and RL.shares_for(1000,0.86,1424.0,RL.Cfg(share_decimals=2))==0.81
+def test_fractional_rounds_down_and_never_over_size():
+    for eur,px in ((999.99,333.33),(1500,97.13),(250,1424)):
+        sh=RL.shares_for(eur,0.86,px,CFG); assert sh*px*0.86<=eur+1e-9 and sh>0
+    assert RL.shares_for(0,0.86,100,CFG)==0 and RL.shares_for(100,0.86,0,CFG)==0
 
 # ---- exits
 def test_trail_never_moves_down_and_initial_stop_cap():

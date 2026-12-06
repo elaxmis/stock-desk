@@ -27,3 +27,13 @@ def test_position_number_inside_section_fails():
     assert 'lt:pnl_usd' in GV.leak_check(page(lt),HOLD,LT,name)
 def test_malformed_markers_fail():
     assert GV.leak_check(page(GV.START+'x'),HOLD,LT,name)
+
+SETUPS=[{'flag':'STRONG','ticker':'LLY','rule':'D','entry':1424.0,'stop':1317.2,'agree':['B','factor top 20%','RSI(2) oversold'],'eur':1000,'shares':0.816,'status':'OK','risk_eur':75},
+        {'flag':None,'ticker':'MSFT','rule':'D','entry':400.0,'stop':370.0,'agree':['C'],'eur':900,'shares':2.0,'status':'OK','risk_eur':60}]
+def test_strong_banner_owner_and_guest():
+    o=GV.strong_banner(SETUPS,'RED',False); g=GV.strong_banner(SETUPS,'RED',True)
+    assert 'STRONG' in o and 'LLY' in o and '0.816' in o and '1,000' in o and 'MSFT' not in o
+    assert 'STRONG' in g and 'LLY' in g and '1424.0' in g
+    for w in ('0.816','€',' sh','OK','1,000','size','risk'): assert w not in g
+    assert GV.leak_check(page(g),HOLD,LT,name)==[]
+    assert GV.strong_banner(SETUPS[1:],'RED',True)==''

@@ -46,7 +46,7 @@ tab=pd.DataFrame({'close':la('C').round(2),'factor':la('factor').round(1),'rsi':
   'm6_pct':((I['C'].iloc[-1]/I['C'].iloc[-127]-1)*100).round(1),'sector':pd.Series(sector)}).reindex(stocks)
 for k,v in S.items(): tab['sig_'+k]=v.iloc[-1].fillna(False).astype(bool)
 for k,v in PARTS.items(): tab['p_'+k]=v.iloc[-1].fillna(False).astype(bool)
-tab['factor_top20']=tab.factor.rank(pct=True)>=0.8
+tab['factor_pct']=tab.factor.rank(pct=True); tab['factor_top20']=tab.factor_pct>=0.8
 tab=tab.dropna(subset=['close'])
 log(f"screened {len(tab)} ({int(tab.liquid.sum())} liquid): "+", ".join(f"{k} {int(tab['sig_'+k].sum())}" for k in S))
 R['rule_counts']={k:{'today':int(v.iloc[-1].sum()),'last_5_sessions':int(v.iloc[-5:].values.sum()),'per_week_last_20':round(float(v.iloc[-20:].values.sum())/4,1)} for k,v in S.items()}
@@ -188,8 +188,8 @@ for h in LT:
 R['holdings']=hv; R['long_term']=lv
 sw_val=sum(x['value_eur'] for x in swing_caps); sw_risk=sum(x['risk_eur'] for x in swing_caps)
 R['swing_book']={'account_eur':ACCT,'invested_eur':round(sw_val),'invested_pct':round(sw_val/ACCT*100,1),'open_risk_eur':round(sw_risk),'open_risk_pct':round(sw_risk/ACCT*100,2),
-  'positions':len(swing_caps),'max_positions':RL.LIGHT_MAX_POS[light],'cash_room_eur':round(max(0,CFG.max_invested_pct/100*ACCT-sw_val)),'risk_room_eur':round(max(0,CFG.max_open_risk_pct/100*ACCT-sw_risk))}
-# ---- new setups: the live entry rule (+ the dip slot rule under RED)
+  'positions':len(swing_caps),'max_positions':RL.LIGHT_MAX_POS[light],'invest_cap_pct':RL.invest_cap_pct(light,CFG),'cash_room_eur':round(max(0,RL.invest_cap_pct(light,CFG)/100*ACCT-sw_val)),'risk_room_eur':round(max(0,CFG.max_open_risk_pct/100*ACCT-sw_risk))}
+# ---- new setups: the live entry rule (+ the dip rule under RED); STRONG flag (RULES.md 5.1)
 cand=tab[(tab['sig_'+E_LIVE])|((light=='RED')&tab['sig_'+E_DIP])].sort_values('factor',ascending=False).head(25)
 cyc={}
 for s in list(dict.fromkeys(list(cand.index[:15])+holds+watch+['SPY','QQQ'])):
@@ -223,19 +223,23 @@ def bull_bear(s):
     return bull[:3],bear[:3]
 cands=[]
 for s,r in cand.iterrows():
-    st=RL.entry_stop(r.close,r.atr,CFG); dip_=bool(tab.loc[s,'sig_'+E_DIP])
-    cands.append({'ticker':s,'sector':r.sector,'entry':float(r.close),'stop':st,'dip':dip_ if light=='RED' else (E_LIVE in RL.DIP_ENTRIES),'earn_block':earn_soon(s),'pending':not FINAL})
-alloc={a['ticker']:a for a in RL.allocate(cands,swing_caps,light,ACCT,CFG)}
+    st=RL.entry_stop(r.close,r.atr,CFG); dip_=bool(tab.loc[s,'sig_'+E_DIP]); eb=earn_soon(s)
+    strong=RL.is_strong(bool(r['sig_'+E_LIVE]),agree(s),eb,CFG)
+    cands.append({'ticker':s,'sector':r.sector,'entry':float(r.close),'stop':st,'dip':dip_ if light=='RED' else (E_LIVE in RL.DIP_ENTRIES),'strong':strong,'earn_block':eb,'pending':not FINAL})
+alloc_l=RL.allocate(cands,swing_caps,light,ACCT,CFG); alloc={a['ticker']:a for a in alloc_l}
+order_={a['ticker']:i for i,a in enumerate(alloc_l)}; cands=sorted(cands,key=lambda c:(not c['strong'],order_[c['ticker']]))   # STRONG first everywhere
 rows=[]
 for c_ in cands:
     s=c_['ticker']; r=tab.loc[s]; a=alloc[s]; e=c_['entry']; st=c_['stop']; b,br=bull_bear(s)
-    eur=a['size_eur'] or RL.base_size_eur(ACCT,e,st,light,CFG); sh_=int(eur/U2E/e)
-    rows.append({'ticker':s,'sector':r.sector,'entry':round(e,2),'stop':round(st,2),'stop_pct':round((st/e-1)*100,1),'atr':round(r.atr,2),'first_profit':round(e+(e-st),2) if CFG.exit_style=='thirds' else (round(e*1.15,2) if CFG.exit_style in ('half15','baseline') else None),
-      'shares':sh_,'eur':round(sh_*e*U2E),'usd':round(sh_*e),'inr':round(sh_*e*usd_inr) if usd_inr else None,'risk_eur':round(sh_*(e-st)*U2E),'factor':float(r.factor),'rsi':float(r.rsi),
+    eur=a['size_eur'] or RL.base_size_eur(ACCT,e,st,light,CFG); sh_=RL.shares_for(eur,U2E,e,CFG)
+    rows.append({'flag':'STRONG' if c_['strong'] else None,'ticker':s,'sector':r.sector,'entry':round(e,2),'stop':round(st,2),'stop_pct':round((st/e-1)*100,1),'atr':round(r.atr,2),'first_profit':round(e+(e-st),2) if CFG.exit_style=='thirds' else (round(e*1.15,2) if CFG.exit_style in ('half15','baseline') else None),
+      'shares':sh_,'eur':round(sh_*e*U2E),'size_note':None if a['size_eur'] else 'normal size (blocked)','usd':round(sh_*e),'inr':round(sh_*e*usd_inr) if usd_inr else None,'risk_eur':round(sh_*(e-st)*U2E),'factor':float(r.factor),'factor_pct':round(float(r.factor_pct)*100,1),'rsi':float(r.rsi),
       'earnings':earn(s)[0],'status':a['status'],'agree':agree(s),'bull':b,'bear':br,'rule':E_LIVE if r['sig_'+E_LIVE] else E_DIP})
 R['setups']=rows
 R['sizing']={'account_eur':ACCT,'risk_per_trade_eur':round(CFG.risk_pct/100*ACCT),'max_position_eur':round(CFG.max_position_pct/100*ACCT),'max_invested_eur':round(CFG.max_invested_pct/100*ACCT),
-  'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.LIGHT_MAX_POS[light],'entry_rule':E_LIVE,'dip_rule':E_DIP,
+  'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.LIGHT_MAX_POS[light],
+  'invest_cap_pct':RL.invest_cap_pct(light,CFG),'invest_cap_eur':round(RL.invest_cap_pct(light,CFG)/100*ACCT),'red_invested_pct':CFG.red_invested_pct,'share_decimals':CFG.share_decimals,
+  'strong':[r['ticker'] for r in rows if r['flag']],'entry_rule':E_LIVE,'dip_rule':E_DIP,
   'exit_style':CFG.exit_style,'breakeven_pct':CFG.breakeven_pct,'time_stop_days':CFG.time_stop_days,'exits_text':RL.describe_exits(CFG)}
 # ---- sectors: heat map and top names per sector (all 11)
 lq=tab[tab.liquid].copy(); cc_=I['C'][lq.index]
@@ -262,7 +266,7 @@ for w in P.get('watchlist',[]):
     valid=bool(sig and not eb and FINAL); st=RL.entry_stop(float(t.close),float(t.atr),CFG)
     why=[k for k,v in [('no entry signal today',not sig),('earnings <=5 trading days',eb),('intraday: pending close',not FINAL)] if v]
     eur=RL.base_size_eur(ACCT,float(t.close),st,light,CFG)
-    wv[s]={'ticker':s,'close':float(t.close),'valid_entry':valid,'blocked_by':', '.join(why) or None,'entry':float(t.close),'stop':round(st,2),'eur':round(eur),'shares':int(eur/U2E/float(t.close)),
+    wv[s]={'ticker':s,'close':float(t.close),'valid_entry':valid,'blocked_by':', '.join(why) or None,'entry':float(t.close),'stop':round(st,2),'eur':round(eur),'shares':RL.shares_for(eur,U2E,float(t.close),CFG),
            'factor':float(t.factor),'rsi':float(t.rsi),'earnings':earn(s)[0],'phase':cyc.get(s,{}).get('phase'),'note':w.get('note'),'in_uptrend':bool(t['p_relaxed trend'])}
 R['watchlist']=wv
 # ---- trade tracker, tax set-aside, mistakes log (trades.yml)
@@ -305,12 +309,14 @@ for s,h in lv.items():
 for s,w in wv.items():
     if w.get('valid_entry'): add(f'watch:{s}',f"Watchlist {label(s)} entry signal ~{w['entry']:.2f}, ATR stop {w['stop']}, size ~EUR {w['eur']}",'high')
 for r in rows:
-    if r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} ATR stop {r['stop']} size EUR {r['eur']} ({', '.join(r['agree'])})",'normal')
+    if r['flag']=='STRONG' and r['status'] in ('OK','PENDING close'):
+        add(f"strong:{r['ticker']}",f"STRONG {light}: {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh"+(' (PENDING close)' if r['status']!='OK' else '')+f" ({', '.join(r['agree'])})",'high')
+    elif r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh ({', '.join(r['agree'])})",'normal')
 if R['light']['QQQ_1d_pct']<=-3: add('bigmove:qqq',f"{label('QQQ')} {R['light']['QQQ_1d_pct']}% today",'high')
 if (vix_now or 0)>30: add('bigmove:vix',f"VIX {vix_now:.1f}: trails tightened to {CFG.tight_k} ATR",'high')
 hel_hour=pd.Timestamp.now(tz='Europe/Helsinki').hour; quiet=hel_hour>=23 or hel_hour<7
 send=[a for a in al if (not quiet) or a['priority']=='critical']
-order={'critical':0,'high':1,'normal':2}; send=sorted(send,key=lambda a:order[a['priority']])
+order={'critical':0,'high':1,'normal':2}; send=sorted(send,key=lambda a:(order[a['priority']],not a['key'].startswith('strong:')))
 merged=" | ".join(a['msg'] for a in send[:3])
 R['alerts']={'generated':now(),'slot':R['slot'],'bar_final':FINAL,'quiet_hours_now':quiet,'merged_message':merged or None,'priority':send[0]['priority'] if send else None,
   'held_for_quiet_hours':[a['msg'] for a in al if a not in send],'dropped_over_cap':[a['msg'] for a in send[3:]],'items':al}
@@ -358,7 +364,7 @@ def lt200_history(t):
     d_=[a for a,_ in out if a is not None]; r_=[b for _,b in out if b is not None]
     return {'n':len(out),'enough':True,'median_days_below':int(np.median(d_)) if d_ else None,'avg_60d_return_pct':round(np.mean(r_)*100,1) if r_ else None,
             'pct_60d_positive':round(np.mean(np.array(r_)>0)*100,0) if r_ else None,'since':str(x.index[0].date())}
-WHY={}
+WHY={}; SETUP_STRONG={r['ticker']:bool(r['flag']) for r in rows}
 for t in list(dict.fromkeys([r['ticker'] for r in rows]+list(wv)+list(hv)+list(lv))):
     if t not in px: continue
     ph=cyc.get(t) or phase(px[t].Close); cyc.setdefault(t,{**ph,'fft_days':fft_cycle(px[t].Close)})
@@ -374,7 +380,7 @@ for t in list(dict.fromkeys([r['ticker'] for r in rows]+list(wv)+list(hv)+list(l
     if kind=='holding': summ=f"{label(t)} is {hv[t]['pnl_pct']:+.1f}% vs cost; stop {hv[t]['stop']} ({hv[t]['stop_mode']}); status: {hv[t]['status']}."
     elif kind=='long_term': summ=f"{label(t)} is held under the long-term rule ({lv[t]['vs_200d_pct']:+.1f}% vs its 200-day); no swing stop applies."
     else:
-        gate='the RED light allows dip-slot trades only' if light=='RED' else f"the {light} light allows entries"
+        gate=(f"the RED light allows dip or STRONG setups up to {CFG.red_invested_pct:g}% invested"+(' and this one is STRONG' if SETUP_STRONG.get(t) else '')) if light=='RED' else f"the {light} light allows entries"
         summ=f"{label(t)} {'passes' if ttp else 'fails'} the trend filter and {'has' if sig else 'has no'} entry signal ({E_LIVE}) today{'' if FINAL else ' (pending close)'}; {gate}; {trs}."
     w['summary']=summ; WHY[t]=w
 R['why']=WHY
