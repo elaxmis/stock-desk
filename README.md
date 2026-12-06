@@ -5,7 +5,8 @@ General guidance only. It never places orders; nothing here trades.
 
 - **The rules:** [RULES.md](RULES.md) (code: `rules.py`, settings: `portfolio.yml` > `swing_rules`).
 - **Why these rules:** [results/backtest.md](results/backtest.md), a 10-year walk-forward test (re-run with
-  `python backtest/bt_data.py && python backtest/backtest.py && python backtest/report.py`; downloads go to `bt_cache/`, not committed).
+  `python backtest/bt_data.py && python backtest/backtest.py && python backtest/report.py`, then the live-rule variants
+  `backtest/rank_repeat.py`, `news_proxy.py` and `trend_high.py`, each rewriting only its own section; downloads go to `bt_cache/`, not committed).
 - `portfolio.yml`: EUR 10,000 swing account, holdings (swing or `long_term_200dma`), watchlist. Edit when positions change.
   The repo is public, so this file is public.
 - `trades.yml`: closed trades, mistakes log, loss carry-forward (owner dashboard shows the 30%/34% tax set-aside).

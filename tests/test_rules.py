@@ -64,7 +64,7 @@ def flat_series(n,price=100.0):
 def test_time_stop_fires_on_holding():
     d=flat_series(32); d['closes'][1:]=103.0                 # +3% for 31 days
     p,ev=RL.replay(entry=100.0,cfg=CFG,**d)
-    assert ev and ev[-1][2].startswith('time stop') and ev[-1][0]==30 and p.left==0
+    assert ev and ev[-1][2].startswith('time stop') and ev[-1][0]==29 and p.left==0   # purchase day = trading day 1 (index 0)
 def test_no_time_stop_when_up_enough():
     d=flat_series(40); d['closes'][1:]=np.linspace(101,108,39)
     p,ev=RL.replay(entry=100.0,cfg=CFG,**d)
@@ -73,7 +73,7 @@ def test_time_stop_20_day_variant():
     import dataclasses
     d=flat_series(25); d['closes'][1:]=102.0
     p,ev=RL.replay(entry=100.0,cfg=dataclasses.replace(CFG,time_stop_days=20),**d)
-    assert ev[-1][0]==20
+    assert ev[-1][0]==19
 
 # ---- RED live mode 'strong': STRONG setups only, half size, 50% funds cap (holdings count)
 FUNDS=RL.Cfg(red_mode='funds')   # the previous funds mode: dip or STRONG, STRONG first (still selectable)

@@ -1,6 +1,6 @@
 """Static mobile dashboard: dashboard/index.html (owner) and dashboard/guest/index.html (no holdings, share counts,
 cost basis, P&L or sizes). Tabs: Swing, Long-term (guest: public 200-day rule facts only, see guest_view.py), Backtest, Market. Guest page is leak-checked before writing."""
-import json, html, os, re, shutil
+import json, html, os, shutil
 from common import log, ROOT, label, name
 import guest_view as GV
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
@@ -55,7 +55,7 @@ def card(t,guest):
     bb=""
     s=SETUP.get(t)
     if s: bb=f"<p><b>Bull:</b> {e('; '.join(s['bull']))}<br><b>Bear:</b> {e('; '.join(s['bear']))}<br><b>Rules that agree:</b> {e(', '.join(s['agree']) or 'only the entry rule')}</p>"
-    tr="<ul>"+trk(w.get('track_ticker'),f"The rules on {label(t)} in the 10-year backtest")+("".join([f"<li>The chosen rules across the universe (10 years): {w['track_universe']['trades']} trades, win rate {w['track_universe']['win_rate']:.1f}%, expectancy {w['track_universe']['expectancy']:+.2f}% per trade</li>"]) if w.get('track_universe') else '')
+    tr="<ul>"+trk(w.get('track_ticker'),f"The rules on {label(t)} in the 10-year backtest")+("".join([f"<li>The live rules across the universe (10 years): {w['track_universe']['trades']} trades, win rate {w['track_universe']['win_rate']:.1f}%, expectancy {w['track_universe']['expectancy']:+.2f}% per trade</li>"]) if w.get('track_universe') else '')
     if w.get('track_rule') and not guest:
         r=w['track_rule']
         tr+=(f"<li>Closes below the 200-day on {e(label(t))} (since {r['since']}): {r['n']} crosses, median {r['median_days_below']} trading days below, 60 days later avg {r['avg_60d_return_pct']:+.1f}% and positive {r['pct_60d_positive']:.0f}% of the time</li>" if r.get('enough') else f"<li>200-day crosses: not enough history ({r['n']})</li>")

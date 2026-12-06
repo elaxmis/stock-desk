@@ -1,6 +1,6 @@
 """News check (RULES.md 4.3): keyword classifier, company matching, window, block flowing through allocation, proxy, guest safety."""
 import datetime as dt
-import numpy as np, pandas as pd, pytest
+import pandas as pd, pytest
 import news as NW, rules as RL, guest_view as GV
 CFG=RL.Cfg(); U=dt.timezone.utc
 G=NW.aliases('GILD','Gilead Sciences'); A=NW.aliases('AMGN','Amgen')

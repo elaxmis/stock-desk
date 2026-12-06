@@ -375,13 +375,15 @@ def next_profit_level(p,cfg):
     return None
 
 def replay(closes,atrs,rsis,s20s,s50s,lights,vixs,earns,entry,cfg,init_atr=None,keep_after_exit=False):
-    """Replay a live holding from its purchase day through every close since (purchase day = entry close).
-    Returns (Position, events) where events lists (index, fraction, reason). Fully exited -> p.left==0,
-    unless keep_after_exit (live holdings: you may not have sold, so keep managing the stop and report every exit day)."""
+    """Replay a live holding from its purchase day (index 0, bought during that session) through every close since.
+    The purchase day's own close is the first one checked and counts as trading day 1, as in the backtest (buy at the
+    open, manage from that day's close). Returns (Position, events) where events lists (index, fraction, reason).
+    Fully exited -> p.left==0, unless keep_after_exit (live holdings: you may not have sold, so keep managing the stop
+    and report every exit day)."""
     a0=init_atr if init_atr is not None else (atrs[0] if len(atrs) else None)
     st=entry_stop(entry,a0,cfg)
     p=Position(entry=entry,init_stop=st,stop=st,high=entry); ev=[]
-    for i in range(1,len(closes)):
+    for i in range(len(closes)):
         if p.left<=1e-9: break
         acts=update(p,closes[i],atrs[i],rsis[i],s20s[i],s50s[i],lights[i],vixs[i],earns[i],cfg)
         for f,why in acts:

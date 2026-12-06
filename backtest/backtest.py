@@ -3,7 +3,7 @@ Writes results/backtest.md, results/backtest.json and results/equity.png. Nothin
 
 Mechanics: signals and exits are decided on the daily close and executed at the next day's open.
 Account EUR 10,000; USD trades converted at the ECB reference rate; costs 0.2% per order (each side) + 0.1% FX per conversion."""
-import json, os, sys, time, itertools
+import json, os, sys, time
 from multiprocessing import Pool
 import numpy as np, pandas as pd
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,ROOT)

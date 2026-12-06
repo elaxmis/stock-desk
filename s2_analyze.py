@@ -131,8 +131,14 @@ R['fx']={'ecb_date':fxdate,'USD_EUR':round(usd_eur,4) if usd_eur else None,'USD_
 U2E=usd_eur or 1/1.08   # fallback only used for sizing if the ECB is down (flagged in fx)
 _ECBH={}
 def ecb_hist(date):
-    """ECB USD rate on a past date. Downloaded at most once per run and cached in data/ecb_usd_hist.csv for when the ECB is slow."""
+    """ECB USD rate on a past date, from data/ecb_usd_hist.csv; the ECB history is downloaded (at most once per run) only
+    when the cache is missing or does not reach the date."""
     cf=f"{D}/ecb_usd_hist.csv"
+    if 'df' not in _ECBH and os.path.exists(cf):
+        try:
+            c_=pd.read_csv(cf,index_col=0,parse_dates=True)
+            if len(c_) and c_.index.max()>=pd.Timestamp(date): _ECBH['df']=c_
+        except Exception: pass
     if 'df' not in _ECBH:
         try:
             z=requests.get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",timeout=60).content
@@ -170,7 +176,7 @@ for h in SW:
         p,ev=RL.replay(X['C'].values[sl],X['atr'].values[sl],X['rsi14'].values[sl],X['s20'].values[sl],X['s50'].values[sl],list(lights_all.values[sl]),vix_all.values[sl],earns,cu,CFG,
                        init_atr=float(X['atr'].iloc[i0]) if np.isfinite(X['atr'].iloc[i0]) else None,keep_after_exit=True)
         events=[{'date':str(qi[i0+i].date()),'sell_fraction':round(f,3),'why':w,'pending':(i0+i==len(qi)-1 and not FINAL)} for i,f,w in ev]
-        days=n-1
+        days=p.days   # trading days held, the purchase day included (as the backtest counts)
     else:
         st=RL.entry_stop(cu,float(X['atr'].iloc[-1]),CFG); p=RL.Position(entry=cu,init_stop=st,stop=st,high=max(cu,c_now)); days=None
     k=RL.trail_k(light,float(X['rsi14'].iloc[-1]),c_now,float(X['s20'].iloc[-1]),earn_soon(s),vix_now,CFG)
@@ -187,7 +193,7 @@ for h in SW:
     pnl=c_now/cu-1; val_usd=sh*c_now
     hv[s]={**R52(X['C'].dropna()),'ticker':s,'rule':'swing','shares':sh,'cost_usd':round(cu,2),'close':round(c_now,2),'pnl_pct':round(pnl*100,1),'value_usd':round(val_usd),'value_eur':round(val_usd*U2E),
       'value_inr':round(val_usd*usd_inr) if usd_inr else None,'pnl_usd':round(sh*(c_now-cu)),'pnl_eur':round(sh*(c_now-cu)*U2E),
-      'stop':round(p.stop,2),'to_stop_pct':round((p.stop/c_now-1)*100,1),'initial_stop':round(p.init_stop,2),'trail':round(trail,2) if trail else None,'trail_k':k,
+      'stop':round(p.stop,2),'to_stop_pct':round((p.stop/c_now-1)*100,1),'initial_stop':round(p.init_stop,2),'trail':round(trail,2) if trail else None,'trail_k':k if CFG.exit_style!='baseline' else None,
       'high_since_buy':round(p.high,2),'next_profit':nxt,'target':nxt['price'] if nxt else None,'to_target_pct':round((nxt['price']/c_now-1)*100,1) if nxt else None,
       'days_held':days,'time_stop_day':CFG.time_stop_days,'time_stop_due':bool(ts_due),'stop_mode':f"{'initial' if p.stop==p.init_stop else ('break-even' if p.stop==p.entry else 'trailing')} stop"+(f"; trail = high {p.high:.2f} - {k} x ATR" if CFG.exit_style!='baseline' else (f"; trail 10% below high {p.high:.2f}" if p.booked else '')),
       'status':status,'events':events,'fx_note':fxnote,'earnings':earn(s)[0],'earn_tdays':earn(s)[1],'history_days':int(X['C'].notna().sum()),'pending':not FINAL}
@@ -365,7 +371,7 @@ for s,h in hv.items():
             if FINAL: add(f"book:{s}:{e['why']}",f"{label(s)} {e['why']}: consider selling {e['sell_fraction']*100:.0f}% (close {h['close']}); stop now {h['stop']}",'normal',once='ever')
         elif e['pending']: add(f"pend:{s}",f"{label(s)} intraday {h['close']} would trigger {e['why']} - pending the close, check after 23:00",'high')
         else: add(f"exit:{s}",f"{label(s)} closed {h['close']}: {e['why']} - review the exit in IBKR",'critical')
-    if h.get('earn_tdays') is not None and h['earn_tdays']<=CFG.earnings_block_tdays: add(f'earn:{s}',f"{label(s)} earnings {h['earnings']} in {h['earn_tdays']} trading days (trail tightened to {CFG.tight_k} ATR)",'normal')
+    if h.get('earn_tdays') is not None and h['earn_tdays']<=CFG.earnings_block_tdays: add(f'earn:{s}',f"{label(s)} earnings {h['earnings']} in {h['earn_tdays']} trading days"+(f" (trail tightened to {CFG.tight_k} ATR)" if CFG.exit_style!='baseline' else ''),'normal')
 lt_prev=st0.get('lt200',{}); lt_now={}
 for s,h in lv.items():
     if h.get('lt200') is None: continue
@@ -385,7 +391,7 @@ for r in rows:
         add(f"strong:{r['ticker']}",f"#{r['rank']} STRONG {light}: {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh"+(' (PENDING close)' if r['status']!='OK' else '')+f" ({', '.join(r['agree'])}; repeats worked {r['repeats'].split(':')[0]}){ntag(r)}",'high')
     elif r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"#{r['rank']} Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh ({', '.join(r['agree'])}){ntag(r)}",'normal')
 if R['light']['QQQ_1d_pct']<=-3: add('bigmove:qqq',f"{label('QQQ')} {R['light']['QQQ_1d_pct']}% today",'high')
-if (vix_now or 0)>30: add('bigmove:vix',f"VIX {vix_now:.1f}: trails tightened to {CFG.tight_k} ATR",'high')
+if (vix_now or 0)>30: add('bigmove:vix',f"VIX {vix_now:.1f}"+(f": trails tightened to {CFG.tight_k} ATR" if CFG.exit_style!='baseline' else ': wide swings, gaps can jump the stop'),'high')
 hel_hour=pd.Timestamp.now(tz='Europe/Helsinki').hour; quiet=hel_hour>=23 or hel_hour<7
 send=[a for a in al if (not quiet) or a['priority']=='critical']
 order={'critical':0,'high':1,'normal':2}; send=sorted(send,key=lambda a:(order[a['priority']],not a['key'].startswith('strong:')))

@@ -3,7 +3,7 @@ Same data, costs and periods as backtest.py. Writes results/rank_repeat.json and
 to results/backtest.md. Nothing here places orders."""
 import json, os, sys
 from multiprocessing import Pool
-import numpy as np, pandas as pd
+import numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import backtest as bt, rules as RL
 from backtest import LIVE, PER, PN, f2

@@ -47,3 +47,9 @@ def test_replace_section_keeps_later_sections(tmp_path):
 def test_max_positions_per_light_and_red_mode():
     assert RL.max_positions('GREEN',RL.Cfg())==5 and RL.max_positions('YELLOW',RL.Cfg())==3
     assert RL.max_positions('RED',RL.Cfg(red_mode='strong')) is None and RL.max_positions('RED',RL.Cfg(red_mode='slots'))==2
+
+def test_replay_checks_the_purchase_day_close():
+    n=5; a=np.full(n,100.0); d=dict(closes=a.copy(),atrs=np.full(n,2.0),rsis=np.full(n,50.0),s20s=a.copy(),s50s=np.full(n,90.0),lights=['GREEN']*n,vixs=np.full(n,15.0),earns=[False]*n)
+    d['closes'][0]=90.0   # bought at 100, closed at 90 the same day: below the -7.5% stop
+    p,ev=RL.replay(entry=100.0,cfg=RL.Cfg(exit_style='baseline'),**d)
+    assert ev and ev[0][0]==0 and ev[0][2]=='stop' and p.left==0

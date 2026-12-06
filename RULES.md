@@ -10,8 +10,8 @@ about 20% and its return per unit of drawdown was below simply holding SPY. Trea
 dips, not as a proven edge.
 
 **Live rules today, same 10-year test** (entry D, the exits in 6, ranking order, RED = STRONG only within the 50% cap):
-first 7 years 3.62% a year (max drawdown -13.71%), last 3 years 6.69% (-12.77%), full 10 years 4.51% (-13.81%); SPY did
-better over the same years. The Backtest tab shows these next to the original grid pick.
+first 7 years 3.62% a year (max drawdown -13.71%), last 3 years 6.69% (-12.77%), full 10 years 4.51% (-13.81%). Holding
+SPY in EUR made 14.4% a year over the same 10 years. The Backtest tab shows these next to the original grid pick.
 
 **RED rule (6 Dec 2026, adopted):** RED allows **only STRONG setups (5.1), half size, up to 50% of the fund invested**
 (EUR 5,000, holdings count); the open-risk, sector and max-position caps still apply and non-STRONG setups are blocked.
@@ -180,7 +180,8 @@ An intraday STRONG stays **PENDING close** like any other signal.
 - Stop moves to **break-even** once a close is 7% above entry.
 - At **+15%**, sell half; trail the other half **10% below the highest close** since entry.
 - **Time stop:** exit if the position is up less than 5% after 30 trading days (20 days tested worse).
-- All exit checks use daily closes; the alert says to review the exit at the next open.
+- All exit checks use daily closes, starting with the close of the day you bought (day 1 of the time stop, as in the
+  backtest); the alert says to review the exit at the next open.
 
 The adaptive ATR trail (k = 3/2.5/2 by light, 1.5 when stretched, near earnings or VIX > 30, initial stop 2x ATR capped
 at -8%, 1/3 + 1/3 scale-outs, close below the 50-day) is fully coded and tested. It lost to these exits in the test, so it
