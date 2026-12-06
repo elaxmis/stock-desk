@@ -35,6 +35,10 @@ points, clearly positive news adds 10; a market-wide warning banner shows on big
 backtested (no free historical headlines); a price/volume proxy for news-driven drops was tested and is **off** because
 no variant raised return/drawdown in both periods (each lowered the first 7 years) (results/backtest.md, "News check and the news proxy").
 
+**Recovery watch table (6 Dec 2026):** a separate Recovery tab lists stocks at least 50% below their 52-week high that
+are turning up with clean news, a healthy P/E, no results collapse, a cash cushion and growth ahead (9). Watch only: it
+never sizes, orders or changes the swing rules, and it is not backtested (no free historical fundamentals).
+
 ## 1. Scope
 
 - **Swing trades only.** Long-term holdings (`rule: long_term_200dma`, today NVDA) are never sized, capped or stopped by
@@ -209,3 +213,40 @@ is off. Switch with `swing_rules.exit_style` (`thirds`, `half15`, `trail`) in `p
 
 - Two runs per US trading day: about 15:30 and about 19:30 Helsinki, plus late catch-up triggers (see README).
 - Alerts go to ntfy; quiet hours 23:00-07:00 Helsinki except critical ones. Nothing ever trades.
+
+## 9. Recovery watch table (watch only; `recovery` in `portfolio.yml`)
+
+A separate **watch list**, on its own Recovery tab (owner and guest; the guest table drops held names and hides headlines
+that name a holding). **No allocation, no sizing, no orders, no trading alerts, and it never changes the swing rules.**
+**Not backtested: no free historical fundamentals.** Code: `recovery.py` (runs after `s2_analyze.py`; a failure never
+stops the run).
+
+- **Who:** index members (not portfolio-only names) that pass the universe liquidity rule (close over $10, 20-day average
+  dollar volume over $20M) and are **at least 50% below their 52-week closing high**. Only these are listed.
+- **The 7 criteria** (each one shown with its numbers; a missing value is "n/a" and **fails** that criterion):
+  1. **Down at least 50%** from the 52-week closing high. A one-day drop of 40% or more inside the year is treated as a
+     possible unadjusted split: n/a.
+  2. **Trending up:** close above the 20-day and 50-day averages, the 50-day higher than 10 sessions ago, at least +15%
+     above the 52-week low, and a **higher low** (lowest close of the last 20 sessions above the lowest close of the 20
+     sessions before).
+  3. **News positive or neutral** over the last 10 trading days, using the 4.3 classifier and sources. Bad, negative or
+     unchecked (no feed) fails.
+  4. **Healthy P/E:** positive trailing EPS, P/E (price / trailing EPS) under 30 and at most 1.5x the sector median
+     (median Yahoo trailing P/E of the universe's sector, profitable names only, refreshed weekly; at least 5 names).
+  5. **Not a results collapse:** latest quarter revenue and TTM revenue (or last fiscal year if the TTM history is
+     unavailable) not down more than 5% y/y; TTM (or FY) EPS not down more than 25% y/y (from a loss: must not get worse);
+     no guidance cut, profit warning, restatement or accounting issue, probe or earnings miss in the news window.
+  6. **Cash cushion:** net cash (cash and short-term investments above total debt), or current ratio above 1.5 with
+     debt/equity below 1; and positive free cash flow (TTM).
+  7. **Growth ahead:** revenue up y/y, and either analyst forward EPS above trailing EPS (Yahoo, free) or revenue up y/y
+     in each of the last 4 quarters (SEC history).
+- **Order:** stocks passing all 7 first; then up to 10 **near misses** that pass 5 or 6 (with what failed), most criteria
+  first, then the deepest fall.
+- **Reason for the fall** (a hint, not proof): from the 52-week-high date to the lowest close since, if the median sector
+  peer fell at least half as much it says "sector selloff", else if SPY did, "market drop", else if criterion 5 failed
+  "weak results", else "unclear: stock-specific".
+- **Data (free, no keys):** prices from the run's cache; Yahoo Finance quote summary and statements (P/E inputs, forward
+  EPS, cash, debt, current ratio, debt/equity, FCF, quarterly and annual revenue and EPS); SEC EDGAR companyfacts XBRL
+  for 8 quarters of revenue and EPS (TTM growth, 4-quarter test) when reachable. Growth values say TTM or FY.
+  Fundamentals are cached weekly in `data/recovery_fund.json` and `data/recovery_pe.json`; the table is
+  `data/recovery.json`. Thresholds are in `portfolio.yml` under `recovery`.
