@@ -75,43 +75,61 @@ def test_time_stop_20_day_variant():
     p,ev=RL.replay(entry=100.0,cfg=dataclasses.replace(CFG,time_stop_days=20),**d)
     assert ev[-1][0]==20
 
-# ---- RED: funds cap (50% of the fund, holdings count), dip or STRONG setups, STRONG first
+# ---- RED live mode 'strong': STRONG setups only, half size, 50% funds cap (holdings count)
+FUNDS=RL.Cfg(red_mode='funds')   # the previous funds mode: dip or STRONG, STRONG first (still selectable)
+def test_live_red_mode_is_strong_only():
+    assert CFG.red_mode=='strong' and RL.invest_cap_pct('RED',CFG)==50
+    cs=[cand('N1',sector='A'),cand('D1',sector='B',dip=True),cand('S1',sector='C',strong=True,dip=True,stop=95.0)]
+    res={r['ticker']:r for r in RL.allocate(cs,[],'RED',10000,CFG)}
+    assert res['N1']['status']=='BLOCKED: RED light, STRONG setups only' and res['D1']['status']=='BLOCKED: RED light, STRONG setups only'
+    assert res['S1']['status']=='OK' and abs(res['S1']['size_eur']-1000)<0.01   # half size
+def test_strong_mode_caps_still_apply():
+    hs=[hold('ARM','Tech',value=2000.0,risk=0.0),hold('ANT','Energy',value=2500.0,risk=0.0)]   # EUR 500 room
+    cs=[cand('S1',sector='A',strong=True,stop=95.0),cand('S2',sector='B',strong=True,stop=95.0)]
+    res=RL.allocate(cs,hs,'RED',10000,CFG)
+    assert res[0]['status']=='OK' and abs(res[0]['size_eur']-500)<0.01 and res[1]['status']=='BLOCKED: 50% invested cap (RED)'
+    assert 'sector cap' in RL.allocate([cand('S',sector='Tech',strong=True)],[hold('H1','Tech'),hold('H2','Tech')],'RED',10000,CFG)[0]['status']
+    assert RL.allocate([cand('S',sector='A',strong=True)],[hold('H1','B',value=1000.0,risk=500.0)],'RED',10000,CFG)[0]['status']=='BLOCKED: 5% open-risk cap'
+def test_red_rule_text_per_mode():
+    assert RL.red_rule_text(CFG)=='RED: only STRONG setups, half size, up to 50% of the fund invested'
+    assert 'dip or STRONG' in RL.red_rule_text(FUNDS) and 'dip' in RL.red_rule_text(RL.Cfg(red_mode='slots'))
+    for m in RL.RED_MODES: assert 'dip slot' not in RL.red_rule_text(RL.Cfg(red_mode=m))
 def test_old_red_slot_rule_still_available_for_backtest():
     cs=[cand('N1',sector='A'),cand('D1',sector='B',dip=True),cand('D2',sector='C',dip=True),cand('D3',sector='D',dip=True)]
     res=RL.allocate(cs,[],'RED',10000,RL.Cfg(red_mode='slots'))
     assert OK(res)==['D1','D2'] and 'dip slot only' in res[0]['status'] and 'position limit 2' in res[3]['status']
 def test_red_half_size_no_slot_count():
     cs=[cand(f'D{i}',sector=f'S{i}',dip=True,stop=95.0) for i in range(4)]   # 5% stop -> 1% risk = 2,000 = max position -> half = 1,000
-    res=RL.allocate(cs,[],'RED',10000,CFG)
+    res=RL.allocate(cs,[],'RED',10000,FUNDS)
     assert OK(res)==['D0','D1','D2','D3'] and all(abs(r['size_eur']-1000)<0.01 for r in res)
 def test_red_50pct_cap_counts_holdings():
     hs=[hold('ARM','Tech',value=2000.0,risk=0.0),hold('ANT','Energy',value=2000.0,risk=0.0)]   # EUR 4,000 held -> EUR 1,000 room
     cs=[cand('X',sector='A',dip=True,stop=95.0),cand('Y',sector='B',dip=True,stop=95.0)]
-    res=RL.allocate(cs,hs,'RED',10000,CFG)
+    res=RL.allocate(cs,hs,'RED',10000,FUNDS)
     assert res[0]['status']=='OK' and abs(res[0]['size_eur']-1000)<0.01
     assert res[1]['status']=='BLOCKED: 50% invested cap (RED)'
     assert sum(h['value_eur'] for h in hs)+sum(r['size_eur'] for r in res)<=5000+1e-6
 def test_red_cap_shrinks_then_blocks():
     hs=[hold('H1','Tech',value=4600.0,risk=0.0)]          # room 400 >= 25% of 1,000 -> shrunk to 400
-    r=RL.allocate([cand('X',sector='A',dip=True,stop=95.0)],hs,'RED',10000,CFG)[0]
+    r=RL.allocate([cand('X',sector='A',dip=True,stop=95.0)],hs,'RED',10000,FUNDS)[0]
     assert r['status']=='OK' and abs(r['size_eur']-400)<0.01
     hs=[hold('H1','Tech',value=4900.0,risk=0.0)]          # room 100 < 250 -> blocked
-    assert 'invested cap (RED)' in RL.allocate([cand('X',sector='A',dip=True,stop=95.0)],hs,'RED',10000,CFG)[0]['status']
+    assert 'invested cap (RED)' in RL.allocate([cand('X',sector='A',dip=True,stop=95.0)],hs,'RED',10000,FUNDS)[0]['status']
 def test_red_open_risk_cap_still_binding():
     hs=[hold('H1','Tech',value=1000.0,risk=495.0)]        # EUR 5 of risk room left
-    r=RL.allocate([cand('X',sector='A',dip=True,entry=100,stop=94)],hs,'RED',10000,CFG)[0]
+    r=RL.allocate([cand('X',sector='A',dip=True,entry=100,stop=94)],hs,'RED',10000,FUNDS)[0]
     assert r['status']=='BLOCKED: 5% open-risk cap' and r['size_eur']==0
 def test_red_sector_and_max_position_caps_still_apply():
     hs=[hold('H1','Tech',value=500.0,risk=0.0),hold('H2','Tech',value=500.0,risk=0.0)]
-    res=RL.allocate([cand('X',sector='Tech',dip=True,strong=True)],hs,'RED',10000,CFG)
+    res=RL.allocate([cand('X',sector='Tech',dip=True,strong=True)],hs,'RED',10000,FUNDS)
     assert 'sector cap' in res[0]['status']
-    r=RL.allocate([cand('Y',sector='A',dip=True,entry=100,stop=99)],[],'RED',10000,CFG)[0]
+    r=RL.allocate([cand('Y',sector='A',dip=True,entry=100,stop=99)],[],'RED',10000,FUNDS)[0]
     assert r['size_eur']<=1000+1e-6                    # half of the EUR 2,000 max position
 def test_red_non_dip_only_if_strong_and_strong_first():
     cs=[cand('N1',sector='A'),cand('D1',sector='B',dip=True),cand('S1',sector='C',strong=True)]
-    res={r['ticker']:r for r in RL.allocate(cs,[],'RED',10000,CFG)}
+    res={r['ticker']:r for r in RL.allocate(cs,[],'RED',10000,FUNDS)}
     assert 'dip or STRONG' in res['N1']['status'] and res['D1']['status']=='OK' and res['S1']['status']=='OK'
-    assert [r['ticker'] for r in RL.allocate(cs,[],'RED',10000,CFG)][0]=='S1'
+    assert [r['ticker'] for r in RL.allocate(cs,[],'RED',10000,FUNDS)][0]=='S1'
 def test_green_and_yellow_unchanged():
     assert RL.invest_cap_pct('GREEN',CFG)==70 and RL.invest_cap_pct('YELLOW',CFG)==70 and RL.invest_cap_pct('RED',CFG)==50
     assert RL.LIGHT_MAX_POS['GREEN']==5 and RL.LIGHT_MAX_POS['YELLOW']==3

@@ -232,26 +232,29 @@ version rounds them down to 3 decimals as the live desk now does.
 | RED rule | CAGR % | max DD % | CAGR / DD | trades/month | expectancy %/trade | win % | profit factor | trades | avg exposure % |
 |---|---|---|---|---|---|---|---|---|---|
 | Previous: RED = 2 dip trades (unrounded fractions) | 1.74 | -20.43 | 0.09 | 2.61 | 0.58 | 43.4 | 1.11 | 219 | 45 |
-| New, live: RED = 50% funds cap, dip or STRONG, STRONG first, 3-decimal fractions | 1.40 | -18.84 | 0.07 | 4.17 | 0.64 | 45.1 | 1.08 | 350 | 47 |
-| Comparison only: RED = 50% funds cap, STRONG only | 1.62 | -19.99 | 0.08 | 3.92 | 0.53 | 45.0 | 1.10 | 329 | 45 |
+| Funds mode: RED = 50% funds cap, dip or STRONG, STRONG first, 3-decimal fractions | 1.40 | -18.84 | 0.07 | 4.17 | 0.64 | 45.1 | 1.08 | 350 | 47 |
+| **Adopted, live: RED = 50% funds cap, STRONG only** | 1.62 | -19.99 | 0.08 | 3.92 | 0.53 | 45.0 | 1.10 | 329 | 45 |
 
 **Last 3 years** (2023-12-05 to 2026-12-04)
 
 | RED rule | CAGR % | max DD % | CAGR / DD | trades/month | expectancy %/trade | win % | profit factor | trades | avg exposure % |
 |---|---|---|---|---|---|---|---|---|---|
 | Previous: RED = 2 dip trades (unrounded fractions) | 18.36 | -11.68 | 1.57 | 2.81 | 3.98 | 50.5 | 2.07 | 101 | 47 |
-| New, live: RED = 50% funds cap, dip or STRONG, STRONG first, 3-decimal fractions | 6.53 | -14.02 | 0.47 | 4.14 | 0.40 | 40.3 | 1.30 | 149 | 50 |
-| Comparison only: RED = 50% funds cap, STRONG only | 14.93 | -15.79 | 0.95 | 3.61 | 2.04 | 43.8 | 1.94 | 130 | 49 |
+| Funds mode: RED = 50% funds cap, dip or STRONG, STRONG first, 3-decimal fractions | 6.53 | -14.02 | 0.47 | 4.14 | 0.40 | 40.3 | 1.30 | 149 | 50 |
+| **Adopted, live: RED = 50% funds cap, STRONG only** | 14.93 | -15.79 | 0.95 | 3.61 | 2.04 | 43.8 | 1.94 | 130 | 49 |
 
 **Full 10 years** (2016-12-05 to 2026-12-04)
 
 | RED rule | CAGR % | max DD % | CAGR / DD | trades/month | expectancy %/trade | win % | profit factor | trades | avg exposure % |
 |---|---|---|---|---|---|---|---|---|---|
 | Previous: RED = 2 dip trades (unrounded fractions) | 4.32 | -20.98 | 0.21 | 2.65 | 1.22 | 44.7 | 1.28 | 318 | 45 |
-| New, live: RED = 50% funds cap, dip or STRONG, STRONG first, 3-decimal fractions | 2.78 | -18.84 | 0.15 | 4.15 | 0.77 | 43.6 | 1.16 | 498 | 47 |
-| Comparison only: RED = 50% funds cap, STRONG only | 2.89 | -19.99 | 0.14 | 3.89 | 0.56 | 43.5 | 1.18 | 467 | 45 |
+| Funds mode: RED = 50% funds cap, dip or STRONG, STRONG first, 3-decimal fractions | 2.78 | -18.84 | 0.15 | 4.15 | 0.77 | 43.6 | 1.16 | 498 | 47 |
+| **Adopted, live: RED = 50% funds cap, STRONG only** | 2.89 | -19.99 | 0.14 | 3.89 | 0.56 | 43.5 | 1.18 | 467 | 45 |
 
-**Reading:** the new RED rule trades more (about 4 a month instead of 2.6) but did worse than the old 2-trade dip slot in
-every period on return and return per unit of drawdown; the largest gap is the last 3 years. Allowing only STRONG setups in
-RED is in between. The owner chose the funds rule on 6 Dec 2026; switching back is one line in `portfolio.yml`
-(`swing_rules.red_mode: slots`). Survivorship caveats above still apply.
+**Reading:** both 50%-cap rules trade more than the old 2-trade dip slot (about 4 a month instead of 2.6) and returned
+less than it, most clearly in the last 3 years. Allowing only STRONG setups in RED did clearly better than the dip-or-STRONG
+funds rule over the last 3 years and slightly better over 10 years.
+
+**Adopted RED rule (6 Dec 2026, owner's choice): RED = STRONG setups only, half size, within the 50% invested cap.**
+Last 3 years 14.93% CAGR, -15.79% max drawdown; full 10 years 2.89% CAGR. Live as `swing_rules.red_mode: strong`;
+`funds` and `slots` remain selectable in `portfolio.yml`. Survivorship caveats above still apply.

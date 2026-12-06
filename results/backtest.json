@@ -2085,7 +2085,7 @@
     }
    },
    "funds": {
-    "name": "New, live: RED = 50% funds cap, dip or STRONG, STRONG first, 3-decimal fractions",
+    "name": "Funds mode: RED = 50% funds cap, dip or STRONG, STRONG first, 3-decimal fractions",
     "in_sample": {
      "cagr": 1.4043826160888173,
      "max_dd": -18.841722253114668,
@@ -2121,7 +2121,7 @@
     }
    },
    "funds_strong": {
-    "name": "Comparison only: RED = 50% funds cap, STRONG only",
+    "name": "Adopted, live: RED = 50% funds cap, STRONG only",
     "in_sample": {
      "cagr": 1.6245709106597506,
      "max_dd": -19.986182684115818,

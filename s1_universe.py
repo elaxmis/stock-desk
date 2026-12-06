@@ -13,17 +13,27 @@ def tbl(url):
                 sec=[x for x in t.columns if 'Sector' in str(x)]
                 nm=[x for x in t.columns if str(x) in ('Security','Company','Company name','Name')]
                 out=t[[c]+nm[:1]+sec[:1]].copy(); out.columns=['Symbol']+(['Name'] if nm else [])+(['Sector'] if sec else []); return out
-uf=f"{D}/universe.csv"
-try:
+uf=f"{D}/universe.csv"; um=f"{D}/universe_meta.json"
+REFRESH_DAYS=7   # index lists, names and sectors are static: re-pulled from Wikipedia at most weekly (data/ is in actions/cache)
+def cache_age_days():
+    try: return (pd.Timestamp.now().normalize()-pd.Timestamp(json.load(open(um))['fetched'])).days
+    except Exception: return None
+age=cache_age_days()
+if os.path.exists(uf) and age is not None and age<REFRESH_DAYS and os.environ.get('FORCE_UNIVERSE')!='1':
+    u=pd.read_csv(uf); log(f"universe from cache ({age} d old, refresh every {REFRESH_DAYS} d)")
+    miss=[t for t in port if t not in set(u.Symbol)]   # a ticker newly added to portfolio.yml joins without a refetch
+    if miss: u=pd.concat([u,pd.DataFrame({'Symbol':miss,'Index':'Portfolio'})],ignore_index=True); u.to_csv(uf,index=False)
+else:
+  try:
     parts=[]
-    for n,u in [("SP500","https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"),("NDX","https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies"),("SP400","https://en.wikipedia.org/wiki/List_of_S%26P_400_companies")]:
-        t=tbl(u); t['Index']=n; parts.append(t); log(f"universe {n}: {len(t)}")
+    for n,url in [("SP500","https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"),("NDX","https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies"),("SP400","https://en.wikipedia.org/wiki/List_of_S%26P_400_companies")]:
+        t=tbl(url); t['Index']=n; parts.append(t); log(f"universe {n}: {len(t)}")
     parts.append(pd.DataFrame({'Symbol':port,'Index':'Portfolio'}))
     u=pd.concat(parts); u['Symbol']=u.Symbol.astype(str).str.replace(r'\[.*?\]','',regex=True).str.replace('.','-',regex=False).str.strip()
     u=u.groupby('Symbol').agg({'Sector':'first','Name':'first','Index':lambda s:'/'.join(sorted(set(s)))}).reset_index()
     if len(u)<850: raise ValueError(f"universe too small: {len(u)}")
-    u.to_csv(uf,index=False)
-except Exception as e:
+    u.to_csv(uf,index=False); json.dump({'fetched':str(pd.Timestamp.now().date())},open(um,'w'))
+  except Exception as e:
     if not os.path.exists(uf): raise
     log(f"universe refresh failed ({e}); using cached list"); u=pd.read_csv(uf)
 log(f"universe unique: {len(u)}")

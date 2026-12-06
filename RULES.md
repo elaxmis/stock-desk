@@ -9,10 +9,12 @@ after costs in both periods and passes every check out-of-sample, but in-sample 
 about 20% and its return per unit of drawdown was below simply holding SPY. Treat it as a disciplined way to trade
 dips, not as a proven edge.
 
-**RED rule (6 Dec 2026):** the RED light now allows up to 50% of the fund invested (dip or STRONG setups) instead of 2 dip
-trades. In the same 10-year test this traded more but returned less than the old 2-trade rule in every period (last 3
-years: 6.5% a year vs 18.4%; see the RED rule section of results/backtest.md). It is live because the owner chose it;
-`swing_rules.red_mode: slots` in `portfolio.yml` switches back.
+**RED rule (6 Dec 2026, adopted):** RED allows **only STRONG setups (5.1), half size, up to 50% of the fund invested**
+(EUR 5,000, holdings count); the open-risk, sector and max-position caps still apply and non-STRONG setups are blocked.
+In the same 10-year test: last 3 years 14.93% a year, max drawdown -15.79%; full 10 years 2.89% a year (old 2-dip-trade
+rule: 18.36% / -11.68% and 4.32%; the dip-or-STRONG funds rule: 6.53% / -14.02% and 2.78%). See the RED rule section of
+results/backtest.md. `swing_rules.red_mode` in `portfolio.yml` selects the mode: `strong` (live), `funds` (dip or STRONG,
+same cap) or `slots` (the old 2 dip trades).
 
 ## 1. Scope
 
@@ -53,7 +55,7 @@ Trend filter (both B and C): price above the 200-day, 50-day above the 200-day, 
 |---|---|---|---|
 | GREEN | 5 positions, 70% invested | the live entry rule (D) | full |
 | YELLOW | 3 positions, 70% invested | the live entry rule (D) | half |
-| RED | no position count: **up to 50% of the fund invested** (EUR 5,000) | dip entries (B, C, D) and STRONG setups; STRONG first | half |
+| RED | no position count: **up to 50% of the fund invested** (EUR 5,000) | **STRONG setups only** (5.1); everything else blocked | half |
 
 - Full size: risk 1% of the account (about EUR 100) between entry and initial stop, capped at EUR 2,000 per position.
   With the 7.5% stop that is about EUR 1,333 full and EUR 667 half.
@@ -81,8 +83,9 @@ anything out.
 
 STRONG setups get a highlighted box at the top of the Swing tab (the guest view shows a holdings-free form: ticker, rule,
 entry, stop and agreeing signals only), are listed first, and get a high-priority ntfy alert starting with "STRONG".
-Under RED they are allowed within the 50% cap and fill it before any other dip setup. Non-STRONG setups in RED are still
-allowed when they are dip entries (B, C or D), ranked after STRONG; under RED a non-dip setup is allowed only if STRONG.
+Under RED they are the **only** setups allowed (half size, within the 50% cap; open-risk, sector and max-position caps
+still apply). Non-STRONG setups, dip entries included, show as "BLOCKED: RED light, STRONG setups only". (In the
+selectable `funds` mode, dip entries are also allowed, ranked after STRONG.)
 An intraday STRONG stays **PENDING close** like any other signal.
 
 ## 6. Exits (the baseline exit style, which beat the ATR-trail variants in the test)
