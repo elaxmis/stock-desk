@@ -112,12 +112,21 @@ try:
 except Exception as e: log(f"ECB fail {e}"); usd_eur=usd_inr=None; fxdate=None
 R['fx']={'ecb_date':fxdate,'USD_EUR':round(usd_eur,4) if usd_eur else None,'USD_INR':round(usd_inr,2) if usd_inr else None,'EUR_USD':round(1/usd_eur,4) if usd_eur else None}
 U2E=usd_eur or 1/1.08   # fallback only used for sizing if the ECB is down (flagged in fx)
+_ECBH={}
 def ecb_hist(date):
-    try:
-        z=requests.get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",timeout=60).content
-        df=pd.read_csv(zipfile.ZipFile(io.BytesIO(z)).open('eurofxref-hist.csv'),parse_dates=['Date']).set_index('Date').sort_index()
-        r=df['USD'].loc[:pd.Timestamp(date)].dropna(); return float(r.iloc[-1]), str(r.index[-1].date())
-    except Exception as e: log(f"ECB hist fail {e}"); return None,None
+    """ECB USD rate on a past date. Downloaded at most once per run and cached in data/ecb_usd_hist.csv for when the ECB is slow."""
+    cf=f"{D}/ecb_usd_hist.csv"
+    if 'df' not in _ECBH:
+        try:
+            z=requests.get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",timeout=60).content
+            df=pd.read_csv(zipfile.ZipFile(io.BytesIO(z)).open('eurofxref-hist.csv'),parse_dates=['Date']).set_index('Date').sort_index()[['USD']]; df.to_csv(cf)
+        except Exception as e:
+            log(f"ECB hist download failed ({e}); using cache if present")
+            df=pd.read_csv(cf,index_col=0,parse_dates=True) if os.path.exists(cf) else None
+        _ECBH['df']=df
+    df=_ECBH['df']
+    if df is None: return None,None
+    r=df['USD'].loc[:pd.Timestamp(date)].dropna(); return float(r.iloc[-1]), str(r.index[-1].date())
 # ---- holdings: swing (the rules) and long-term (separate)
 full={}   # full-history indicators for one ticker (holdings only)
 def hist_ind(s):
