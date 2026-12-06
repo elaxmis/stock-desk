@@ -10,10 +10,10 @@ account:                    # the SWING account; long-term holdings are tracked 
   max_open_risk_pct: 5      # EUR 500 across all open swing positions
 
 swing_rules:                # RULES.md explains each one; picked by the walk-forward test in results/backtest.md
-  entry: D                  # placeholder until the backtest picks
+  entry: D                  # B (mild dip) or C (medium dip), each with a bounce day
   dip_entry: D
-  exit_style: trail
-  breakeven_pct: 10
+  exit_style: baseline      # -7.5% stop, break-even at +7%, half at +15%, trail the rest 10% below the high
+  breakeven_pct: 7           # fixed at 7 in the baseline exit style
   time_stop_days: 30
   time_stop_min_gain_pct: 5
   sector_cap: 2

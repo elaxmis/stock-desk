@@ -99,6 +99,24 @@ def initial_stop(entry,atr_,cfg):
     s=entry-cfg.atr_stop_mult*atr_ if atr_ is not None and np.isfinite(atr_) else -np.inf
     return float(max(s,entry*(1-cfg.max_stop_pct/100)))
 
+def entry_stop(entry,atr_,cfg):
+    """Initial stop for a new position under the configured exit style."""
+    return float(entry*(1-0.075)) if cfg.exit_style=='baseline' else initial_stop(entry,atr_,cfg)
+
+def trail_level(p,atr_,k,cfg):
+    """Where the trailing stop sits now (None if not active yet)."""
+    if cfg.exit_style=='baseline': return round(p.high*0.90,2) if p.booked else None
+    return round(p.high-k*atr_,2) if atr_ is not None and np.isfinite(atr_) else None
+
+def describe_exits(cfg):
+    if cfg.exit_style=='baseline':
+        return (f"Initial stop 7.5% below entry; stop to break-even once a close is +7%; at +15% sell half and trail the rest 10% below the highest close; "
+                f"time stop: exit if up less than {cfg.time_stop_min_gain_pct:g}% after {cfg.time_stop_days} trading days. All on daily closes.")
+    style={'thirds':'sell 1/3 at +1R and 1/3 at +2R, trail the rest','half15':'sell half at +15%, trail the rest','trail':'no fixed target, trail only'}[cfg.exit_style]
+    return (f"Initial stop 2x ATR(14) below entry, never more than {cfg.max_stop_pct:g}% away; trail = highest close - k x ATR (k 3 GREEN / 2.5 YELLOW / 2 RED, 1.5 when RSI>75, "
+            f">10% above the 20-day, earnings within 5 days or VIX>30), never moves down; break-even after +{cfg.breakeven_pct:g}%; {style}; exit on a close below the 50-day "
+            f"(once it has closed above it); time stop {cfg.time_stop_days} days if up less than {cfg.time_stop_min_gain_pct:g}%.")
+
 def base_size_eur(equity,entry,stop,light,cfg):
     """Normal size before portfolio caps: 1% risk, max position, half size in YELLOW/RED."""
     risk_frac=(entry-stop)/entry
@@ -188,18 +206,19 @@ def next_profit_level(p,cfg):
         if name not in p.booked: return {'price':round(lvl,2),'sell_fraction':round(frac,3),'name':name}
     return None
 
-def replay(closes,atrs,rsis,s20s,s50s,lights,vixs,earns,entry,cfg,init_atr=None):
+def replay(closes,atrs,rsis,s20s,s50s,lights,vixs,earns,entry,cfg,init_atr=None,keep_after_exit=False):
     """Replay a live holding from its purchase day through every close since (purchase day = entry close).
-    Returns (Position, events) where events lists (index, fraction, reason). Fully exited -> p.left==0."""
+    Returns (Position, events) where events lists (index, fraction, reason). Fully exited -> p.left==0,
+    unless keep_after_exit (live holdings: you may not have sold, so keep managing the stop and report every exit day)."""
     a0=init_atr if init_atr is not None else (atrs[0] if len(atrs) else None)
-    st=entry*(1-0.075) if cfg.exit_style=='baseline' else initial_stop(entry,a0,cfg)
+    st=entry_stop(entry,a0,cfg)
     p=Position(entry=entry,init_stop=st,stop=st,high=entry); ev=[]
     for i in range(1,len(closes)):
         if p.left<=1e-9: break
         acts=update(p,closes[i],atrs[i],rsis[i],s20s[i],s50s[i],lights[i],vixs[i],earns[i],cfg)
         for f,why in acts:
             ev.append((i,f,why))
-            if not why.startswith('book'): p.left=0.0
+            if not why.startswith('book') and not keep_after_exit: p.left=0.0
     return p,ev
 
 def bar_is_final(data_date,now_utc,session_close_utc):

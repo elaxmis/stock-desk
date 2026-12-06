@@ -103,3 +103,25 @@ def test_scale_out_thirds():
     assert RL.update(p,106.5,1,60,104,95,'GREEN',15,False,c)==[(1/3,'book profit +1R')]
     assert RL.update(p,112.5,1,60,104,95,'GREEN',15,False,c)==[(1/3,'book profit +2R')]
     assert abs(p.left-1/3)<1e-9 and RL.next_profit_level(p,c) is None
+
+# ---- the baseline exit style (today's rules, also usable as the live style)
+def test_baseline_exits():
+    import dataclasses
+    c=dataclasses.replace(CFG,exit_style='baseline')
+    assert RL.entry_stop(100,5,c)==92.5
+    p=RL.Position(entry=100,init_stop=92.5,stop=92.5,high=100)
+    assert RL.update(p,107,1,60,104,95,'GREEN',15,False,c)==[] and p.stop==100          # break-even at +7%
+    assert RL.update(p,116,1,60,104,95,'GREEN',15,False,c)==[(0.5,'book profit +15%')]  # half at +15%
+    assert RL.update(p,120,1,60,104,95,'GREEN',15,False,c)==[] and abs(p.stop-108)<1e-9  # trail 10% below the high close
+    assert RL.update(p,107.9,1,60,104,95,'GREEN',15,False,c)[0][1]=='trailing stop'
+    assert RL.trail_level(p,1,3,c)==108.0
+def test_baseline_no_50day_exit():
+    import dataclasses
+    c=dataclasses.replace(CFG,exit_style='baseline')
+    p=RL.Position(entry=100,init_stop=92.5,stop=92.5,high=100,armed50=True)
+    assert RL.update(p,95,1,50,100,97,'GREEN',15,False,c)==[]
+def test_live_replay_keeps_managing_after_an_ignored_exit():
+    d=flat_series(10); d['closes'][1:]=[108,99,104,110,118,120,121,122,123]   # BE stop hit on day 2, then a rally
+    import dataclasses; c=dataclasses.replace(CFG,exit_style='baseline')
+    p,ev=RL.replay(entry=100.0,cfg=c,keep_after_exit=True,**d)
+    assert ev[0][2]=='break-even stop' and any(w=='book profit +15%' for _,_,w in ev) and p.left>0

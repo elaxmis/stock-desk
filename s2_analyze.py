@@ -22,7 +22,7 @@ def frame(col,ff): x=pd.DataFrame({s:d[col] for s,d in px.items()}).reindex(qi);
 C=frame('Close',True); O=frame('Open',False); H=frame('High',False); L=frame('Low',False); V=frame('Volume',False)
 data_date=qi[-1]
 stocks=[s for s in uni.Symbol if s in C.columns and s not in ('QQQ','SPY','^VIX')]
-NOW=pd.Timestamp.now(tz='UTC')
+NOW=pd.Timestamp(os.environ['STOCKDESK_NOW_UTC'],tz='UTC') if os.environ.get('STOCKDESK_NOW_UTC') else pd.Timestamp.now(tz='UTC')   # override only for testing the intraday path
 nyse=mcal.get_calendar('NYSE'); ss=nyse.schedule(start_date=data_date,end_date=data_date)
 FINAL=RL.bar_is_final(data_date,NOW,ss.market_close.iloc[0] if len(ss) else None)
 R={'run_at':now(),'data_date':str(data_date.date()),'bar_final':FINAL,'slot':os.environ.get('RUN_SLOT','local'),
@@ -142,26 +142,28 @@ for h in SW:
         sl=slice(i0,None); n=len(qi)-i0
         earns=[False]*(n-1)+[earn_soon(s)]
         p,ev=RL.replay(X['C'].values[sl],X['atr'].values[sl],X['rsi14'].values[sl],X['s20'].values[sl],X['s50'].values[sl],list(lights_all.values[sl]),vix_all.values[sl],earns,cu,CFG,
-                       init_atr=float(X['atr'].iloc[i0]) if np.isfinite(X['atr'].iloc[i0]) else None)
+                       init_atr=float(X['atr'].iloc[i0]) if np.isfinite(X['atr'].iloc[i0]) else None,keep_after_exit=True)
         events=[{'date':str(qi[i0+i].date()),'sell_fraction':round(f,3),'why':w,'pending':(i0+i==len(qi)-1 and not FINAL)} for i,f,w in ev]
         days=n-1
     else:
-        st=RL.initial_stop(cu,float(X['atr'].iloc[-1]),CFG); p=RL.Position(entry=cu,init_stop=st,stop=st,high=max(cu,c_now)); days=None
+        st=RL.entry_stop(cu,float(X['atr'].iloc[-1]),CFG); p=RL.Position(entry=cu,init_stop=st,stop=st,high=max(cu,c_now)); days=None
     k=RL.trail_k(light,float(X['rsi14'].iloc[-1]),c_now,float(X['s20'].iloc[-1]),earn_soon(s),vix_now,CFG)
-    trail=p.high-k*float(X['atr'].iloc[-1]) if np.isfinite(X['atr'].iloc[-1]) else None
+    trail=RL.trail_level(p,float(X['atr'].iloc[-1]),k,CFG)
     nxt=RL.next_profit_level(p,CFG); exits=[e for e in events if not e['why'].startswith('book')]; books=[e for e in events if e['why'].startswith('book')]
     ts_due=known and RL.time_stop_due(days,c_now/cu-1,CFG)
-    if exits:
+    if exits and exits[-1]['date']==R['data_date']:
         e=exits[-1]; status=('PENDING close: ' if e['pending'] else 'EXIT signal: ')+f"{e['why']} ({e['date']})"
+    elif exits:
+        e=exits[-1]; status=f"hold · earlier exit signal not taken: {e['why']} on {e['date']} (update portfolio.yml if you sold)"
     elif not known: status='hold (purchase_date missing in portfolio.yml: trail high and time stop cannot be checked)'
     else: status='hold'
-    if books and not exits: status+=' · profit level reached: '+', '.join(f"{b['why'][12:]} on {b['date']} (sell {b['sell_fraction']*100:.0f}%)" for b in books)
+    if books: status+=' · profit level reached: '+', '.join(f"{b['why'][12:]} on {b['date']} (sell {b['sell_fraction']*100:.0f}%)" for b in books)
     pnl=c_now/cu-1; val_usd=sh*c_now
     hv[s]={'ticker':s,'rule':'swing','shares':sh,'cost_usd':round(cu,2),'close':round(c_now,2),'pnl_pct':round(pnl*100,1),'value_usd':round(val_usd),'value_eur':round(val_usd*U2E),
       'value_inr':round(val_usd*usd_inr) if usd_inr else None,'pnl_usd':round(sh*(c_now-cu)),'pnl_eur':round(sh*(c_now-cu)*U2E),
       'stop':round(p.stop,2),'to_stop_pct':round((p.stop/c_now-1)*100,1),'initial_stop':round(p.init_stop,2),'trail':round(trail,2) if trail else None,'trail_k':k,
       'high_since_buy':round(p.high,2),'next_profit':nxt,'target':nxt['price'] if nxt else None,'to_target_pct':round((nxt['price']/c_now-1)*100,1) if nxt else None,
-      'days_held':days,'time_stop_day':CFG.time_stop_days,'time_stop_due':bool(ts_due),'stop_mode':f"{'initial' if p.stop==p.init_stop else ('break-even' if p.stop==p.entry else 'ATR trail')} stop; trail = high {p.high:.2f} - {k} x ATR",
+      'days_held':days,'time_stop_day':CFG.time_stop_days,'time_stop_due':bool(ts_due),'stop_mode':f"{'initial' if p.stop==p.init_stop else ('break-even' if p.stop==p.entry else 'trailing')} stop"+(f"; trail = high {p.high:.2f} - {k} x ATR" if CFG.exit_style!='baseline' else (f"; trail 10% below high {p.high:.2f}" if p.booked else '')),
       'status':status,'events':events,'fx_note':fxnote,'earnings':earn(s)[0],'earn_tdays':earn(s)[1],'history_days':int(X['C'].notna().sum()),'pending':not FINAL}
     swing_caps.append({'ticker':s,'sector':sector.get(s,'n/a'),'value_eur':val_usd*U2E,'risk_eur':max(0.0,cu-p.stop)*sh*U2E})
 lv={}
@@ -212,20 +214,20 @@ def bull_bear(s):
     return bull[:3],bear[:3]
 cands=[]
 for s,r in cand.iterrows():
-    st=RL.initial_stop(r.close,r.atr,CFG); dip_=bool(tab.loc[s,'sig_'+E_DIP])
+    st=RL.entry_stop(r.close,r.atr,CFG); dip_=bool(tab.loc[s,'sig_'+E_DIP])
     cands.append({'ticker':s,'sector':r.sector,'entry':float(r.close),'stop':st,'dip':dip_ if light=='RED' else (E_LIVE in RL.DIP_ENTRIES),'earn_block':earn_soon(s),'pending':not FINAL})
 alloc={a['ticker']:a for a in RL.allocate(cands,swing_caps,light,ACCT,CFG)}
 rows=[]
 for c_ in cands:
     s=c_['ticker']; r=tab.loc[s]; a=alloc[s]; e=c_['entry']; st=c_['stop']; b,br=bull_bear(s)
     eur=a['size_eur'] or RL.base_size_eur(ACCT,e,st,light,CFG); sh_=int(eur/U2E/e)
-    rows.append({'ticker':s,'sector':r.sector,'entry':round(e,2),'stop':round(st,2),'stop_pct':round((st/e-1)*100,1),'atr':round(r.atr,2),'first_profit':round(e+(e-st),2) if CFG.exit_style=='thirds' else (round(e*1.15,2) if CFG.exit_style=='half15' else None),
+    rows.append({'ticker':s,'sector':r.sector,'entry':round(e,2),'stop':round(st,2),'stop_pct':round((st/e-1)*100,1),'atr':round(r.atr,2),'first_profit':round(e+(e-st),2) if CFG.exit_style=='thirds' else (round(e*1.15,2) if CFG.exit_style in ('half15','baseline') else None),
       'shares':sh_,'eur':round(sh_*e*U2E),'usd':round(sh_*e),'inr':round(sh_*e*usd_inr) if usd_inr else None,'risk_eur':round(sh_*(e-st)*U2E),'factor':float(r.factor),'rsi':float(r.rsi),
       'earnings':earn(s)[0],'status':a['status'],'agree':agree(s),'bull':b,'bear':br,'rule':E_LIVE if r['sig_'+E_LIVE] else E_DIP})
 R['setups']=rows
 R['sizing']={'account_eur':ACCT,'risk_per_trade_eur':round(CFG.risk_pct/100*ACCT),'max_position_eur':round(CFG.max_position_pct/100*ACCT),'max_invested_eur':round(CFG.max_invested_pct/100*ACCT),
   'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.LIGHT_MAX_POS[light],'entry_rule':E_LIVE,'dip_rule':E_DIP,
-  'exit_style':CFG.exit_style,'breakeven_pct':CFG.breakeven_pct,'time_stop_days':CFG.time_stop_days}
+  'exit_style':CFG.exit_style,'breakeven_pct':CFG.breakeven_pct,'time_stop_days':CFG.time_stop_days,'exits_text':RL.describe_exits(CFG)}
 # ---- sectors: heat map and top names per sector (all 11)
 lq=tab[tab.liquid].copy(); cc_=I['C'][lq.index]
 lq['w1']=(cc_.iloc[-1]/cc_.iloc[-6]-1)*100; lq['m1']=(cc_.iloc[-1]/cc_.iloc[-22]-1)*100; lq['above50']=lq.close>lq.sma50
@@ -248,7 +250,7 @@ for w in P.get('watchlist',[]):
     s=w['ticker']
     if s not in tab.index: wv[s]={'ticker':s,'note':'no data'}; continue
     t=tab.loc[s]; eb=earn_soon(s); sig=bool(t['sig_'+E_LIVE] or (light=='RED' and t['sig_'+E_DIP]))
-    valid=bool(sig and not eb and FINAL); st=RL.initial_stop(float(t.close),float(t.atr),CFG)
+    valid=bool(sig and not eb and FINAL); st=RL.entry_stop(float(t.close),float(t.atr),CFG)
     why=[k for k,v in [('no entry signal today',not sig),('earnings <=5 trading days',eb),('intraday: pending close',not FINAL)] if v]
     eur=RL.base_size_eur(ACCT,float(t.close),st,light,CFG)
     wv[s]={'ticker':s,'close':float(t.close),'valid_entry':valid,'blocked_by':', '.join(why) or None,'entry':float(t.close),'stop':round(st,2),'eur':round(eur),'shares':int(eur/U2E/float(t.close)),

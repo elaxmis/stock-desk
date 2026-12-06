@@ -10,6 +10,7 @@ hb=R.get('heartbeat') or json.load(open(f"{ROOT}/data/heartbeat.json"))
 e=html.escape; L=R['light']; col={'GREEN':'#1a7f37','YELLOW':'#b8860b','RED':'#c62828'}[L['today']]; FINAL=R.get('bar_final',True)
 SZ=R['sizing']; fx=R['fx']
 def fmt(v):
+    if v is None: return '–'
     if isinstance(v,bool): return 'yes' if v else 'no'
     if isinstance(v,float): return f"{v:,.2f}"
     if isinstance(v,int): return f"{v:,}"
@@ -73,7 +74,7 @@ def build(guest):
     setups=[dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD]
     if guest: setups=[dict(r,status=GUEST_STATUS(r['status'])) for r in setups]
     scol=["ticker","sector","rule","entry","stop","stop_pct","first_profit","agree","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop_pct","eur","shares","risk_eur","first_profit","agree","earnings","status"]
-    shdr=["ticker","sector","rule","entry","ATR stop","stop %","first profit","rules agreeing","earnings","status"] if guest else ["ticker","sector","rule","entry","ATR stop","stop %","size €","shares","risk €","first profit","rules agreeing","earnings","status"]
+    shdr=["ticker","sector","rule","entry","stop","stop %","first profit","rules agreeing","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop %","size €","shares","risk €","first profit","rules agreeing","earnings","status"]
     watch=[w for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
     wcol=["ticker","close","in_uptrend","valid_entry","blocked_by","stop","factor","rsi","earnings","phase"]+([] if guest else ["eur","shares"])
     secw=[{'sector':s,**x} for s,lst in R.get('sector_watch',{}).items() for x in lst if x['ticker'] not in HOLD]
@@ -81,7 +82,7 @@ def build(guest):
     sw_cards="".join(card(r['ticker'],guest) for r in setups)+"".join(card(w['ticker'],guest) for w in watch)
     banner="" if FINAL else f"<div class=pend><b>Intraday run.</b> {e(R['bar_note'])} Entries and exits below are marked PENDING and are confirmed by the next run after the US close.</div>"
     verdict={'RED':'<b>No new swing trades except the dip slot</b> (up to 2 dip trades at half size).','YELLOW':'<b>Up to 3 positions at half size.</b>','GREEN':'<b>Up to 5 positions.</b>'}[L['today']]
-    acct=f"<div class=note>Swing account €{SZ['account_eur']:,.0f} · risk €{SZ['risk_per_trade_eur']}/trade · max €{SZ['max_position_eur']:,}/position · max €{SZ['max_invested_eur']:,} invested · max €{SZ['max_open_risk_eur']} open risk · ECB {e(str(fx['ecb_date']))}: €1 = ${fx.get('EUR_USD')} · rules: entry {e(SZ['entry_rule'])}, dip slot {e(SZ['dip_rule'])}, exits {e(SZ['exit_style'])}, break-even +{SZ['breakeven_pct']:g}%, time stop {SZ['time_stop_days']} days</div>"
+    acct=f"<div class=note>Swing account €{SZ['account_eur']:,.0f} · risk €{SZ['risk_per_trade_eur']}/trade · max €{SZ['max_position_eur']:,}/position · max €{SZ['max_invested_eur']:,} invested · max €{SZ['max_open_risk_eur']} open risk · ECB {e(str(fx['ecb_date']))}: €1 = ${fx.get('EUR_USD')} · rules (RULES.md): entry {e(SZ['entry_rule'])}, dip slot {e(SZ['dip_rule'])}, exits {e(SZ['exit_style'])}. {e(SZ.get('exits_text',''))}</div>"
     book=""
     if not guest:
         b=R['swing_book']
@@ -90,8 +91,8 @@ def build(guest):
     if not guest:
         hr=[{**h,'next_profit':fmt(h.get('next_profit')) if h.get('next_profit') else None,'time':f"{h['days_held']}/{h['time_stop_day']}" if h.get('days_held') is not None else '?'} for h in R['holdings'].values()]
         hold_html=f"""<h2>Your swing holdings</h2>{table(hr,['ticker','shares','cost_usd','close','pnl_pct','pnl_eur','value_eur','stop','to_stop_pct','trail','next_profit','to_target_pct','time','earnings','status'],
-          ['ticker','shares','cost $','close','P&L %','P&L €','value €','stop','to stop %','ATR trail','next profit booking','to it %','days / time stop','earnings','status'])}
-<div class=note>Stop = max(initial 2×ATR stop capped at −8%, break-even after +{SZ['breakeven_pct']:g}%, highest close − k×ATR). k = 3 GREEN / 2.5 YELLOW / 2 RED, 1.5 when stretched, near earnings or VIX &gt; 30. Exit on a close below the 50-day (once it has closed above it) and the time stop. {e(' '.join(h['fx_note'] for h in R['holdings'].values() if h.get('fx_note')))}</div>
+          ['ticker','shares','cost $','close','P&L %','P&L €','value €','stop','to stop %','trail','next profit booking','to it %','days / time stop','earnings','status'])}
+<div class=note>{e(SZ.get('exits_text',''))} {e(' '.join(h['fx_note'] for h in R['holdings'].values() if h.get('fx_note')))}</div>
 {"".join(card(t,False) for t in R['holdings'])}<img src=holdings.png alt="holdings chart">"""
         T=R.get('tracker',{})
         hold_html+=f"""<h2>Trade tracker {e(T.get('year',''))}</h2><div class=note>Realised €{T.get('realised_eur',0):,.2f} · loss carry-forward €{T.get('loss_carry_forward_eur',0):,.0f} · <b>set aside for tax €{T.get('tax_set_aside_eur',0):,.2f}</b> (30%, 34% above €30k). Edit trades.yml.</div>
