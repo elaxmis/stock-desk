@@ -50,6 +50,13 @@ it lowered return and return/drawdown in both periods (results/backtest.md, "New
 Trend filter (both B and C): price above the 200-day, 50-day above the 200-day, within 35% of the 52-week high, and the
 6-month return in the top half of the universe.
 
+The 52-week-high condition is `swing_rules.trend_max_below_high_pct` in `portfolio.yml` (**35**, live; `null` = off).
+Tested 6 Dec 2026 at 25%, 50% and removed (section "Trend filter: the 'within 35% of the 52-week high' condition" in
+results/backtest.md): none kept CAGR/DD in both periods (25% lowered the last 3 years, 50% and removed lowered the first
+7 years and the full 10 years), and removing it adds only ~1-2 stocks a day to the trend filter, so 35% stays. Setups,
+watchlist and holdings tables show the 52-week closing high and low, % below the high and % above the low (shown only,
+no effect on the rules).
+
 - **B, mild dip:** the lowest of the last 3 closes is 3-8% below the 20-day closing high, a recent low touched within 2%
   of the 20-day or 50-day average, and today closes above the 50-day.
 - **C, medium dip:** the lowest of the last 3 closes is 8-15% below the 20-day closing high, still above the 200-day.

@@ -31,6 +31,7 @@ swing_rules:                # RULES.md explains each one; picked by the walk-for
   news_bonus: 10            #   ranking points added for clearly positive news (upgrade, guidance raise, buyback)
   news_check_top: 25        #   only the shown candidates are checked; cached per ticker per day in data/news_cache.json
   news_proxy_filter: false  # price/volume stand-in for news-driven drops (gap down >5% or 3x-volume down day in the 5 sessions before): see results/backtest.md
+  trend_max_below_high_pct: 35   # trend filter: close within 35% of the 52-week high; null = off. 25/50/off tested, none better in both periods (results/backtest.md)
 
 holdings:
   - ticker: NVDA

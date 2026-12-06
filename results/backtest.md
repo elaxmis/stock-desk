@@ -363,3 +363,33 @@ Same standalone setups split by one ingredient (average %, n):
 - **Live + skip 3x-volume down day only: OFF.** CAGR first 7 years 2.49 vs 3.62, last 3 years 3.19 vs 6.69; CAGR/DD 0.15 vs 0.26 and 0.17 vs 0.52.
 
 **Reading:** 7,224 of 161,406 rule-D signals over the whole history (4.5%) had such a drop. Skipping them lowered return and return/drawdown in every period, so these dips were not traps on average for these rules; the proxy stays off. The news check itself stays on as a judgement rule.
+
+## Trend filter: the 'within 35% of the 52-week high' condition (6 Dec 2026)
+
+Live rules + ranking (entry D, baseline exits, RED = STRONG only within the 50% cap, 3-decimal fractions), same data, costs and periods as above, with the trend condition 'close within X% of the 52-week closing high' at 35% (live), 25%, 50% or removed. The other trend conditions stay (above the 200-day, 50-day above the 200-day, 6-month return in the top half). Repeat counts and ranking scores are rebuilt for each variant. Run with `python backtest/trend_high.py` (writes results/trend_high.json). Trend pass/day = average number of liquid index members passing the trend filter each day.
+
+| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades/month | setups/week | trend pass/day |
+|---|---|---|---|---|---|---|---|---|---|
+| First 7 years | Live: within 35% of the 52-week high | 3.62 | -13.71 | 0.26 | 47.0 | 1.11 | 3.78 | 232.4 | 292 (+0) |
+| First 7 years | Within 25% | 3.89 | -14.58 | 0.27 | 43.7 | 1.13 | 3.87 | 229.7 | 289 (-3) |
+| First 7 years | Within 50% | 2.55 | -14.06 | 0.18 | 46.6 | 0.97 | 3.86 | 233.5 | 293 (+1) |
+| First 7 years | Condition removed | 2.55 | -14.06 | 0.18 | 46.6 | 0.97 | 3.86 | 233.6 | 293 (+1) |
+| Last 3 years | Live: within 35% of the 52-week high | 6.69 | -12.77 | 0.52 | 44.8 | 0.84 | 3.97 | 320.8 | 382 (+0) |
+| Last 3 years | Within 25% | 5.90 | -12.92 | 0.46 | 44.9 | 1.08 | 3.84 | 316.6 | 376 (-7) |
+| Last 3 years | Within 50% | 6.75 | -11.37 | 0.59 | 43.9 | 0.90 | 3.86 | 322.1 | 384 (+2) |
+| Last 3 years | Condition removed | 6.75 | -11.37 | 0.59 | 43.9 | 0.90 | 3.86 | 322.4 | 385 (+2) |
+| Full 10 years | Live: within 35% of the 52-week high | 4.51 | -13.81 | 0.33 | 46.2 | 1.08 | 3.77 | 258.9 | 319 (+0) |
+| Full 10 years | Within 25% | 3.00 | -14.58 | 0.21 | 43.7 | 0.96 | 3.83 | 255.7 | 315 (-4) |
+| Full 10 years | Within 50% | 2.35 | -14.06 | 0.17 | 45.4 | 0.79 | 3.83 | 260.0 | 320 (+1) |
+| Full 10 years | Condition removed | 2.35 | -14.06 | 0.17 | 45.4 | 0.79 | 3.83 | 260.2 | 321 (+2) |
+
+Every rule-D setup with the 52-week-high condition removed and no earnings block, each traded alone with the live exits (next open in, USD return after costs), by how far the close was below the 52-week closing high (average % per trade, win %, n):
+
+| period | 0-10% | 10-20% | 20-35% | 35%+ |
+|---|---|---|---|---|
+| First 7 years | 0.07 (46% win, 65798) | 0.72 (44% win, 13496) | 2.97 (48% win, 2506) | 2.65 (44% win, 430) |
+| Last 3 years | 0.23 (45% win, 38532) | 0.43 (44% win, 8139) | -0.40 (38% win, 1572) | -1.29 (32% win, 237) |
+| Full 10 years | 0.14 (46% win, 104372) | 0.61 (44% win, 21642) | 1.68 (44% win, 4079) | 1.25 (40% win, 667) |
+
+**Adoption rule:** a threshold replaces 35% only if it does not lower CAGR/DD in BOTH the first 7 years and the last 3 years. Qualifying: none. **Live: within 35%.**
+**Reading:** removing the condition adds only about 1-2 stocks a day to the trend filter (the 200-day and 6-month-return conditions already exclude most stocks far below their high), but those few change which setups get the capital. 25% lifted the first 7 years slightly but lowered the last 3 years and the full 10 years; 50% and removed (identical in practice) lowered the first 7 years and the full 10 years. Deep-discount setups (20%+ below the high) did well in the first 7 years but lost money in the last 3 years on few trades, so the edge is not stable. 35% stays.

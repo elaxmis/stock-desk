@@ -242,3 +242,26 @@ def test_allocate_in_rank_order_and_filter_block():
 def test_cfg_yaml_bools():
     c=RL.Cfg.from_yaml({'swing_rules':{'repeat_filter':'false','near_high_exclude':True,'near_high_pct':2}})
     assert c.repeat_filter is False and c.near_high_exclude is True and c.near_high_pct==2.0
+
+# ---- trend filter: configurable 52-week-high condition (RULES.md 4) and the 52-week columns
+def _trend_frames(drop):
+    """One liquid stock rising for 300 days, then falling `drop` from its high; returns the last day's 'relaxed trend' per config."""
+    n=320; up=np.linspace(50,200,300); dn=np.linspace(200,200*(1-drop),20); c=np.r_[up,dn]
+    idx=pd.bdate_range('2024-01-01',periods=n); C=pd.DataFrame({'X':c,'Y':c*0+100},index=idx)
+    I={'C':C,'hi52':C.rolling(252,min_periods=200).max(),'s20':C.rolling(20).mean(),'s50':C.rolling(50).mean()*0+40,'s150':C*0,'s200':C*0+30,
+       'm6rank':C*0+0.9,'univ':C>0,'H':C*1.01,'L':C*0.99,'rsi2':C*0+50,'rsi14':C*0+50,'lo52':C.rolling(252,min_periods=200).min()}
+    return lambda x: bool(RL.entry_signals(I,RL.Cfg(trend_max_below_high_pct=x))[1]['relaxed trend']['X'].iloc[-1])
+def test_trend_high_threshold_configurable():
+    f=_trend_frames(0.40)          # 40% below the 52-week high
+    assert f(35.0) is False and f(25.0) is False and f(50.0) is True and f(None) is True
+    assert _trend_frames(0.20)(25.0) is True and _trend_frames(0.30)(25.0) is False
+def test_trend_high_from_yaml():
+    assert RL.Cfg().trend_max_below_high_pct==35.0
+    assert RL.Cfg.from_yaml({'swing_rules':{'trend_max_below_high_pct':None}}).trend_max_below_high_pct is None
+    assert RL.Cfg.from_yaml({'swing_rules':{'trend_max_below_high_pct':'off'}}).trend_max_below_high_pct is None
+    assert RL.Cfg.from_yaml({'swing_rules':{'trend_max_below_high_pct':25}}).trend_max_below_high_pct==25.0
+    assert RL.Cfg.from_yaml({'swing_rules':{}}).trend_max_below_high_pct==35.0
+def test_range_52w():
+    r=RL.range_52w(80.0,100.0,50.0)
+    assert r=={'hi52':100.0,'lo52':50.0,'below_hi_pct':20.0,'above_lo_pct':60.0}
+    assert RL.range_52w(80.0,float('nan'),None)=={'hi52':None,'lo52':None,'below_hi_pct':None,'above_lo_pct':None}
