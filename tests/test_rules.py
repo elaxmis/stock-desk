@@ -193,3 +193,52 @@ def test_live_replay_keeps_managing_after_an_ignored_exit():
     import dataclasses; c=dataclasses.replace(CFG,exit_style='baseline')
     p,ev=RL.replay(entry=100.0,cfg=c,keep_after_exit=True,**d)
     assert ev[0][2]=='break-even stop' and any(w=='book profit +15%' for _,_,w in ev) and p.left>0
+
+# ---------------------------------------------------------------- REPEAT history, filters, ranking (RULES.md 4.1, 4.2)
+import numpy as _np
+def _bars(n=60,px=100.0):
+    O=_np.full(n,px); H=O*1.01; L=O*0.99; return O,H,L
+def test_setup_worked_and_failed():
+    cfg=RL.Cfg(); O,H,L=_bars(); hi=_np.full(60,130.0); a=_np.full(60,2.0); sig=_np.zeros(60,bool)
+    sig[5]=True; H[8]=106.0                    # +6% three days after entry -> worked
+    sig[20]=True; L[22]=92.0                   # stop: tighter of 100-2x2=96 and -7.5%=92.5 -> 96, hit -> failed
+    sig[40]=True; H[42]=106.0; L[42]=90.0      # both on one day -> counts as stopped
+    res,wk=RL.setup_outcomes(sig,O,H,L,hi,a,cfg)
+    assert wk[5] and res[5]==8 and not wk[20] and res[20]==22 and not wk[40]
+def test_prior_20day_high_target():
+    cfg=RL.Cfg(); O,H,L=_bars(); hi=_np.full(60,102.0); a=_np.full(60,2.0); sig=_np.zeros(60,bool); sig[5]=True; H[7]=102.5
+    _,wk=RL.setup_outcomes(sig,O,H,L,hi,a,cfg); assert wk[5]      # back to the prior 20-day high (+2%) counts
+def test_repeat_gap_window_and_today_excluded():
+    cfg=RL.Cfg(); n=300; sig=_np.zeros(n,bool); res=_np.full(n,n); wk=_np.zeros(n,bool)
+    for d in (100,101,102,130,250,299): sig[d]=True; res[d]=d+3; wk[d]=True
+    tot,nw,lst=RL.repeat_stats(sig,res,wk,299,cfg)
+    assert [i for i,_ in lst]==[250] and tot==1          # 100-130 are older than 126 days; today (299) excluded
+    tot,nw,lst=RL.repeat_stats(sig,res,wk,200,cfg)
+    assert [i for i,_ in lst]==[100,130] and nw==2         # 101, 102 fall inside the 10-day gap: one long dip counts once
+    res[130]=205; tot,nw,_=RL.repeat_stats(sig,res,wk,200,cfg); assert nw==1   # not resolved by day 200 -> not worked yet
+    assert RL.passes_repeat(2,cfg) and not RL.passes_repeat(1,cfg)
+def test_near_high():
+    cfg=RL.Cfg(); assert RL.near_high(98,100,cfg) and not RL.near_high(96.9,100,cfg) and not RL.near_high(98,float('nan'),cfg)
+def test_rank_score_strong_first_then_points():
+    s=RL.rank_score
+    assert s(True,0,0,0,100,100)>=s(False,3,3,100,85,100)              # STRONG never below non-STRONG; an exact tie goes to STRONG
+    c=RL.rank_order([{'ticker':'N','score':s(False,3,3,100,85,100)},{'ticker':'S','score':s(True,0,0,0,100,100),'strong':True}])
+    assert c[0]['ticker']=='S'
+    assert s(False,2,2,50,90,100)>s(False,1,2,50,90,100)>s(False,0,2,50,90,100)
+    assert s(False,0,0,50,85,100)==s(False,0,0,50,50,100)               # room capped at 15%
+    assert abs(s(True,3,3,100,85,100)-200)<1e-9
+def test_rank_order_and_filter_block_last():
+    c=RL.rank_order([{'ticker':'X','score':50},{'ticker':'Y','score':150,'filter_block':'repeat filter'},{'ticker':'Z','score':120}])
+    assert [(x['ticker'],x['rank']) for x in c]==[('Z',1),('X',2),('Y',3)]
+def test_allocate_in_rank_order_and_filter_block():
+    cfg=RL.Cfg(); cfg.red_mode='strong'
+    mk=lambda t,sec,strong,fb=None:{'ticker':t,'sector':sec,'entry':100.0,'stop':92.5,'dip':True,'strong':strong,'earn_block':False,'pending':False,'filter_block':fb}
+    cands=[mk('A','s1',True),mk('B','s2',True,'repeat filter (1 of 3 earlier setups worked, need 2)'),mk('C','s3',True)]
+    for i,c in enumerate(cands): c['rank']=i+1
+    hold=[{'ticker':'H','sector':'s9','value_eur':4000.0,'risk_eur':0.0}]
+    out={a['ticker']:a for a in RL.allocate(cands,hold,'RED',10000,cfg)}
+    assert out['B']['status'].startswith('BLOCKED: repeat filter') and out['A']['status']=='OK' and out['A']['size_eur']>out['C']['size_eur']
+    assert out['A']['rank']==1
+def test_cfg_yaml_bools():
+    c=RL.Cfg.from_yaml({'swing_rules':{'repeat_filter':'false','near_high_exclude':True,'near_high_pct':2}})
+    assert c.repeat_filter is False and c.near_high_exclude is True and c.near_high_pct==2.0

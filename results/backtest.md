@@ -258,3 +258,79 @@ funds rule over the last 3 years and slightly better over 10 years.
 **Adopted RED rule (6 Dec 2026, owner's choice): RED = STRONG setups only, half size, within the 50% invested cap.**
 Last 3 years 14.93% CAGR, -15.79% max drawdown; full 10 years 2.89% CAGR. Live as `swing_rules.red_mode: strong`;
 `funds` and `slots` remain selectable in `portfolio.yml`. Survivorship caveats above still apply.
+
+## REPEAT filter, 52-week-high exclusion and ranking (6 Dec 2026)
+
+Same combo, data, costs and periods as above (entry D, baseline exits, break-even +7%, 30-day time stop, RED = STRONG only within the 50% cap, 3-decimal fractions). Run with `python backtest/rank_repeat.py` (writes results/rank_repeat.json). The first row reproduces the published live numbers.
+
+- **Repeat filter:** rule D must have fired at least 2 times in the previous 126 trading days (today excluded), counted setups at least 10 trading days apart, and each counted setup must have WORKED: after entry at the next open the High reached +5% or the prior 20-day closing high before the Low touched the stop (the tighter of 2x ATR and -7.5%; a day touching both counts as stopped).
+- **52-week-high exclusion:** skip setups closing within 3% of the 52-week closing high.
+- **Ranking score:** score = 100 if STRONG, else 0; plus 40 x min(repeats worked, 3)/3 + 20 x repeat success rate (worked/counted) + 30 x factor score/100 + 10 x min(room below the 52-week high, 15%)/15%. Highest score = #1. Capital is allocated in rank order.
+- Setups/week = raw rule hits among liquid index members that pass the variant's filters and have no earnings block (before ranking and caps).
+
+**First 7 years** (2016-12-05 to 2023-12-04)
+
+| variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades/month | setups/week |
+|---|---|---|---|---|---|---|---|
+| Current live rules (factor order, as published) | 1.62 | -19.99 | 0.08 | 45.0 | 0.53 | 3.92 | 232.4 |
+| Live rules + ranking | 3.62 | -13.71 | 0.26 | 47.0 | 1.11 | 3.78 | 232.4 |
+| Live + ranking + repeat filter | 3.58 | -15.54 | 0.23 | 47.3 | 0.83 | 3.78 | 165.8 |
+| Live + ranking + repeat + 52-week-high exclusion | 0.53 | -14.97 | 0.04 | 44.3 | 0.80 | 3.87 | 105.1 |
+| Live + ranking + 52-week-high exclusion only | 1.38 | -14.86 | 0.09 | 44.5 | 0.57 | 4.10 | 154.3 |
+
+**Last 3 years** (2023-12-05 to 2026-12-04)
+
+| variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades/month | setups/week |
+|---|---|---|---|---|---|---|---|
+| Current live rules (factor order, as published) | 14.93 | -15.79 | 0.95 | 43.8 | 2.04 | 3.61 | 320.8 |
+| Live rules + ranking | 6.69 | -12.77 | 0.52 | 44.8 | 0.84 | 3.97 | 320.8 |
+| Live + ranking + repeat filter | 0.95 | -21.42 | 0.04 | 38.1 | -0.22 | 3.86 | 244.4 |
+| Live + ranking + repeat + 52-week-high exclusion | 5.27 | -20.14 | 0.26 | 43.8 | 1.19 | 3.81 | 156.8 |
+| Live + ranking + 52-week-high exclusion only | 5.87 | -18.69 | 0.31 | 47.0 | 1.55 | 3.67 | 212.2 |
+
+**Full 10 years** (2016-12-05 to 2026-12-04)
+
+| variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades/month | setups/week |
+|---|---|---|---|---|---|---|---|
+| Current live rules (factor order, as published) | 2.89 | -19.99 | 0.14 | 43.5 | 0.56 | 3.89 | 258.9 |
+| Live rules + ranking | 4.51 | -13.81 | 0.33 | 46.2 | 1.08 | 3.77 | 258.9 |
+| Live + ranking + repeat filter | 2.21 | -24.61 | 0.09 | 43.2 | 0.43 | 3.90 | 189.3 |
+| Live + ranking + repeat + 52-week-high exclusion | 1.17 | -21.43 | 0.05 | 44.3 | 0.87 | 3.84 | 120.6 |
+| Live + ranking + 52-week-high exclusion only | 1.56 | -19.12 | 0.08 | 45.0 | 0.68 | 3.91 | 171.6 |
+
+### Does a higher rank do better?
+
+Trades actually taken by the live rules + ranking, by the rank the setup had that day (average return per trade, %, n trades):
+
+| period | #1 | #2-3 | #4-5 | #6-10 | #11+ |
+|---|---|---|---|---|---|
+| First 7 years | 1.24 (189) | 0.20 (100) | 5.92 (20) | -2.66 (8) | – (0) |
+| Last 3 years | 0.18 (87) | 0.60 (46) | 10.21 (6) | 3.65 (4) | – (0) |
+| Full 10 years | 1.25 (278) | 0.46 (137) | 3.57 (27) | -1.80 (10) | – (0) |
+
+Every rule-D setup without an earnings block, each traded alone with the live exits (next open in, USD return after costs), by its rank that day (average %, n):
+
+| period | order | #1 | #2-3 | #4-5 | #6-10 | #11+ |
+|---|---|---|---|---|---|---|
+| First 7 years | ranking score | 0.39 (1748) | 0.45 (3451) | 0.39 (3367) | 0.16 (7979) | 0.26 (65255) |
+| First 7 years | factor score (old order) | 0.10 (1748) | 0.42 (3451) | 0.48 (3367) | 0.18 (7979) | 0.26 (65255) |
+| Last 3 years | ranking score | 0.82 (750) | 0.22 (1497) | 0.53 (1482) | 0.06 (3658) | 0.24 (40856) |
+| Last 3 years | factor score (old order) | 1.65 (750) | 0.79 (1497) | 0.16 (1482) | 0.35 (3658) | 0.19 (40856) |
+| Full 10 years | ranking score | 0.52 (2499) | 0.40 (4950) | 0.43 (4851) | 0.14 (11642) | 0.26 (106151) |
+| Full 10 years | factor score (old order) | 0.56 (2499) | 0.53 (4950) | 0.39 (4851) | 0.25 (11642) | 0.24 (106151) |
+
+Same standalone setups split by one ingredient (average %, n):
+
+| period | STRONG | not STRONG | 0 earlier setups worked | 1 worked | 2+ worked (passes repeat) | within 3% of 52-wk high | further below |
+|---|---|---|---|---|---|---|---|
+| First 7 years | 0.64 (6418) | 0.24 (75382) | 1.07 (10945) | 0.80 (12514) | 0.00 (58341) | -0.26 (27487) | 0.53 (54313) |
+| Last 3 years | 0.84 (3425) | 0.20 (44818) | 0.47 (5082) | 0.35 (6413) | 0.20 (36748) | 0.23 (16324) | 0.25 (31919) |
+| Full 10 years | 0.71 (9843) | 0.23 (120250) | 0.88 (16031) | 0.65 (18934) | 0.08 (95128) | -0.07 (43838) | 0.43 (86255) |
+
+**Adoption rule:** a filter goes live only if, versus the live rules (with the ranking, which is always adopted), it does not lower CAGR/DD in BOTH periods and still gives at least ~3 setups a week.
+
+- **Repeat filter: OFF.** CAGR/DD first 7 years 0.23 vs 0.26, last 3 years 0.04 vs 0.52; setups/week 244.4.
+- **Repeat + 52-week-high exclusion: OFF.** CAGR/DD first 7 years 0.04 vs 0.26, last 3 years 0.26 vs 0.52; setups/week 156.8.
+- **52-week-high exclusion: OFF.** CAGR/DD first 7 years 0.09 vs 0.26, last 3 years 0.31 vs 0.52; setups/week 212.2.
+
+**Reading:** the ranking cut drawdown and lifted 10-year CAGR versus the old factor order, but returned less over the last 3 years, and the rank buckets are not cleanly monotonic: treat the order as a tie-breaker, not an edge. Setups whose earlier dips had already worked twice did *worse* on average than first-time dips, so the repeat filter does not help these rules. Setups within 3% of the 52-week high did worse in the first 7 years and about the same in the last 3, but excluding them lowered the portfolio's CAGR/DD in both periods. Against the old factor-order live row the answer is the same: every filter variant has a lower last-3-years CAGR/DD. Survivorship caveats above still apply.

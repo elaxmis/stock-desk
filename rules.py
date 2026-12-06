@@ -36,6 +36,13 @@ class Cfg:
                                    # 'funds': dip or STRONG setups within the same cap; 'slots': old rule, 2 dip trades
     red_invested_pct: float=50.0   # EUR 5,000 of 10,000 under a RED light (holdings count)
     share_decimals: int=3          # fractional shares (IBKR supports fractions of US stocks)
+    repeat_filter: bool=False      # REPEAT filter (RULES.md 4.1): the entry rule must have fired and WORKED >= repeat_min_worked times
+    repeat_min_worked: int=2       #   in the previous repeat_lookback trading days (today excluded), setups >= repeat_gap days apart
+    repeat_lookback: int=126
+    repeat_gap: int=10
+    repeat_target_pct: float=5.0   #   worked = +5% (or back to the prior 20-day high) before the stop (tighter of 2x ATR and -7.5%)
+    near_high_exclude: bool=False  # skip setups closing within near_high_pct of the 52-week closing high
+    near_high_pct: float=3.0
     @staticmethod
     def from_yaml(P):
         a=P.get('account',{}); r=P.get('swing_rules',{})
@@ -43,8 +50,12 @@ class Cfg:
         c.account_eur=float(a.get('size_eur',c.account_eur)); c.risk_pct=float(a.get('risk_per_trade_pct',c.risk_pct))
         c.max_position_pct=float(a.get('max_position_eur',2000))/c.account_eur*100; c.max_invested_pct=float(a.get('max_invested_pct',c.max_invested_pct))
         c.max_open_risk_pct=float(a.get('max_open_risk_pct',c.max_open_risk_pct))
-        for k in ('sector_cap','entry','dip_entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume','red_mode','red_invested_pct','share_decimals'):
-            if k in r: setattr(c,k,type(getattr(c,k))(r[k]))
+        for k in ('sector_cap','entry','dip_entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume','red_mode','red_invested_pct','share_decimals',
+                  'repeat_filter','repeat_min_worked','repeat_lookback','repeat_gap','repeat_target_pct','near_high_exclude','near_high_pct'):
+            if k not in r: continue
+            v=r[k]; t=type(getattr(c,k))
+            if t is bool and isinstance(v,str): v=v.strip().lower() in ('1','true','yes','on')
+            setattr(c,k,t(v))
         return c
 
 # ---------------------------------------------------------------- indicators (DataFrames: dates x tickers)
@@ -98,6 +109,53 @@ def entry_signals(I,cfg=None):
     parts={'strict trend':strict,'pullback to 20-day':pull,'relaxed trend':relaxed,'bounce day':bounce,'mild dip 3-8%':(dip>=0.03)&(dip<=0.08)&near,
            'medium dip 8-15%':(dip>0.08)&(dip<=0.15),'RSI(2)<10 yesterday':os2,'RSI(14)<40 yesterday':os14}
     return S,parts
+
+# ---------------------------------------------------------------- REPEAT filter and ranking (RULES.md 4.1 and 4.2)
+def setup_outcomes(sig,O,H,L,hi20,atr_,cfg):
+    """For one ticker (1-D arrays over days): did each setup WORK? Entry = next day's open. Worked = the High reaches
+    min(entry x (1+repeat_target_pct), prior 20-day closing high) before the Low touches the stop = the TIGHTER of
+    entry - 2x ATR and entry x (1-7.5%). A day touching both counts as the stop (conservative).
+    Returns (res, worked): res[s] = day index the setup resolved (len(sig) if not yet), worked[s] bool. Only signal days are filled."""
+    n=len(sig); res=np.full(n,n,dtype=np.int64); worked=np.zeros(n,dtype=bool)
+    for s in np.flatnonzero(sig):
+        if s+1>=n or not np.isfinite(O[s+1]): continue
+        e=O[s+1]; a=atr_[s]
+        stop=max(e*(1-0.075),e-cfg.atr_stop_mult*a) if np.isfinite(a) else e*(1-0.075)
+        tgt=e*(1+cfg.repeat_target_pct/100)
+        if np.isfinite(hi20[s]) and hi20[s]>e: tgt=min(tgt,hi20[s])
+        for k in range(s+1,n):
+            if np.isfinite(L[k]) and L[k]<=stop: res[s]=k; break
+            if np.isfinite(H[k]) and H[k]>=tgt: res[s]=k; worked[s]=True; break
+    return res,worked
+
+def repeat_stats(sig,res,worked,t,cfg):
+    """Earlier setups of the same rule in the repeat_lookback trading days before day t (t excluded). Greedy from the oldest:
+    a setup counts only if it is >= repeat_gap days after the previous counted one (one long dip counts once).
+    A counted setup WORKED only if it had resolved as worked by day t. Returns (total, n_worked, [(index, worked)])."""
+    lo=max(0,t-cfg.repeat_lookback); last=-10**9; out=[]
+    for s in np.flatnonzero(sig[lo:t])+lo:
+        if s-last>=cfg.repeat_gap:
+            out.append((int(s),bool(worked[s] and res[s]<=t))); last=s
+    return len(out),sum(w for _,w in out),out
+
+def passes_repeat(n_worked,cfg): return n_worked>=cfg.repeat_min_worked
+def near_high(close,hi52,cfg): return bool(hi52 is not None and np.isfinite(hi52) and hi52>0 and close>=hi52*(1-cfg.near_high_pct/100))
+
+RANK_FORMULA=("score = 100 if STRONG, else 0; plus 40 x min(repeats worked, 3)/3 + 20 x repeat success rate (worked/counted) "
+              "+ 30 x factor score/100 + 10 x min(room below the 52-week high, 15%)/15%. Highest score = #1.")
+def rank_score(strong,n_worked,total,factor,close,hi52):
+    """Simple ranking score (RULES.md 4.2). STRONG always ranks above non-STRONG (+100); within each group 0-100 points:
+    repeats worked (40), repeat success rate (20), factor score (30), room below the 52-week high, capped at 15% (10)."""
+    rate=n_worked/total if total else 0.0
+    f=float(factor) if factor is not None and np.isfinite(factor) else 0.0
+    room=(1-close/hi52) if (hi52 is not None and np.isfinite(hi52) and hi52>0) else 0.0
+    return (100.0 if strong else 0.0)+40*min(n_worked,3)/3+20*rate+30*f/100+10*min(max(room,0.0),0.15)/0.15
+
+def rank_order(cands):
+    """Sort setups best-first by 'score' (filter-blocked ones last; an exact tie goes to the STRONG one) and number them: c['rank'] = 1, 2, ..."""
+    out=sorted(cands,key=lambda c:(bool(c.get('filter_block')),-c.get('score',0.0),not c.get('strong')))
+    for i,c in enumerate(out): c['rank']=i+1
+    return out
 
 # ---------------------------------------------------------------- sizing and portfolio caps
 def initial_stop(entry,atr_,cfg):
@@ -181,6 +239,7 @@ def allocate(cands,holdings,light,equity,cfg):
     for c in cands:
         st='OK'; size=0.0; rk=0.0
         if c['ticker'] in held: st='already held'
+        elif c.get('filter_block'): st='BLOCKED: '+c['filter_block']
         elif c.get('earn_block'): st='BLOCKED: earnings within %d trading days'%cfg.earnings_block_tdays
         elif red_strong and not c.get('strong'): st='BLOCKED: RED light, STRONG setups only'
         elif light=='RED' and not c.get('dip') and not (red_funds and c.get('strong')):
@@ -197,7 +256,7 @@ def allocate(cands,holdings,light,equity,cfg):
                 if c.get('pending'): st='PENDING close'
         if size>0:
             npos+=1; secs[c['sector']]=secs.get(c['sector'],0)+1; inv+=size; risk+=rk
-        out.append({'ticker':c['ticker'],'status':st,'size_eur':round(size,2),'risk_eur':round(rk,2),'strong':bool(c.get('strong'))})
+        out.append({'ticker':c['ticker'],'status':st,'size_eur':round(size,2),'risk_eur':round(rk,2),'strong':bool(c.get('strong')),'rank':c.get('rank')})
     return out
 
 # ---------------------------------------------------------------- exits (one position, one close at a time)
