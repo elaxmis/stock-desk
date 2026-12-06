@@ -39,7 +39,8 @@ R['light']={'today':light,'prev_session':prev_light,'QQQ':round(q.iloc[-1],2),'Q
 log(f"traffic light {light}")
 # ---- indicators and signals (last 400 sessions is enough for every rule)
 W=400; I=RL.indicators(*(x[stocks].iloc[-W:] for x in (O,H,L,C,V)))
-S,PARTS=RL.entry_signals(I)
+S,PARTS=RL.entry_signals(I,CFG)
+R52=lambda c: RL.range_52w(float(c.iloc[-1]),c.iloc[-252:].max(),c.iloc[-252:].min())   # display: 52-week closing high/low (or since listing)
 E_LIVE=CFG.entry; E_DIP=CFG.dip_entry
 la=lambda k: I[k].iloc[-1]
 tab=pd.DataFrame({'close':la('C').round(2),'factor':la('factor').round(1),'rsi':la('rsi14').round(1),'rsi2':la('rsi2').round(1),'atr':la('atr'),
@@ -180,7 +181,7 @@ for h in SW:
     else: status='hold'
     if books: status+=' · profit level reached: '+', '.join(f"{b['why'][12:]} on {b['date']} (sell {b['sell_fraction']*100:.0f}%)" for b in books)
     pnl=c_now/cu-1; val_usd=sh*c_now
-    hv[s]={'ticker':s,'rule':'swing','shares':sh,'cost_usd':round(cu,2),'close':round(c_now,2),'pnl_pct':round(pnl*100,1),'value_usd':round(val_usd),'value_eur':round(val_usd*U2E),
+    hv[s]={**R52(X['C'].dropna()),'ticker':s,'rule':'swing','shares':sh,'cost_usd':round(cu,2),'close':round(c_now,2),'pnl_pct':round(pnl*100,1),'value_usd':round(val_usd),'value_eur':round(val_usd*U2E),
       'value_inr':round(val_usd*usd_inr) if usd_inr else None,'pnl_usd':round(sh*(c_now-cu)),'pnl_eur':round(sh*(c_now-cu)*U2E),
       'stop':round(p.stop,2),'to_stop_pct':round((p.stop/c_now-1)*100,1),'initial_stop':round(p.init_stop,2),'trail':round(trail,2) if trail else None,'trail_k':k,
       'high_since_buy':round(p.high,2),'next_profit':nxt,'target':nxt['price'] if nxt else None,'to_target_pct':round((nxt['price']/c_now-1)*100,1) if nxt else None,
@@ -288,7 +289,7 @@ rows=[]
 for c_ in cands:
     s=c_['ticker']; r=tab.loc[s]; a=alloc[s]; e=c_['entry']; st=c_['stop']; b,br=bull_bear(s)
     eur=a['size_eur'] or RL.base_size_eur(ACCT,e,st,light,CFG); sh_=RL.shares_for(eur,U2E,e,CFG)
-    rows.append({'flag':'STRONG' if c_['strong'] else None,'ticker':s,'sector':r.sector,'entry':round(e,2),'stop':round(st,2),'stop_pct':round((st/e-1)*100,1),'atr':round(r.atr,2),'first_profit':round(e+(e-st),2) if CFG.exit_style=='thirds' else (round(e*1.15,2) if CFG.exit_style in ('half15','baseline') else None),
+    rows.append({**R52(I['C'][s].dropna()),'flag':'STRONG' if c_['strong'] else None,'ticker':s,'sector':r.sector,'entry':round(e,2),'stop':round(st,2),'stop_pct':round((st/e-1)*100,1),'atr':round(r.atr,2),'first_profit':round(e+(e-st),2) if CFG.exit_style=='thirds' else (round(e*1.15,2) if CFG.exit_style in ('half15','baseline') else None),
       'shares':sh_,'eur':round(sh_*e*U2E),'size_note':None if a['size_eur'] else 'normal size (blocked)','usd':round(sh_*e),'inr':round(sh_*e*usd_inr) if usd_inr else None,'risk_eur':round(sh_*(e-st)*U2E),'factor':float(r.factor),'factor_pct':round(float(r.factor_pct)*100,1),'rsi':float(r.rsi),
       'earnings':earn(s)[0],'status':a['status'],'agree':agree(s),'bull':b,'bear':br,'rule':E_LIVE if r['sig_'+E_LIVE] else E_DIP,
       'rank':REP[s]['rank'],'score':REP[s]['score'],'repeat_total':REP[s]['repeat_total'],'repeat_worked':REP[s]['repeat_worked'],'repeat_dates':REP[s]['repeat_dates'],
@@ -326,7 +327,7 @@ for w in P.get('watchlist',[]):
     valid=bool(sig and not eb and FINAL); st=RL.entry_stop(float(t.close),float(t.atr),CFG)
     why=[k for k,v in [('no entry signal today',not sig),('earnings <=5 trading days',eb),('intraday: pending close',not FINAL)] if v]
     eur=RL.base_size_eur(ACCT,float(t.close),st,light,CFG)
-    wv[s]={'ticker':s,'close':float(t.close),'valid_entry':valid,'blocked_by':', '.join(why) or None,'entry':float(t.close),'stop':round(st,2),'eur':round(eur),'shares':RL.shares_for(eur,U2E,float(t.close),CFG),
+    wv[s]={**R52(I['C'][s].dropna()),'ticker':s,'close':float(t.close),'valid_entry':valid,'blocked_by':', '.join(why) or None,'entry':float(t.close),'stop':round(st,2),'eur':round(eur),'shares':RL.shares_for(eur,U2E,float(t.close),CFG),
            'factor':float(t.factor),'rsi':float(t.rsi),'earnings':earn(s)[0],'phase':cyc.get(s,{}).get('phase'),'note':w.get('note'),'in_uptrend':bool(t['p_relaxed trend'])}
 R['watchlist']=wv
 # ---- trade tracker, tax set-aside, mistakes log (trades.yml)
@@ -397,7 +398,8 @@ def conditions(t):
     hi20=f2(I['C'][t].iloc[-21:-1].max()); low3=f2(I['C'][t].iloc[-4:-1].min()); dip=None if not (hi20 and low3) else round((1-low3/hi20)*100,1)
     hh,ll=f2(I['H'][t].iloc[-1]),f2(I['L'][t].iloc[-1]); pos=None if not (hh and ll and hh>ll) else round((c-ll)/(hh-ll)*100)
     T=[cn('Price above 200-day',f"{c} vs {a200}",None if a200 is None else c>a200),cn('50-day above 200-day',f"{a50} vs {a200}",None if a200 is None else a50>a200),
-       cn('Within 35% of 52-week high',f"{(c/h52-1)*100:+.1f}% from {h52}" if h52 else None,None if not h52 else c>=0.65*h52),
+       cn(f'Within {CFG.trend_max_below_high_pct:g}% of 52-week high' if CFG.trend_max_below_high_pct is not None else '52-week high (condition off, shown only)',f"{(c/h52-1)*100:+.1f}% from {h52}" if h52 else None,
+          None if (not h52 or CFG.trend_max_below_high_pct is None) else c>=(1-CFG.trend_max_below_high_pct/100)*h52),
        cn('6-month return in top 50% of universe',f"percentile {rk*100:.0f}" if rk is not None else None,None if rk is None else rk>=0.5),
        cn(f'Liquid (> $10, > $20M/day)',f"${c}, ${r.dvol_m}M/day",bool(r.liquid))]
     En=[cn('Dip from 20-day high (B: 3-8%, C: 8-15%)',f"{dip}% (low of last 3 closes vs 20-day high {hi20})" if dip is not None else None,None if dip is None else 3<=dip<=15),

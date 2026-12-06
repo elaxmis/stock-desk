@@ -44,6 +44,8 @@ sector={t:(M['sectors'].get(t) or f'n/a:{t}') for t in tick}
 I=RL.indicators(O,H,L,C.ffill(limit=5),V,member)
 I['C']=C   # raw closes for signals (no forward fill)
 S,_=RL.entry_signals(I)
+_SN,_PN=RL.entry_signals(I,RL.Cfg(trend_max_below_high_pct=None))   # trend filter without the 52-week-high condition (RULES.md 4, trend_high.py)
+D_NOHI=_SN['D'].fillna(False).to_numpy(dtype=bool); TREND_NOHI=(I['univ']&_PN['relaxed trend']).fillna(False).to_numpy(dtype=bool); del _SN,_PN
 light=RL.market_light(rd('QQQ').Close.reindex(dates).ffill(),spy.Close.reindex(dates).ffill())
 vix=rd('^VIX').Close.reindex(dates).ffill()
 fx=pd.read_csv(f"{B}/ecb_usd.csv",index_col=0,parse_dates=True)['USD'].reindex(dates.union(pd.read_csv(f"{B}/ecb_usd.csv",index_col=0,parse_dates=True).index)).ffill().reindex(dates)  # USD per EUR
@@ -88,6 +90,7 @@ _Cf=C.ffill(limit=5)
 NPX={'both':RL.news_proxy(O,_Cf,V,RL.Cfg()).to_numpy(),'gap':RL.news_proxy(O,_Cf,V,RL.Cfg(news_proxy_vol_mult=1e9)).to_numpy(),
      'vol':RL.news_proxy(O,_Cf,V,RL.Cfg(news_proxy_gap_pct=1e9)).to_numpy()}
 log(f"news proxy: {int((SIG['D']&NPX['both']).sum())} of {int(SIG['D'].sum())} rule-D signals had a gap down >5% or 3x-volume down day in the 5 sessions before")
+HA_,LA_=HA,LA   # kept for trend_high.py (rebuilds the repeat counts)
 del I,O,H,L,V,HA,LA,_Cf
 CAND={}
 for k,s in SIG.items():

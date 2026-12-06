@@ -52,6 +52,7 @@ class Cfg:
     news_proxy_gap_pct: float=5.0  #   skip if, in the news_proxy_days sessions before the signal, a day opened > 5% below the prior close
     news_proxy_vol_mult: float=3.0 #   or closed down on volume > 3x its 50-day average
     news_proxy_days: int=5
+    trend_max_below_high_pct: float|None=35.0   # trend filter: close within this % of the 52-week closing high; None = condition off
     @staticmethod
     def from_yaml(P):
         a=P.get('account',{}); r=P.get('swing_rules',{})
@@ -59,6 +60,8 @@ class Cfg:
         c.account_eur=float(a.get('size_eur',c.account_eur)); c.risk_pct=float(a.get('risk_per_trade_pct',c.risk_pct))
         c.max_position_pct=float(a.get('max_position_eur',2000))/c.account_eur*100; c.max_invested_pct=float(a.get('max_invested_pct',c.max_invested_pct))
         c.max_open_risk_pct=float(a.get('max_open_risk_pct',c.max_open_risk_pct))
+        if 'trend_max_below_high_pct' in r:
+            v=r['trend_max_below_high_pct']; c.trend_max_below_high_pct=None if v is None or str(v).strip().lower() in ('null','none','off','') else float(v)
         for k in ('sector_cap','entry','dip_entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume','red_mode','red_invested_pct','share_decimals',
                   'repeat_filter','repeat_min_worked','repeat_lookback','repeat_gap','repeat_target_pct','near_high_exclude','near_high_pct',
                   'news_filter','news_lookback_tdays','news_penalty','news_bonus','news_check_top','news_proxy_filter','news_proxy_gap_pct','news_proxy_vol_mult','news_proxy_days'):
@@ -107,7 +110,9 @@ def entry_signals(I,cfg=None):
     C,H,L=I['C'],I['H'],I['L']; s20,s50,s150,s200=I['s20'],I['s50'],I['s150'],I['s200']; u=I['univ']
     strict=(C>s50)&(C>s150)&(C>s200)&(s50>s150)&(s150>s200)&(s200>s200.shift(21))&(C>=0.75*I['hi52'])&(C>=1.3*I['lo52'])&(I['m6rank']>=0.7)
     pull=((C/s20-1).abs()<=0.01)&(C>s20)&(C>C.shift(1))&(s20>s50)
-    relaxed=(C>s200)&(s50>s200)&(C>=0.65*I['hi52'])&(I['m6rank']>=0.5)
+    relaxed=(C>s200)&(s50>s200)&(I['m6rank']>=0.5)
+    mb=(cfg or Cfg()).trend_max_below_high_pct
+    if mb is not None: relaxed=relaxed&(C>=(1-mb/100)*I['hi52'])
     rng=(H-L); bounce=(C>C.shift(1))&(rng>0)&((C-L)>=0.5*rng)
     hi20=C.shift(1).rolling(20,min_periods=20).max(); low3=C.shift(1).rolling(3).min(); dip=1-low3/hi20
     lowL3=L.shift(1).rolling(3).min()
@@ -147,6 +152,12 @@ def repeat_stats(sig,res,worked,t,cfg):
         if s-last>=cfg.repeat_gap:
             out.append((int(s),bool(worked[s] and res[s]<=t))); last=s
     return len(out),sum(w for _,w in out),out
+
+def range_52w(close,hi52,lo52):
+    """52-week closing high/low and where the close sits: % below the high, % above the low (None if unknown)."""
+    ok=lambda x: x is not None and np.isfinite(x) and x>0
+    return {'hi52':round(float(hi52),2) if ok(hi52) else None,'lo52':round(float(lo52),2) if ok(lo52) else None,
+            'below_hi_pct':round((1-close/hi52)*100,1) if ok(hi52) else None,'above_lo_pct':round((close/lo52-1)*100,1) if ok(lo52) else None}
 
 def passes_repeat(n_worked,cfg): return n_worked>=cfg.repeat_min_worked
 def near_high(close,hi52,cfg): return bool(hi52 is not None and np.isfinite(hi52) and hi52>0 and close>=hi52*(1-cfg.near_high_pct/100))
