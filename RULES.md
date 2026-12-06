@@ -9,6 +9,10 @@ after costs in both periods and passes every check out-of-sample, but in-sample 
 about 20% and its return per unit of drawdown was below simply holding SPY. Treat it as a disciplined way to trade
 dips, not as a proven edge.
 
+**Live rules today, same 10-year test** (entry D, the exits in 6, ranking order, RED = STRONG only within the 50% cap):
+first 7 years 3.62% a year (max drawdown -13.71%), last 3 years 6.69% (-12.77%), full 10 years 4.51% (-13.81%); SPY did
+better over the same years. The Backtest tab shows these next to the original grid pick.
+
 **RED rule (6 Dec 2026, adopted):** RED allows **only STRONG setups (5.1), half size, up to 50% of the fund invested**
 (EUR 5,000, holdings count); the open-risk, sector and max-position caps still apply and non-STRONG setups are blocked.
 In the same 10-year test: last 3 years 14.93% a year, max drawdown -15.79%; full 10 years 2.89% a year (old 2-dip-trade
@@ -36,7 +40,7 @@ it lowered return and return/drawdown in both periods (results/backtest.md, "New
 
 ## 2. Universe
 
-- S&P 500 + Nasdaq-100 + S&P 400 midcaps (Wikipedia lists, refreshed each run).
+- S&P 500 + Nasdaq-100 + S&P 400 midcaps (Wikipedia lists, refreshed at most weekly; prices every run).
 - Liquid only: price above $10 and 20-day average dollar volume above $20M.
 
 ## 3. Market light (traffic light)
@@ -98,8 +102,8 @@ no effect on the rules).
 
 ### 4.3 News check (live; `swing_rules.news_filter`)
 
-- **Who:** only the best `news_check_top` (25) ranked candidates, so runs stay fast. Each ticker is fetched at most once a
-  day (cache `data/news_cache.json`).
+- **Who:** only the best `news_check_top` (25) ranked candidates, so runs stay fast. Headlines are cached in
+  `data/news_cache.json` for 3 hours, so each scheduled run (premarket, intraday) fetches fresh ones.
 - **Sources (free, no keys):** Yahoo Finance and Nasdaq ticker RSS, kept only when the article link is on an allow-listed
   publisher domain (Yahoo Finance, Nasdaq, Reuters, AP, CNBC, MarketWatch, WSJ, Barron's, Bloomberg, FT, Investor's
   Business Daily, Business Wire, PR Newswire, GlobeNewswire, SEC); Zacks, Motley Fool, InvestorPlace, MarketBeat, Benzinga

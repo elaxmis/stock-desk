@@ -117,8 +117,8 @@ jobs:
       # functions/_middleware.js (deployed from the repo root) puts HTTP Basic Auth on every route of
       # production AND preview deployments: laxmi (DASHBOARD_PASSWORD) sees everything, guest (GUEST_PASSWORD)
       # only /guest/ (no holdings). Fails closed if either Pages secret is unset.
-      # Fail-closed guard: real data is published only when the auth middleware is present in the bundle;
-      # otherwise the data-free placeholder is deployed.
+      # Fail-closed guard: real data is published only when the auth middleware is present in the bundle and the
+      # guest page exists without holdings wording; otherwise the job fails and nothing is deployed.
       - name: Check auth middleware
         id: auth
         if: steps.go.outputs.go == 'true'
@@ -129,7 +129,7 @@ jobs:
              && [ -f dashboard/guest/index.html ] && ! grep -qiE 'your holdings|holdings\.png' dashboard/guest/index.html; then
             echo "dir=dashboard" >> "$GITHUB_OUTPUT"; echo "auth middleware present: publishing dashboard"
           else
-            echo "dir=site-placeholder" >> "$GITHUB_OUTPUT"; echo "::warning::auth middleware missing: publishing placeholder only"
+            echo "::error::auth middleware or clean guest page missing: nothing deployed"; exit 1
           fi
 
       - name: Deploy to Cloudflare Pages

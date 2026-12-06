@@ -4,7 +4,6 @@ import json, html, os, re, shutil
 from common import log, ROOT, label, name
 import guest_view as GV
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
-N=json.load(open(f"{ROOT}/news.json")) if os.path.exists(f"{ROOT}/news.json") else {'items':{}}
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
 DL=json.load(open(f"{ROOT}/data/download.json")) if os.path.exists(f"{ROOT}/data/download.json") else {'ok':0,'fail':[]}
 hb=R.get('heartbeat') or json.load(open(f"{ROOT}/data/heartbeat.json"))
@@ -33,9 +32,8 @@ def heat(c,v):
     x=max(-1,min(1,x)); return f" style='background:{'rgba(26,127,55,%.2f)'%(abs(x)*.55) if x>0 else 'rgba(198,40,40,%.2f)'%(abs(x)*.55)}'"
 TAGC={'supports':'ok','against':'no','neutral':'nt'}
 def news_for(t):
-    li=[f"<li><a href='{e(n['url'])}'>{e(n['title'])}</a> <span class=src>{e(n['source'])} · {e(n['date'])}</span></li>" for n in N.get('items',{}).get(t,{}).get('news',[]) if n.get('tag')=='verified']
-    li+=[f"<li><a href='{e(i['url'])}'>{e(i['form'])}: {e(i['title'])}</a> <span class=src>SEC EDGAR · {e(i['date'])}</span></li>" for i in NE.get('items',{}).get(t,[])]
-    return "<ul>"+"".join(li)+"</ul>" if li else "<p class=note>No verified news found.</p>"
+    li=[f"<li><a href='{e(i['url'])}'>{e(i['form'])}: {e(i['title'])}</a> <span class=src>SEC EDGAR · {e(i['date'])}</span></li>" for i in NE.get('items',{}).get(t,[])]
+    return "<ul>"+"".join(li)+"</ul>" if li else "<p class=note>No recent SEC filings found (headlines for ranked setups are in the news list above).</p>"
 def trk(s_,what):
     if not s_: return ''
     if not s_.get('enough'): return f"<li>{e(what)}: not enough history ({s_.get('n',0)} trades)</li>"
@@ -84,7 +82,7 @@ def build(guest):
                f"negative news -{NWS.get('penalty',30):g} points, positive +{NWS.get('bonus',10):g}. Window since {e(str(NWS.get('since_utc')))}. Keyword rules, so read the headline yourself.</div>"
                +GV.news_list(setups,guest,*HOLDS,name,label)) if NWS.get('enabled') else ''
     mkt_banner=GV.market_banner(NWS.get('market'),guest,*HOLDS,name)
-    rank_note=f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} Repeats: earlier rule-D setups in the last 126 trading days, at least 10 days apart; 'worked' = +5% or back to the prior 20-day high before the stop.</div>"
+    rank_note=f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} {e(R.get('ranking',{}).get('repeat_text',''))}</div>"
     watch=[w for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
     wcol=["ticker","close","hi52","lo52","below_hi_pct","above_lo_pct","in_uptrend","valid_entry","blocked_by","stop","factor","rsi","earnings","phase"]+([] if guest else ["eur","shares"])
     secw=[{'sector':s,**x} for s,lst in R.get('sector_watch',{}).items() for x in lst if x['ticker'] not in HOLD]
@@ -125,19 +123,21 @@ def build(guest):
     bt=R.get('backtest') or {}
     if bt:
         ch=bt['chosen']; cm=bt['chosen_metrics']; bm=bt['benchmarks']
-        rows=[{'what':f"rules {p}",**{k:cm[p].get(k) for k in ('cagr','max_dd','ret_dd','expectancy','win_rate','trades_per_month')}} for p in ('in_sample','out_of_sample','full')]
+        lm=bt.get('live_metrics') or {}; MK=('cagr','max_dd','ret_dd','expectancy','win_rate','trades_per_month')
+        rows=[{'what':f"live rules {p}",**{k:lm[p].get(k) for k in MK}} for p in ('in_sample','out_of_sample','full') if p in lm]
+        rows+=[{'what':f"grid pick, old RED rule {p}",**{k:cm[p].get(k) for k in MK}} for p in ('in_sample','out_of_sample','full')]
         rows+=[{'what':f"{k} {p}",**{x:bm[p][k].get(x) for x in ('cagr','max_dd','ret_dd')}} for p in ('in_sample','out_of_sample','full') for k in ('SPY','QQQ','VWCE')]
         rows=[{k:(round(v,2) if isinstance(v,float) else v) for k,v in r.items()} for r in rows]
         btab=f"""<h2>Backtest of the rules</h2><div class=note>Chosen: entry {e(ch['entry'])}, exits {e(ch['exit'])}, break-even +{ch['be']}%, time stop {ch['tstop']} days. Passes all checks: <b>{'yes' if bt.get('passes') else 'no'}</b>. In-sample {e(' to '.join(bt['periods']['in_sample']))}, out-of-sample {e(' to '.join(bt['periods']['out_of_sample']))}. All in EUR.</div>
+<div class=note>"Live rules" = what runs now (ranking order, RED = STRONG setups only within the 50% cap, 3-decimal fractions; results/backtest.md, ranking section). "Grid pick, old RED rule" = the original walk-forward pick with the old 2-dip-trade RED rule and factor order (the equity chart shows that one).</div>
 <img src=backtest.png alt="backtest equity">{table(rows,['what','cagr','max_dd','ret_dd','expectancy','win_rate','trades_per_month'],['','CAGR %','max DD %','CAGR / DD','expectancy %/trade','win %','trades/month'])}<div class=note>{e(bt.get('caveats',''))} Full table: results/backtest.md in the repo.</div>"""
     else: btab="<p class=note>No backtest results yet.</p>"
     _H=HOLD
     reg=[{'index':k,**b} for k in ['SPY','QQQ'] for b in R['regimes'][k]['bears']]
     cyc=[{'ticker':k,**v} for k,v in R['cycles'].items() if k not in _H]
-    news="".join(f"<h3>{e(label(t))}</h3><ul>"+"".join(f"<li><a href='{e(n['url'])}'>{e(n['title'])}</a> <span class=src>{e(n['source'])} · {e(n['date'])}</span> <span class='tag {'ok' if n['tag']=='verified' else 'no'}'>{e(n['tag'])}</span></li>" for n in v['news'])+"</ul>" for t,v in N['items'].items() if t not in _H)
     edg="".join(f"<li><a href='{e(i['url'])}'>{e(label(t))} {e(i['form'])}: {e(i['title'])}</a> <span class=src>SEC EDGAR · {e(i['date'])}</span></li>" for t,lst in NE.get('items',{}).items() if t not in _H for i in lst)
     mo={int(k):v for k,v in R['seasonality']['SPY'].items()}; dec=mo[12]
-    market=f"""<img src=market.png alt="QQQ and SPY charts"><h2>Verified news</h2>{news or '<p class=note>None this run.</p>'}{('<h3>Latest SEC filings</h3><ul>'+edg+'</ul>') if edg else ''}
+    market=f"""<img src=market.png alt="QQQ and SPY charts">{('<h2>Latest SEC filings</h2><ul>'+edg+'</ul>') if edg else ''}
 <h2>Cycles</h2><div class=note>{e(label('SPY'))} now {R['regimes']['SPY']['current']['from_peak_pct']}% from its peak, {e(label('QQQ'))} {R['regimes']['QQQ']['current']['from_peak_pct']}%. Average bear (≥20% drop) took {R['regimes']['SPY']['avg_bear_days']} days on SPY and {R['regimes']['QQQ']['avg_bear_days']} on QQQ. December: SPY average {dec['avg_pct']}%, up in {int(dec['pos_pct'])}% of years. Midterm years average {R['election_cycle_SPY']['midterm']['avg_pct']}%, pre-election years {R['election_cycle_SPY']['pre-election']['avg_pct']}%. Cycles are used for ranking context only.</div>
 {table(reg,['index','peak','trough','depth_pct','down_days','recovered','recovery_days'])}<img src=seasonality.png alt=seasonality>
 {table(cyc,['ticker','phase','days','median_regime_days','fft_days','history_since'],['ticker','phase','days in phase','median phase length','FFT cycle (trading days)','history since'])}

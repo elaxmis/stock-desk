@@ -89,9 +89,14 @@ cav=(f"Survivorship: {cov['members_without_data']} tickers that were S&P 500/400
      f"Earnings dates: {cov['earnings_tickers']} of {cov['tickers_with_prices']} tickers (sources: {cov['earnings_sources']}); tickers without dates get no earnings block or tightening in the test. "
      "VIX from Yahoo (^VIX). Exits are on daily closes with next-open fills, so gaps can exceed the stop. No taxes, dividends on cash, or slippage beyond the cost assumption. Past results do not predict future results.")
 lines+=["\n## Caveats\n",cav,"\n## Data\n",f"Prices: Yahoo via yfinance (adjusted). Index membership: Wikipedia lists and change tables. FX: ECB reference rates. Earnings: SEC EDGAR 8-K item 2.02 when reachable, else Yahoo's earnings calendar. Missing examples: {', '.join(META['missing_examples'][:40])} ..."]
-open(f"{OUT}/backtest.md","w").write("\n".join(lines)+"\n")
+# keep the sections the variant scripts own (RED rule, ranking, news proxy, trend filter): this script rewrites only its own
+import re
+_f=f"{OUT}/backtest.md"; _own=('# Backtest of the swing rules','## Result','## All variants','## Caveats','## Data')
+_keep=[s.strip() for s in re.split(r'\n(?=## )',open(_f).read() if os.path.exists(_f) else '') if s.strip() and not s.lstrip().startswith(_own)]
+open(_f,"w").write("\n".join(lines)+"\n"+"".join("\n"+s+"\n" for s in _keep))
 clean=lambda d:{k:(None if isinstance(v,float) and np.isnan(v) else v) for k,v in d.items() if k not in ('equity','trade_list')}
-json.dump({'generated':pd.Timestamp.now(tz='Europe/Helsinki').strftime('%Y-%m-%d %H:%M %Z'),'chosen':{'entry':combo[0],'exit':combo[1],'be':combo[2],'tstop':combo[3]},'passes':passes,
+_bj=f"{OUT}/backtest.json"; _old={k:v for k,v in (json.load(open(_bj)) if os.path.exists(_bj) else {}).items() if k in ('red_rule_update',)}   # written by the RED rule comparison, kept
+json.dump({**_old,'generated':pd.Timestamp.now(tz='Europe/Helsinki').strftime('%Y-%m-%d %H:%M %Z'),'chosen':{'entry':combo[0],'exit':combo[1],'be':combo[2],'tstop':combo[3]},'passes':passes,
   'fails':{'in_sample':win.fails_is,'out_of_sample':win.fails_oos},'periods':P,'benchmarks':BEN,'chosen_metrics':{p:clean(ch[p]) for p in ch},'baseline_metrics':{p:clean(FULL['baseline'][p]) for p in FULL['baseline']},
   'checks':{k:{p:clean(v[p]) for p in v} for k,v in FULL.items() if k not in ('chosen','baseline')},'exits':why,'per_ticker':per,'caveats':cav,'coverage':cov},open(f"{OUT}/backtest.json","w"),indent=1,default=float)
 print(open(f"{OUT}/backtest.md").read()[:6000])

@@ -2,8 +2,7 @@
 # The repo is public: everything in this file is visible to anyone.
 account:                    # the SWING account; long-term holdings are tracked separately and never use these limits
   size_eur: 10000
-  base_currency: EUR        # USD prices are converted at the day's ECB reference rate
-  show_currencies: [USD, INR]
+  # sizes are in EUR; USD prices are converted at the day's ECB reference rate (USD and INR values are shown too)
   risk_per_trade_pct: 1.0   # ~EUR 100 between entry and initial stop
   max_position_eur: 2000
   max_invested_pct: 70      # EUR 7,000

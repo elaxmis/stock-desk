@@ -10,6 +10,8 @@ LIGHT_MAX_POS_OLD_RED=2                             # the pre-Dec-2026 RED rule 
 LIGHT_SIZE={'GREEN':1.0,'YELLOW':0.5,'RED':0.5}
 LIGHT_K={'GREEN':3.0,'YELLOW':2.5,'RED':2.0}
 DIP_ENTRIES={'B','C','D','B_rsi2','B_rsi14','C_rsi2','C_rsi14','D_rsi2','D_rsi14'}
+# the baseline exit style (live): fixed percentages, used by the exits, the REPEAT 'worked' test and the dashboard text
+BASE_STOP_PCT=7.5; BASE_BE_PCT=7.0; BASE_BOOK_PCT=15.0; BASE_TRAIL_PCT=10.0
 
 @dataclass
 class Cfg:
@@ -87,14 +89,16 @@ def market_light(qqq,spy):
     out[(qqq>q50)&(spy>s50)&(q20>q50)]='GREEN'; out[qqq<q50]='RED'
     return out
 
-def indicators(O,H,L,C,V,member=None):
-    """All indicators the rules use. member: optional bool frame (point-in-time universe) for cross-sectional ranks."""
+def indicators(O,H,L,C,V,member=None,cfg=None):
+    """All indicators the rules use. member: optional bool frame (point-in-time universe) for cross-sectional ranks.
+    Liquidity thresholds come from cfg (min_price, min_dollar_volume)."""
+    cfg=cfg or Cfg()
     I={'O':O,'H':H,'L':L,'C':C,'V':V}
     for n in (20,50,150,200): I[f's{n}']=sma(C,n)
     I['hi52']=C.rolling(252,min_periods=200).max(); I['lo52']=C.rolling(252,min_periods=200).min()
     I['atr']=atr(H,L,C,14); I['rsi2']=rsi(C,2); I['rsi14']=rsi(C,14)
     I['dvol']=(C*V).rolling(20,min_periods=15).mean()
-    I['liquid']=(C>10)&(I['dvol']>20e6)
+    I['liquid']=(C>cfg.min_price)&(I['dvol']>cfg.min_dollar_volume)
     univ=I['liquid'] if member is None else (I['liquid']&member)
     I['univ']=univ
     m6=C/C.shift(126)-1
@@ -106,7 +110,7 @@ def indicators(O,H,L,C,V,member=None):
     return I
 
 def entry_signals(I,cfg=None):
-    """Bool frames per entry rule, evaluated on the close of each day. A = baseline strict rules (today's v3 code)."""
+    """Bool frames per entry rule, evaluated on the close of each day. A = the original strict trend template + 20-day pullback."""
     C,H,L=I['C'],I['H'],I['L']; s20,s50,s150,s200=I['s20'],I['s50'],I['s150'],I['s200']; u=I['univ']
     strict=(C>s50)&(C>s150)&(C>s200)&(s50>s150)&(s150>s200)&(s200>s200.shift(21))&(C>=0.75*I['hi52'])&(C>=1.3*I['lo52'])&(I['m6rank']>=0.7)
     pull=((C/s20-1).abs()<=0.01)&(C>s20)&(C>C.shift(1))&(s20>s50)
@@ -135,7 +139,7 @@ def setup_outcomes(sig,O,H,L,hi20,atr_,cfg):
     for s in np.flatnonzero(sig):
         if s+1>=n or not np.isfinite(O[s+1]): continue
         e=O[s+1]; a=atr_[s]
-        stop=max(e*(1-0.075),e-cfg.atr_stop_mult*a) if np.isfinite(a) else e*(1-0.075)
+        stop=max(e*(1-BASE_STOP_PCT/100),e-cfg.atr_stop_mult*a) if np.isfinite(a) else e*(1-BASE_STOP_PCT/100)
         tgt=e*(1+cfg.repeat_target_pct/100)
         if np.isfinite(hi20[s]) and hi20[s]>e: tgt=min(tgt,hi20[s])
         for k in range(s+1,n):
@@ -164,13 +168,23 @@ def near_high(close,hi52,cfg): return bool(hi52 is not None and np.isfinite(hi52
 
 RANK_FORMULA=("score = 100 if STRONG, else 0; plus 40 x min(repeats worked, 3)/3 + 20 x repeat success rate (worked/counted) "
               "+ 30 x factor score/100 + 10 x min(room below the 52-week high, 15%)/15%. Highest score = #1.")
+def repeat_text(cfg):
+    """How REPEAT history is counted (RULES.md 4.1), for the dashboard and the backtest report."""
+    return (f"Repeats: earlier rule-{cfg.entry} setups in the last {cfg.repeat_lookback} trading days, at least {cfg.repeat_gap} days apart; "
+            f"'worked' = +{cfg.repeat_target_pct:g}% or back to the prior 20-day high before the stop.")
 def rank_score(strong,n_worked,total,factor,close,hi52):
     """Simple ranking score (RULES.md 4.2). STRONG always ranks above non-STRONG (+100); within each group 0-100 points:
-    repeats worked (40), repeat success rate (20), factor score (30), room below the 52-week high, capped at 15% (10)."""
-    rate=n_worked/total if total else 0.0
-    f=float(factor) if factor is not None and np.isfinite(factor) else 0.0
-    room=(1-close/hi52) if (hi52 is not None and np.isfinite(hi52) and hi52>0) else 0.0
-    return (100.0 if strong else 0.0)+40*min(n_worked,3)/3+20*rate+30*f/100+10*min(max(room,0.0),0.15)/0.15
+    repeats worked (40), repeat success rate (20), factor score (30), room below the 52-week high, capped at 15% (10).
+    Works on scalars (live) and on numpy arrays (the backtest); a missing factor or 52-week high counts as 0."""
+    strong,n_worked,total=np.asarray(strong),np.asarray(n_worked),np.asarray(total)
+    factor=np.asarray(np.nan if factor is None else factor,dtype=float); close=np.asarray(close,dtype=float)
+    hi52=np.asarray(np.nan if hi52 is None else hi52,dtype=float)
+    rate=np.where(total>0,n_worked/np.maximum(total,1),0.0)
+    f=np.nan_to_num(factor,nan=0.0)
+    with np.errstate(divide='ignore',invalid='ignore'):
+        room=np.nan_to_num(np.where(np.isfinite(hi52)&(hi52>0),1-close/hi52,0.0),nan=0.0)
+    out=np.where(strong,100.0,0.0)+40*np.minimum(n_worked,3)/3+20*rate+30*f/100+10*np.clip(room,0.0,0.15)/0.15
+    return float(out) if out.ndim==0 else out
 
 def news_proxy(O,C,V,cfg):
     """Free stand-in for a news-driven drop (RULES.md 4.3), bool frame: True on day t if any of the cfg.news_proxy_days sessions
@@ -204,20 +218,20 @@ def initial_stop(entry,atr_,cfg):
 
 def entry_stop(entry,atr_,cfg):
     """Initial stop for a new position under the configured exit style."""
-    return float(entry*(1-0.075)) if cfg.exit_style=='baseline' else initial_stop(entry,atr_,cfg)
+    return float(entry*(1-BASE_STOP_PCT/100)) if cfg.exit_style=='baseline' else initial_stop(entry,atr_,cfg)
 
 def trail_level(p,atr_,k,cfg):
     """Where the trailing stop sits now (None if not active yet)."""
-    if cfg.exit_style=='baseline': return round(p.high*0.90,2) if p.booked else None
+    if cfg.exit_style=='baseline': return round(p.high*(1-BASE_TRAIL_PCT/100),2) if p.booked else None
     return round(p.high-k*atr_,2) if atr_ is not None and np.isfinite(atr_) else None
 
 def describe_exits(cfg):
     if cfg.exit_style=='baseline':
-        return (f"Initial stop 7.5% below entry; stop to break-even once a close is +7%; at +15% sell half and trail the rest 10% below the highest close; "
+        return (f"Initial stop {BASE_STOP_PCT:g}% below entry; stop to break-even once a close is +{BASE_BE_PCT:g}%; at +{BASE_BOOK_PCT:g}% sell half and trail the rest {BASE_TRAIL_PCT:g}% below the highest close; "
                 f"time stop: exit if up less than {cfg.time_stop_min_gain_pct:g}% after {cfg.time_stop_days} trading days. All on daily closes.")
     style={'thirds':'sell 1/3 at +1R and 1/3 at +2R, trail the rest','half15':'sell half at +15%, trail the rest','trail':'no fixed target, trail only'}[cfg.exit_style]
     return (f"Initial stop 2x ATR(14) below entry, never more than {cfg.max_stop_pct:g}% away; trail = highest close - k x ATR (k 3 GREEN / 2.5 YELLOW / 2 RED, 1.5 when RSI>75, "
-            f">10% above the 20-day, earnings within 5 days or VIX>30), never moves down; break-even after +{cfg.breakeven_pct:g}%; {style}; exit on a close below the 50-day "
+            f">10% above the 20-day, earnings within {cfg.earnings_block_tdays} trading days or VIX>30), never moves down; break-even after +{cfg.breakeven_pct:g}%; {style}; exit on a close below the 50-day "
             f"(once it has closed above it); time stop {cfg.time_stop_days} days if up less than {cfg.time_stop_min_gain_pct:g}%.")
 
 def base_size_eur(equity,entry,stop,light,cfg):
@@ -242,7 +256,7 @@ def is_strong(entry_signal,agree,earn_block,cfg=None):
     return bool(entry_signal) and not earn_block and STRONG_CONFIRM in agree and any(x in agree for x in STRONG_EXTRA)
 
 def strong_extra(I,S):
-    """Backtest form of the extra confirmation (same definitions as agree() in s2_analyze.py)."""
+    """Backtest form of STRONG_EXTRA (same definitions as agree() in s2_analyze.py): rule A, RSI(2) < 10 today or yesterday, RSI(14) < 40 yesterday."""
     return S['A'].fillna(False)|(I['rsi2']<10)|(I['rsi2'].shift(1)<10)|(I['rsi14'].shift(1)<40)
 
 RED_MODES=('strong','funds','slots')
@@ -290,7 +304,7 @@ def allocate(cands,holdings,light,equity,cfg):
             normal=base_size_eur(equity,c['entry'],c['stop'],light,cfg); rf=(c['entry']-c['stop'])/c['entry']
             size=min(normal,inv_cap-inv,(risk_cap-risk)/max(rf,1e-6))
             if size<cfg.min_fill_frac*normal or size<=0:
-                st=f'BLOCKED: {cap_name}' if inv_cap-inv<cfg.min_fill_frac*normal else 'BLOCKED: 5% open-risk cap'; size=0.0
+                st=f'BLOCKED: {cap_name}' if inv_cap-inv<cfg.min_fill_frac*normal else f'BLOCKED: {cfg.max_open_risk_pct:g}% open-risk cap'; size=0.0
             else:
                 rk=size*rf
                 if c.get('pending'): st='PENDING close'
@@ -320,17 +334,22 @@ def profit_levels(p,cfg):
     """[(price, fraction of original, name)] for the configured scale-out style."""
     R=p.entry-p.init_stop
     if cfg.exit_style=='thirds': return [(p.entry+R,1/3,'+1R'),(p.entry+2*R,1/3,'+2R')]
-    if cfg.exit_style in ('half15','baseline'): return [(p.entry*1.15,0.5,'+15%')]
+    if cfg.exit_style in ('half15','baseline'): return [(p.entry*(1+BASE_BOOK_PCT/100),0.5,f'+{BASE_BOOK_PCT:g}%')]
     return []
+
+def first_profit(entry,stop,cfg):
+    """Price of the first scale-out level for a new setup (None for the trail-only style)."""
+    lv=profit_levels(Position(entry=entry,init_stop=stop,stop=stop,high=entry),cfg)
+    return lv[0][0] if lv else None
 
 def update(p,close,atr_,rsi14,s20,s50,light,vix,earn_soon,cfg):
     """Apply one daily close. Mutates p. Returns a list of (fraction_of_original, reason) to sell at the next open.
     The stop only ever moves up."""
     p.days+=1; p.high=max(p.high,close)
     if s50 is not None and np.isfinite(s50) and close>s50: p.armed50=True
-    if cfg.exit_style=='baseline':      # today's rules: -7.5% stop, break-even at +7%, half at +15%, then trail 10% below the high
-        if close>=p.entry*1.07: p.stop=max(p.stop,p.entry)
-        if p.booked: p.stop=max(p.stop,p.high*0.90)
+    if cfg.exit_style=='baseline':      # live: -7.5% stop, break-even at +7%, half at +15%, then trail 10% below the high
+        if close>=p.entry*(1+BASE_BE_PCT/100): p.stop=max(p.stop,p.entry)
+        if p.booked: p.stop=max(p.stop,p.high*(1-BASE_TRAIL_PCT/100))
     else:
         if atr_ is not None and np.isfinite(atr_):
             k=trail_k(light,rsi14,close,s20,earn_soon,vix,cfg); p.stop=max(p.stop,p.high-k*atr_)
@@ -338,7 +357,7 @@ def update(p,close,atr_,rsi14,s20,s50,light,vix,earn_soon,cfg):
     r=close/p.entry-1
     if close<=p.stop: return [(p.left,'stop' if p.stop<p.entry else ('break-even stop' if p.stop==p.entry else 'trailing stop'))]
     if cfg.exit_style!='baseline' and p.armed50 and s50 is not None and np.isfinite(s50) and close<s50: return [(p.left,'close below 50-day')]
-    if p.days>=cfg.time_stop_days and r<cfg.time_stop_min_gain_pct/100: return [(p.left,f'time stop ({cfg.time_stop_days} days, < +{cfg.time_stop_min_gain_pct:g}%)')]
+    if time_stop_due(p.days,r,cfg): return [(p.left,f'time stop ({cfg.time_stop_days} days, < +{cfg.time_stop_min_gain_pct:g}%)')]
     out=[]
     for lvl,frac,name in profit_levels(p,cfg):
         if name not in p.booked and close>=lvl and p.left-frac>1e-9:

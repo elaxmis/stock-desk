@@ -80,7 +80,7 @@ def classify_text(text):
 # ------------------------------------------------------------ is the headline about this company?
 SUFFIX=re.compile(r"[,.]?\s+(?:inc\.?|incorporated|corp\.?|corporation|co\.?|company|companies|holdings?|group|plc|ltd\.?|limited|n\.?v\.?|s\.?a\.?|& co\.?|the|class [a-c])$",re.I)
 COMMON_FIRST={'american','general','united','first','national','international','global','advanced','applied','southern','northern','western','eastern',
-              'public','digital','universal','royal','texas','pacific','bank','new','old','central','american','federal','energy','health','home','united',
+              'public','digital','universal','royal','texas','pacific','bank','new','old','central','federal','energy','health','home',
               'world','premier','big','best','great','dollar','realty','regional','east','west','north','south','air','life','meta','arch','targa','core'}
 TICKER_WORDS={'A','ALL','NOW','KEY','CAT','ARE','LOW','CAR','WELL','FAST','BIG','ON','IT','ANY','ONE','MAN','PEAK','OUT','HAS','EAT','GO','AI','BE','SO','DAY',
               'TECH','NICE','FIVE','HOLX','EXPE','SAFE','PLAY','TRUE','MAIN','CASH','BILL','RUN','FUN','OPEN','LIFE','POOL','HOOD','GOOD','PEN','HAL','EG','ES','ED','AN'}
@@ -212,18 +212,19 @@ def fetch_ticker(ticker,cik=None,get=None):
     return uniq,ok
 def _ser(items): return [dict(i,published=i['published'].isoformat()) for i in items]
 def _de(items): return [dict(i,published=dt.datetime.fromisoformat(i['published'])) for i in items]
-def cached_fetch(tickers,cache_file,today,cik=None,workers=6,get=None):
-    """Fetch each ticker at most once per day (cache in data/, replaced each new day), a few tickers in parallel."""
+CACHE_MAX_AGE_S=3*3600   # the premarket and intraday runs are ~4 h apart: each run sees fresh headlines, a re-run soon after reuses them
+def cached_fetch(tickers,cache_file,today,cik=None,workers=6,get=None,now=None,max_age_s=CACHE_MAX_AGE_S):
+    """Fetch each ticker at most once per max_age_s (cache in data/, replaced each new day), a few tickers in parallel."""
     from concurrent.futures import ThreadPoolExecutor
-    c={}
+    now=time.time() if now is None else now; c={}
     if os.path.exists(cache_file):
         try: c=json.load(open(cache_file))
         except Exception: c={}
     if c.get('date')!=today: c={'date':today,'tickers':{}}
-    need=[t for t in dict.fromkeys(tickers) if t not in c['tickers']]
+    need=[t for t in dict.fromkeys(tickers) if t not in c['tickers'] or now-c['tickers'][t].get('at',0)>max_age_s]
     with ThreadPoolExecutor(workers) as ex:
         for t,(it,ok) in zip(need,ex.map(lambda t:fetch_ticker(t,(cik or {}).get(t.replace('-','.')) or (cik or {}).get(t),get),need)):
-            c['tickers'][t]={'items':_ser(it),'sources':ok}
+            c['tickers'][t]={'items':_ser(it),'sources':ok,'at':now}
     out={t:(_de(c['tickers'][t]['items']),c['tickers'][t]['sources']) for t in tickers}
     json.dump(c,open(cache_file,'w'))
     return out

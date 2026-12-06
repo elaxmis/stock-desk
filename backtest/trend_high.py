@@ -6,22 +6,16 @@ import json, os, sys
 from multiprocessing import Pool
 import numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import backtest as bt, rules as RL, rank_repeat as rr
-LIVE=('D','baseline',7.0,30); PER=('in_sample','out_of_sample','full'); PN=rr.PN; f2=rr.f2
+import backtest as bt, rank_repeat as rr
+from backtest import LIVE, PER, PN, f2
 RD='**Reading:** removing the condition adds only about 1-2 stocks a day to the trend filter (the 200-day and 6-month-return conditions already exclude most stocks far below their high), but those few change which setups get the capital. 25% lifted the first 7 years slightly but lowered the last 3 years and the full 10 years; 50% and removed (identical in practice) lowered the first 7 years and the full 10 years. Deep-discount setups (20%+ below the high) did well in the first 7 years but lost money in the last 3 years on few trades, so the edge is not stable. 35% stays.'
 VAR=[('35','Live: within 35% of the 52-week high',35.0),('25','Within 25%',25.0),('50','Within 50%',50.0),('off','Condition removed',None)]
 D0=bt.SIG['D'].copy()
 def hmask(x): return np.ones_like(bt.D_NOHI) if x is None else (bt.RAWC>=(1-x/100)*bt.HI52)&np.isfinite(bt.HI52)
 def set_threshold(x):
     """Rebuild rule D and every ranking input that depends on it (repeat counts, score) for threshold x."""
-    sg=bt.D_NOHI&hmask(x); bt.SIG['D']=sg; RT=np.zeros_like(bt.REP_T); RW=np.zeros_like(bt.REP_W)
-    for j in range(sg.shape[1]):
-        s=sg[:,j]
-        if not s.any(): continue
-        res,wk=RL.setup_outcomes(s,bt.OP[:,j],bt.HA_[:,j],bt.LA_[:,j],bt.HI20[:,j],bt.A['atr'][:,j],bt.RCFG)
-        for t in np.flatnonzero(s): RT[t,j],RW[t,j],_=RL.repeat_stats(s,res,wk,t,bt.RCFG)
-    rate=np.where(RT>0,RW/np.maximum(RT,1),0.0)
-    bt.REP_T,bt.REP_W=RT,RW; bt.SCORE=np.where(bt.STRONGA,100.0,0.0)+40*np.minimum(RW,3)/3+20*rate+30*bt._fac/100+10*bt._room/0.15
+    sg=bt.D_NOHI&hmask(x); bt.SIG['D']=sg
+    bt.REP_T,bt.REP_W=bt.repeat_counts(sg); bt.SCORE=bt.score(bt.REP_T,bt.REP_W)
 def job(per):
     r=bt.sim(*LIVE,per,red='funds_strong',order='rank'); r.pop('equity',None); r.pop('trade_list',None); return per,r
 BK=((0,10,'0-10%'),(10,20,'10-20%'),(20,35,'20-35%'),(35,1e9,'35%+'))
@@ -64,6 +58,4 @@ if __name__=='__main__':
     L.append(f"\n**Adoption rule:** a threshold replaces 35% only if it does not lower CAGR/DD in BOTH the first 7 years and the last 3 years. "
              f"Qualifying: {', '.join(dict((k,n) for k,n,_ in VAR)[k] for k in ok) if ok else 'none'}. **Live: {'within %g%%'%dict((k,x) for k,_,x in VAR)[pick] if dict((k,x) for k,_,x in VAR)[pick] is not None else 'condition removed'}.**\n")
     L.append(RD)
-    md="\n".join(L)+"\n"; f=f"{bt.OUT}/backtest.md"; old=open(f).read(); tag="## Trend filter: the 'within 35% of the 52-week high' condition"
-    old=old[:old.index(tag)].rstrip()+"\n" if tag in old else old.rstrip()+"\n"
-    open(f,"w").write(old+"\n"+md); print('qualify',ok,'live',pick)
+    bt.write_section("## Trend filter: the 'within 35% of the 52-week high' condition","\n".join(L)); print('qualify',ok,'live',pick)
