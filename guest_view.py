@@ -56,10 +56,41 @@ def strong_banner(setups,light,guest,label=lambda t:t,red_text=None):
     if not st: return ''
     def one(r):
         ag=r['agree'] if isinstance(r['agree'],str) else ', '.join(r['agree'])
-        base=f"<li>{'#'+str(r['rank'])+' ' if r.get('rank') else ''}<b>{e(label(r['ticker']))}</b> · rule {e(str(r['rule']))} · entry ~{r['entry']} · stop {r['stop']} · {e(ag)}"
+        base=f"<li>{'#'+str(r['rank'])+' ' if r.get('rank') else ''}<b>{e(label(r['ticker']))}</b> · rule {e(str(r['rule']))} · entry ~{r['entry']} · stop {r['stop']} · {e(ag)}"+(f" · news {e(news_cell(r))}" if r.get('news_tag') else '')
         if guest: return base+"</li>"
         return base+f" · <b>€{r['eur']:,} = {r['shares']:g} sh</b> · {e(r['status'])}</li>"
     head=(f"STRONG opportunity under a {e(light)} light" if light!='GREEN' else "STRONG opportunity")
     sub=("Passes the full GREEN entry rules plus a top-20% factor score, an extra confirmation (rule A or RSI oversold) and no earnings block, so it is allowed even in RED ("+e(red_text or 'RED: only STRONG setups, half size, up to 50% of the fund invested')+"). Act at the next open if you agree; nothing is ordered."
          if not guest else "Passes the full GREEN entry rules plus a top-20% factor score, an extra confirmation (rule A or RSI oversold) and no earnings block. Signal only, guidance not advice.")
     return f"<div class=strong><b>{head}</b><ul>{''.join(one(r) for r in st)}</ul><div class=note>{sub}</div></div>"
+
+NEWS_TAG={'bad':'BAD','negative':'negative','neutral':'neutral','positive':'positive','unchecked':'unchecked'}
+def safe_text(text,holdings,long_term,name):
+    """A headline may be shown on the guest page only if it names no held ticker or company and has no holdings wording."""
+    if not text: return None
+    held=list(holdings)+list(long_term)
+    if _hits(text,held,[name(t) for t in held]) or any(w in text.lower() for w in PAGE_WORDS): return None
+    return text
+def news_cell(r):
+    """Short news column text: tag plus the block/penalty reason (the headline itself is listed with its link below the table)."""
+    t=r.get('news_tag') or 'unchecked'
+    return NEWS_TAG.get(t,t)+(f": {r['news_reason']}" if r.get('news_reason') and t!='neutral' else '')
+def news_list(setups,guest,holdings,long_term,name,label=lambda t:t):
+    """One headline per ranked setup with its source link (guest: headlines naming a holding are hidden)."""
+    e_=html.escape; li=[]
+    for r in setups:
+        h=r.get('news_headline')
+        if not h: continue
+        if guest and not safe_text(h,holdings,long_term,name): h='(headline hidden on the guest page)'; url=None
+        else: url=r.get('news_url')
+        a=f"<a href='{e_(url)}'>{e_(h)}</a>" if url else e_(h)
+        li.append(f"<li>{e_(r.get('rank_label') or '')} <b>{e_(label(r['ticker']))}</b> <span class='tag nt'>{e_(news_cell(r))}</span> {a} <span class=src>{e_(r.get('news_source') or '')} · {e_(r.get('news_published') or '')}</span></li>")
+    return "<ul>"+"".join(li)+"</ul>" if li else "<p class=note>No company headlines from the allowed sources in the window.</p>"
+def market_banner(m,guest,holdings,long_term,name):
+    """Market-wide news warning (RULES.md 4.3): shown on both pages; never blocks a trade by itself."""
+    if not m or not m.get('warning'): return ''
+    e_=html.escape; h=m.get('headline')
+    if h and guest and not safe_text(h,holdings,long_term,name): h=None
+    why='; '.join(m.get('reasons') or [])
+    link=(f" <a href='{e_(m['url'])}'>{e_(h)}</a> <span class=src>{e_(m.get('source') or '')} · {e_(m.get('published') or '')}</span>") if h else ''
+    return f"<div class=pend><b>Market news warning.</b> {e_(why)}{link} Big macro news can drag every dip lower: consider waiting a day or using smaller size. Signal only.</div>"

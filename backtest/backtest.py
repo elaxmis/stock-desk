@@ -83,7 +83,12 @@ STRONGA=FTOP&~earn_soon
 SCORE=np.where(STRONGA,100.0,0.0)+40*np.minimum(REP_W,3)/3+20*_rate+30*_fac/100+10*_room/0.15   # = RL.rank_score, vectorised
 REPOK=REP_W>=RCFG.repeat_min_worked
 log(f"repeat stats for D in {time.time()-_t0:.0f}s: {int(SIG['D'].sum())} signals, {int((SIG['D']&REPOK).sum())} pass the repeat filter, {int((SIG['D']&NEARHI).sum())} within 3% of the 52-week high")
-del I,O,H,L,V,HA,LA
+# news proxy (RULES.md 4.3): gap down >5% or a 3x-volume down day in the 5 sessions before the signal; gap-only and volume-only variants
+_Cf=C.ffill(limit=5)
+NPX={'both':RL.news_proxy(O,_Cf,V,RL.Cfg()).to_numpy(),'gap':RL.news_proxy(O,_Cf,V,RL.Cfg(news_proxy_vol_mult=1e9)).to_numpy(),
+     'vol':RL.news_proxy(O,_Cf,V,RL.Cfg(news_proxy_gap_pct=1e9)).to_numpy()}
+log(f"news proxy: {int((SIG['D']&NPX['both']).sum())} of {int(SIG['D'].sum())} rule-D signals had a gap down >5% or 3x-volume down day in the 5 sessions before")
+del I,O,H,L,V,HA,LA,_Cf
 CAND={}
 for k,s in SIG.items():
     lst=[]
@@ -95,16 +100,17 @@ log("signals ready: "+", ".join(f"{k}={int(v.sum())}" for k,v in SIG.items()))
 end=dates[-1]; start10=dates[dates>=end-pd.DateOffset(years=10)][0]; split=dates[dates>=start10+pd.DateOffset(years=7)][0]
 PERIODS={'in_sample':(start10,dates[dates<split][-1]),'out_of_sample':(split,end),'full':(start10,end)}
 # ------------------------------------------------------------ simulator
-def day_cands(entry,t,rep,nh,order):
+def day_cands(entry,t,rep,nh,order,npx=None):
     """Candidate indices on day t, best first. order='rank': the ranking score (RULES.md 4.2); 'factor': factor score (old order)."""
     m=SIG[entry][t]
     if rep: m=m&REPOK[t]
     if nh: m=m&~NEARHI[t]
+    if npx: m=m&~NPX[npx][t]
     ix=np.where(m)[0]
     if not len(ix): return ix
     key=SCORE[t,ix] if order=='rank' else np.nan_to_num(A['factor'][t,ix],nan=-1)
     return ix[np.argsort(-key,kind='stable')][:40]
-def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,order='factor'):
+def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,order='factor',npx=None):
     """red='slots': the old RED rule (2 dip trades, unrounded fractional shares). red='funds': RED invests up to 50% of
     equity, STRONG setups first (entry rule + factor top 20% + rule A or RSI oversold + no earnings block), shares rounded down to 3 decimals."""
     cfg=RL.Cfg(entry=entry,exit_style=style,breakeven_pct=be,time_stop_days=tstop,red_mode='slots' if red=='slots' else 'funds')
@@ -155,7 +161,7 @@ def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,or
         # 4. new entries decided on today's close
         if lt=='RED' and not dip and red=='slots': continue
         cands=[]
-        dc=CAND[entry][t] if (not rep and not nh and order=='factor') else day_cands(entry,t,rep,nh,order)
+        dc=CAND[entry][t] if (not rep and not nh and not npx and order=='factor') else day_cands(entry,t,rep,nh,order,npx)
         NRANK={j:k+1 for k,j in enumerate(dc)}
         for j in dc:
             c=RAWC[t,j]; st=RL.entry_stop(c,A['atr'][t,j],cfg)
@@ -173,7 +179,7 @@ def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,or
         eur=p['sh']*c*(1-COST)/FX[i1]*(1-FXC)
         trades.append({'ticker':tick[j],'rank':p.get('rank'),'entry_date':str(dates[p['i']].date()),'exit_date':'open','days':i1-p['i'],'ret':(p['proceeds']+eur)/p['cost']-1,'pnl':p['proceeds']+eur-p['cost'],'why':'open at end'})
     e=pd.Series(eq,index=dates[i0:i0+len(eq)])
-    res=metrics(e,trades,inv); res.update(signals_per_week(entry,i0,i1,rep,nh))
+    res=metrics(e,trades,inv); res.update(signals_per_week(entry,i0,i1,rep,nh,npx))
     res.update({'entry':entry,'exit':style,'be':be,'tstop':tstop,'period':period,'red':red,'rep':rep,'nh':nh,'order':order})
     if keep: res['equity']=e; res['trade_list']=trades
     return res
@@ -187,8 +193,9 @@ def metrics(e,trades,inv=None):
           'profit_factor':pn[pn>0].sum()/abs(pn[pn<0].sum()) if (pn<0).any() else np.nan,'trades_per_month':len(r)/(yrs*12),
           'time_invested':float(np.mean(np.array(inv)>0.01)*100) if inv else np.nan,'avg_exposure':float(np.mean(inv)*100) if inv else np.nan})
     return out
-def signals_per_week(entry,i0,i1,rep=False,nh=False):
+def signals_per_week(entry,i0,i1,rep=False,nh=False,npx=None):
     s=SIG[entry][i0:i1+1]; w=(i1-i0+1)/5
+    if npx: s=s&~NPX[npx][i0:i1+1]
     if rep: s=s&REPOK[i0:i1+1]
     if nh: s=s&~NEARHI[i0:i1+1]
     act=s&~earn_soon[i0:i1+1]

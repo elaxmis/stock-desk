@@ -334,3 +334,32 @@ Same standalone setups split by one ingredient (average %, n):
 - **52-week-high exclusion: OFF.** CAGR/DD first 7 years 0.09 vs 0.26, last 3 years 0.31 vs 0.52; setups/week 212.2.
 
 **Reading:** the ranking cut drawdown and lifted 10-year CAGR versus the old factor order, but returned less over the last 3 years, and the rank buckets are not cleanly monotonic: treat the order as a tie-breaker, not an edge. Setups whose earlier dips had already worked twice did *worse* on average than first-time dips, so the repeat filter does not help these rules. Setups within 3% of the 52-week high did worse in the first 7 years and about the same in the last 3, but excluding them lowered the portfolio's CAGR/DD in both periods. Against the old factor-order live row the answer is the same: every filter variant has a lower last-3-years CAGR/DD. Survivorship caveats above still apply.
+
+## News check and the news proxy (6 Dec 2026)
+
+**The live news check (RULES.md 4.3) is not backtested:** free historical headlines with reliable timestamps are not available, and making some up would be fake. It is a judgement rule: material bad news in the last 3 trading days blocks a setup, mildly negative news costs 30 ranking points, clearly positive news adds 10.
+
+**News proxy (tested instead):** a news-driven drop usually shows in the prices, so this skips a setup if, in the 5 sessions before the signal, a day opened more than 5% below the prior close or closed down on more than 3x its 50-day average volume. Same data, costs, periods and live rules as the ranking test above (entry D, baseline exits, ranking order, RED = STRONG only within the 50% cap). Run with `python backtest/news_proxy.py`.
+
+| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades/month | setups/week |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | Current live rules (ranking order) | 3.62 | -13.71 | 0.26 | 47.0 | 1.11 | 3.78 | 232.4 |
+| First 7 years | Live + skip news-like drops (gap >5% or 3x volume) | 2.71 | -16.67 | 0.16 | 44.9 | 0.89 | 3.63 | 222.5 |
+| First 7 years | Live + skip gap-down >5% only | 2.01 | -17.61 | 0.11 | 44.2 | 0.88 | 3.78 | 229.3 |
+| First 7 years | Live + skip 3x-volume down day only | 2.49 | -16.95 | 0.15 | 44.4 | 0.70 | 3.73 | 224.3 |
+| Last 3 years | Current live rules (ranking order) | 6.69 | -12.77 | 0.52 | 44.8 | 0.84 | 3.97 | 320.8 |
+| Last 3 years | Live + skip news-like drops (gap >5% or 3x volume) | 3.34 | -15.37 | 0.22 | 38.4 | 0.01 | 4.20 | 304.9 |
+| Last 3 years | Live + skip gap-down >5% only | 3.73 | -15.40 | 0.24 | 37.7 | 0.21 | 4.20 | 312.6 |
+| Last 3 years | Live + skip 3x-volume down day only | 3.19 | -18.83 | 0.17 | 39.2 | 0.29 | 4.11 | 311.0 |
+| Full 10 years | Current live rules (ranking order) | 4.51 | -13.81 | 0.33 | 46.2 | 1.08 | 3.77 | 258.9 |
+| Full 10 years | Live + skip news-like drops (gap >5% or 3x volume) | 3.68 | -16.67 | 0.22 | 43.7 | 0.88 | 3.66 | 247.2 |
+| Full 10 years | Live + skip gap-down >5% only | 3.49 | -17.61 | 0.20 | 44.2 | 1.01 | 3.75 | 254.2 |
+| Full 10 years | Live + skip 3x-volume down day only | 2.88 | -19.31 | 0.15 | 42.9 | 0.65 | 3.71 | 250.3 |
+
+**Adoption rule:** the proxy goes live only if it lowers neither CAGR nor CAGR/DD in BOTH the first 7 years and the last 3 years.
+
+- **Live + skip news-like drops (gap >5% or 3x volume): OFF.** CAGR first 7 years 2.71 vs 3.62, last 3 years 3.34 vs 6.69; CAGR/DD 0.16 vs 0.26 and 0.22 vs 0.52.
+- **Live + skip gap-down >5% only: OFF.** CAGR first 7 years 2.01 vs 3.62, last 3 years 3.73 vs 6.69; CAGR/DD 0.11 vs 0.26 and 0.24 vs 0.52.
+- **Live + skip 3x-volume down day only: OFF.** CAGR first 7 years 2.49 vs 3.62, last 3 years 3.19 vs 6.69; CAGR/DD 0.15 vs 0.26 and 0.17 vs 0.52.
+
+**Reading:** 7,224 of 161,406 rule-D signals over the whole history (4.5%) had such a drop. Skipping them lowered return and return/drawdown in every period, so these dips were not traps on average for these rules; the proxy stays off. The news check itself stays on as a judgement rule.

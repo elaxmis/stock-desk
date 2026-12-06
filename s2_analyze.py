@@ -6,7 +6,8 @@ import pandas as pd, numpy as np, json, os, time, glob, requests, io, xml.etree.
 import yfinance as yf, pandas_market_calendars as mcal, yaml
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from scipy.signal import detrend
-from common import log, now, ROOT, label
+from common import log, now, ROOT, label, name
+import news as NW
 import rules as RL
 warnings.filterwarnings("ignore"); t0=time.time(); D=f"{ROOT}/data"; os.makedirs(f"{ROOT}/dashboard",exist_ok=True)
 log("analyze start"); P=yaml.safe_load(open(f"{ROOT}/portfolio.yml")); CFG=RL.Cfg.from_yaml(P); ACCT=CFG.account_eur
@@ -212,6 +213,7 @@ def agree(s):
 # REPEAT history, filters and ranking (RULES.md 4.1, 4.2) for every signal today; the best 25 by rank are shown
 sig_all=tab[(tab['sig_'+E_LIVE])|((light=='RED')&tab['sig_'+E_DIP])]
 hi20_=I['C'].shift(1).rolling(20,min_periods=20).max(); dts=I['C'].index; REP={}; RK=[]
+NPX=RL.news_proxy(I['O'],I['C'],I['V'],CFG).iloc[-1]   # gap down >5% or 3x-volume down day in the last 5 sessions (RULES.md 4.3)
 for s in sig_all.index:
     rl=E_LIVE if tab.loc[s,'sig_'+E_LIVE] else E_DIP; sg=S[rl][s].fillna(False).to_numpy(dtype=bool); tl=len(sg)-1
     res_,wk_=RL.setup_outcomes(sg,I['O'][s].to_numpy(float),I['H'][s].to_numpy(float),I['L'][s].to_numpy(float),hi20_[s].to_numpy(float),I['atr'][s].to_numpy(float),CFG)
@@ -220,13 +222,38 @@ for s in sig_all.index:
     nh_=RL.near_high(float(r.close),float(r.hi52),CFG); fb=None
     if CFG.repeat_filter and not RL.passes_repeat(nw,CFG): fb=f"repeat filter ({nw} of {tot} earlier setups worked, need {CFG.repeat_min_worked})"
     elif CFG.near_high_exclude and nh_: fb=f"within {CFG.near_high_pct:g}% of the 52-week high"
-    REP[s]={'repeat_total':tot,'repeat_worked':nw,'repeat_dates':[f"{dts[i].date()} {'worked' if w else 'failed'}" for i,w in lst],'near_high':nh_,'filter_block':fb,
+    elif CFG.news_proxy_filter and bool(NPX.get(s,False)): fb=f"news-driven drop (gap down >{CFG.news_proxy_gap_pct:g}% or {CFG.news_proxy_vol_mult:g}x volume down day in the last {CFG.news_proxy_days} sessions)"
+    REP[s]={'news_proxy':bool(NPX.get(s,False)),'repeat_total':tot,'repeat_worked':nw,'repeat_dates':[f"{dts[i].date()} {'worked' if w else 'failed'}" for i,w in lst],'near_high':nh_,'filter_block':fb,
             'score':round(RL.rank_score(strong_,nw,tot,float(r.factor),float(r.close),float(r.hi52)),1)}
     RK.append({'ticker':s,'score':REP[s]['score'],'filter_block':fb,'strong':strong_})
 RK=RL.rank_order(RK)
+# ---- news check (RULES.md 4.3): only the top candidates; 'bad' blocks, negative -penalty, positive +bonus, then re-rank
+NEWS={}; MKT={'warning':False}; NCUT=None
+if CFG.news_filter:
+    try:
+        sess=nyse.valid_days(start_date=data_date-pd.Timedelta(days=20),end_date=data_date)
+        NCUT=pd.Timestamp(sess[-CFG.news_lookback_tdays].date()).tz_localize('America/New_York').tz_convert('UTC').to_pydatetime()
+        top=[x['ticker'] for x in RK[:CFG.news_check_top]]
+        try: cik=NW.cik_map(ROOT)
+        except Exception: cik={}
+        got=NW.cached_fetch(top+['SPY','QQQ'],f"{D}/news_cache.json",TODAY,cik)
+        als={t:NW.aliases(t,name(t)) for t in top}
+        for t in top:
+            it,ok=got[t]
+            NEWS[t]=dict(NW.summarize(it,t,als[t],NCUT,[(o,als[o]) for o in top if o!=t]) if ok else {'tag':'unchecked','reason':'news feeds unavailable'},sources=ok)
+        spy1=float((C.SPY.dropna().iloc[-1]/C.SPY.dropna().iloc[-2]-1)*100)
+        MKT=NW.market_check(got['SPY'][0]+got['QQQ'][0],NCUT,R['light']['QQQ_1d_pct'],spy1,vix_now)
+        n_=len(top); RKc=RL.rank_order([RL.apply_news(x,NEWS.get(x['ticker']),CFG) for x in RK[:n_]]); rest=RK[n_:]
+        for i,x in enumerate(rest): x['rank']=n_+i+1
+        RK=RKc+rest
+        for x in RKc: REP[x['ticker']].update(score=x['score'],filter_block=x.get('filter_block'))
+        log(f"news: {sum(v['tag']=='bad' for v in NEWS.values())} bad, {sum(v['tag']=='negative' for v in NEWS.values())} negative, {sum(v['tag']=='positive' for v in NEWS.values())} positive, {sum(v['tag']=='unchecked' for v in NEWS.values())} unchecked of {n_}; market warning {MKT.get('warning')}")
+    except Exception as ex: log(f"news check skipped: {ex}")
+R['news']={'enabled':CFG.news_filter,'since_utc':NCUT.strftime('%Y-%m-%d %H:%M UTC') if NCUT else None,'lookback_tdays':CFG.news_lookback_tdays,'penalty':CFG.news_penalty,'bonus':CFG.news_bonus,
+           'sources':'Yahoo Finance and Nasdaq ticker RSS (allow-listed publishers only), SEC EDGAR 8-K items','market':MKT,'tickers':NEWS,'proxy_filter':CFG.news_proxy_filter}
 for x in RK: REP[x['ticker']]['rank']=x['rank']
 cand=tab.loc[[x['ticker'] for x in RK[:25]]]
-R['ranking']={'formula':RL.RANK_FORMULA,'signals_today':len(RK),'shown':len(cand),'repeat_filter':CFG.repeat_filter,'near_high_exclude':CFG.near_high_exclude}
+R['ranking']={'formula':RL.RANK_FORMULA+(f" News (last {CFG.news_lookback_tdays} trading days, top {CFG.news_check_top} only): bad news blocks, negative -{CFG.news_penalty:g}, positive +{CFG.news_bonus:g}." if CFG.news_filter else ''),'signals_today':len(RK),'shown':len(cand),'repeat_filter':CFG.repeat_filter,'near_high_exclude':CFG.near_high_exclude}
 for s in list(dict.fromkeys(list(cand.index[:15])+holds+watch+['SPY','QQQ'])):
     if s in px: cyc[s]={'fft_days':fft_cycle(px[s].Close),**phase(px[s].Close),'history_since':str(px[s].index[0].date())}
 R['cycles']=cyc
@@ -266,7 +293,8 @@ for c_ in cands:
       'earnings':earn(s)[0],'status':a['status'],'agree':agree(s),'bull':b,'bear':br,'rule':E_LIVE if r['sig_'+E_LIVE] else E_DIP,
       'rank':REP[s]['rank'],'score':REP[s]['score'],'repeat_total':REP[s]['repeat_total'],'repeat_worked':REP[s]['repeat_worked'],'repeat_dates':REP[s]['repeat_dates'],
       'repeats':f"{REP[s]['repeat_worked']}/{REP[s]['repeat_total']}"+(': '+', '.join(REP[s]['repeat_dates']) if REP[s]['repeat_dates'] else ''),
-      'near_high':REP[s]['near_high'],'room_52w_pct':round((1-float(r.close)/float(r.hi52))*100,1) if np.isfinite(r.hi52) and r.hi52>0 else None})
+      'near_high':REP[s]['near_high'],'news_proxy':REP[s]['news_proxy'],'news_tag':NEWS.get(s,{}).get('tag','unchecked'),'news_reason':NEWS.get(s,{}).get('reason'),
+      'news_headline':NEWS.get(s,{}).get('headline'),'news_url':NEWS.get(s,{}).get('url'),'news_source':NEWS.get(s,{}).get('source'),'news_published':NEWS.get(s,{}).get('published'),'room_52w_pct':round((1-float(r.close)/float(r.hi52))*100,1) if np.isfinite(r.hi52) and r.hi52>0 else None})
 R['setups']=rows
 R['sizing']={'account_eur':ACCT,'risk_per_trade_eur':round(CFG.risk_pct/100*ACCT),'max_position_eur':round(CFG.max_position_pct/100*ACCT),'max_invested_eur':round(CFG.max_invested_pct/100*ACCT),
   'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.LIGHT_MAX_POS[light],
@@ -340,10 +368,15 @@ for s,h in lv.items():
     elif p_=='below' and h['lt200']=='above': add(f'lt200up:{s}',f"{label(s)} closed {h['close']} back above its 200-day average {h['sma200']:.2f} (info)",'normal',once='none')
 for s,w in wv.items():
     if w.get('valid_entry'): add(f'watch:{s}',f"Watchlist {label(s)} entry signal ~{w['entry']:.2f}, ATR stop {w['stop']}, size ~EUR {w['eur']}",'high')
+def ntag(r):
+    if r.get('news_tag') in (None,'unchecked'): return ' · news unchecked'
+    return f" · news {r['news_tag']}"+(f": {r['news_headline']} ({r['news_source']}) {r['news_url']}" if r.get('news_headline') else '')
+if MKT.get('warning'): add('market:news',"Market warning: "+'; '.join(MKT.get('reasons') or [])+(f" {MKT['headline']} ({MKT['source']}) {MKT['url']}" if MKT.get('headline') else ''),'high')
 for r in rows:
+    if r['status'].startswith('BLOCKED: bad news') and r['flag']=='STRONG': add(f"badnews:{r['ticker']}",f"#{r['rank']} {label(r['ticker'])} STRONG setup blocked: {r['status'][9:]}{ntag(r)}",'normal')
     if r['flag']=='STRONG' and r['status'] in ('OK','PENDING close'):
-        add(f"strong:{r['ticker']}",f"#{r['rank']} STRONG {light}: {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh"+(' (PENDING close)' if r['status']!='OK' else '')+f" ({', '.join(r['agree'])}; repeats worked {r['repeats'].split(':')[0]})",'high')
-    elif r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"#{r['rank']} Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh ({', '.join(r['agree'])})",'normal')
+        add(f"strong:{r['ticker']}",f"#{r['rank']} STRONG {light}: {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh"+(' (PENDING close)' if r['status']!='OK' else '')+f" ({', '.join(r['agree'])}; repeats worked {r['repeats'].split(':')[0]}){ntag(r)}",'high')
+    elif r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"#{r['rank']} Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh ({', '.join(r['agree'])}){ntag(r)}",'normal')
 if R['light']['QQQ_1d_pct']<=-3: add('bigmove:qqq',f"{label('QQQ')} {R['light']['QQQ_1d_pct']}% today",'high')
 if (vix_now or 0)>30: add('bigmove:vix',f"VIX {vix_now:.1f}: trails tightened to {CFG.tight_k} ATR",'high')
 hel_hour=pd.Timestamp.now(tz='Europe/Helsinki').hour; quiet=hel_hour>=23 or hel_hour<7
