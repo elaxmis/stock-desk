@@ -2043,5 +2043,119 @@
    "edgar": 0,
    "yahoo": 1127
   }
+ },
+ "red_rule_update": {
+  "date": "2026-12-06",
+  "combo": "D,baseline,7,30",
+  "variants": {
+   "slots": {
+    "name": "Previous: RED = 2 dip trades (unrounded fractions)",
+    "in_sample": {
+     "cagr": 1.7415171661631756,
+     "max_dd": -20.430956787250064,
+     "ret_dd": 0.0852391390328802,
+     "trades_per_month": 2.6089285714285717,
+     "expectancy": 0.5814052838073478,
+     "win_rate": 43.37899543378995,
+     "profit_factor": 1.106491270785052,
+     "trades": 219,
+     "avg_exposure": 44.96888143515292
+    },
+    "out_of_sample": {
+     "cagr": 18.355421699962182,
+     "max_dd": -11.68460557927451,
+     "ret_dd": 1.5709064011985128,
+     "trades_per_month": 2.807477168949772,
+     "expectancy": 3.9843226932884184,
+     "win_rate": 50.495049504950494,
+     "profit_factor": 2.068856404018154,
+     "trades": 101,
+     "avg_exposure": 46.50612374247811
+    },
+    "full": {
+     "cagr": 4.316347882645499,
+     "max_dd": -20.978262887678966,
+     "ret_dd": 0.20575335077818063,
+     "trades_per_month": 2.651088742810189,
+     "expectancy": 1.2200282804685594,
+     "win_rate": 44.65408805031446,
+     "profit_factor": 1.2847197142093612,
+     "trades": 318,
+     "avg_exposure": 44.926230953327206
+    }
+   },
+   "funds": {
+    "name": "New, live: RED = 50% funds cap, dip or STRONG, STRONG first, 3-decimal fractions",
+    "in_sample": {
+     "cagr": 1.4043826160888173,
+     "max_dd": -18.841722253114668,
+     "ret_dd": 0.07453578803586615,
+     "trades_per_month": 4.169520547945206,
+     "expectancy": 0.6425591000771727,
+     "win_rate": 45.14285714285714,
+     "profit_factor": 1.0844658817049302,
+     "trades": 350,
+     "avg_exposure": 46.961890570269695
+    },
+    "out_of_sample": {
+     "cagr": 6.531893134503042,
+     "max_dd": -14.021062667599937,
+     "ret_dd": 0.46586291562600524,
+     "trades_per_month": 4.141723744292237,
+     "expectancy": 0.39627776475065085,
+     "win_rate": 40.26845637583892,
+     "profit_factor": 1.3039839758881475,
+     "trades": 149,
+     "avg_exposure": 49.68271530452726
+    },
+    "full": {
+     "cagr": 2.775624891137851,
+     "max_dd": -18.841722253114668,
+     "ret_dd": 0.14731269540283246,
+     "trades_per_month": 4.15170501232539,
+     "expectancy": 0.7737536103229447,
+     "win_rate": 43.57429718875502,
+     "profit_factor": 1.164662439516535,
+     "trades": 498,
+     "avg_exposure": 46.52851446265427
+    }
+   },
+   "funds_strong": {
+    "name": "Comparison only: RED = 50% funds cap, STRONG only",
+    "in_sample": {
+     "cagr": 1.6245709106597506,
+     "max_dd": -19.986182684115818,
+     "ret_dd": 0.08128470235343599,
+     "trades_per_month": 3.9193493150684935,
+     "expectancy": 0.5307086139310127,
+     "win_rate": 44.984802431610944,
+     "profit_factor": 1.0988214285355913,
+     "trades": 329,
+     "avg_exposure": 45.48142064795752
+    },
+    "out_of_sample": {
+     "cagr": 14.932972919929632,
+     "max_dd": -15.79193146840322,
+     "ret_dd": 0.945607758608109,
+     "trades_per_month": 3.6135844748858448,
+     "expectancy": 2.0448360414543045,
+     "win_rate": 43.84615384615385,
+     "profit_factor": 1.9385474849996351,
+     "trades": 130,
+     "avg_exposure": 48.862421373474554
+    },
+    "full": {
+     "cagr": 2.888854958653253,
+     "max_dd": -19.986182684115818,
+     "ret_dd": 0.1445426074759736,
+     "trades_per_month": 3.8932655436866614,
+     "expectancy": 0.5605069119310939,
+     "win_rate": 43.46895074946467,
+     "profit_factor": 1.1751452458916627,
+     "trades": 467,
+     "avg_exposure": 45.28546865190397
+    }
+   }
+  }
  }
 }
