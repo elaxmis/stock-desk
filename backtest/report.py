@@ -33,13 +33,13 @@ def one(e,x,b,ts,univ='pit',rm='slots',flags=()):
 W_=dict(win); combo=(win.entry,win.exit,float(win.be),int(win.tstop))
 print('grid winner',combo)
 import backtest as bt
-LV=bt.LIVE; LR=dict(rm='funds_strong',flags=('rank',))   # the live rules: ranking order, RED = STRONG only within the 50% cap
+LV=bt.LIVE; LR=dict(rm=bt.LIVE_KW['red'],flags=bt.LIVE_FLAGS)   # the live rules, from portfolio.yml
 FULL={'chosen':one(*LV,**LR),'grid_pick':one(*combo),'baseline':one('A','baseline',7,30),'chosen_tstop20':one(*LV[:3],20,**LR),
       'chosen_sp500_pit':one(*LV,univ='sp500',**LR),'chosen_current_members':one(*LV,univ='current',**LR),'baseline_current_members':one('A','baseline',7,30,univ='current'),
       'red_slots':one(*LV),'red_funds':one(*LV,rm='funds'),'red_strong_factor':one(*LV,rm='funds_strong')}
 combo=LV   # everything below (tables, exits, per-ticker record, equity chart) describes the live rules
 # per-ticker record and exit reasons + equity chart (full period, keep trades)
-r=bt.sim(*LV,'full',keep=True,red='funds_strong',order='rank'); rb=bt.sim('A','baseline',7,30,'full',keep=True)
+r=bt.sim(*LV,'full',keep=True,**bt.LIVE_KW); rb=bt.sim('A','baseline',7,30,'full',keep=True)
 T=pd.DataFrame(r['trade_list']); per={}
 for t,g in T.groupby('ticker'):
     per[t]={'n':len(g),'enough':len(g)>=3,'win_rate_pct':round((g.ret>0).mean()*100,1),'avg_return_pct':round(g.ret.mean()*100,2)}
@@ -51,7 +51,7 @@ years=pd.DataFrame({'live rules':yr(r['equity']),'baseline A':yr(rb['equity']),'
 years.index=years.index.year
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 fig,ax=plt.subplots(figsize=(7,3.8))
-ax.plot(r['equity']/r['equity'].iloc[0],label=f"live rules ({combo[0]}, {combo[1]} exits, ranking, RED STRONG only)",lw=1.4)
+ax.plot(r['equity']/r['equity'].iloc[0],label=f"live rules ({combo[0]}, {combo[1]} exits, {bt.LIVE_DESC.replace(' within the 50% cap','')})",lw=1.4)
 ax.plot(rb['equity']/rb['equity'].iloc[0],label="baseline A (today's rules)",lw=1)
 ax.plot(spy/spy.iloc[0],label='SPY in EUR',color='k',lw=.9); ax.plot(qqq/qqq.iloc[0],label='QQQ in EUR',color='grey',lw=.8)
 ax.axvline(bt.PERIODS['out_of_sample'][0],color='r',ls='--',lw=.8); ax.text(bt.PERIODS['out_of_sample'][0],ax.get_ylim()[1]*0.95,' out-of-sample',color='r',fontsize=8)
@@ -72,7 +72,7 @@ f"- In-sample (tuning): {P['in_sample'][0]} to {P['in_sample'][1]}. Out-of-sampl
 "- Fills: signals on the close, orders at the next open. Costs: 0.2% per order (each side) plus 0.1% FX per EUR/USD conversion (ECB reference rate).",
 "- Pass rule (each period): expectancy > 0 after costs, max drawdown under 15%, at least 3 actionable setups a week, CAGR/max-DD better than SPY in EUR.\n",
 "## Result\n",
-f"**Live rules: entry {combo[0]}, exits `{combo[1]}`, break-even at +{combo[2]:g}%, time stop {combo[3]} days, ranking order, RED = STRONG setups only within the 50% cap, 3-decimal fractions.** "+("They pass every check in both periods." if passes else f"**They do not pass every check in both periods.** In-sample they fail on: {LF['in_sample']}; out-of-sample "+("they pass all four checks." if LF['out_of_sample']=='-' else f"they fail on: {LF['out_of_sample']}.")),
+f"**Live rules: entry {combo[0]}, exits `{combo[1]}`, break-even at +{combo[2]:g}%, time stop {combo[3]} days, {bt.LIVE_DESC}, 3-decimal fractions.** "+("They pass every check in both periods." if passes else f"**They do not pass every check in both periods.** In-sample they fail on: {LF['in_sample']}; out-of-sample "+("they pass all four checks." if LF['out_of_sample']=='-' else f"they fail on: {LF['out_of_sample']}.")),
 f"\n**Grid pick (same fixed sizing, factor order, old 2-dip-trade RED rule): entry {win.entry}, exits `{win.exit}`, break-even +{win.be:g}%, time stop {int(win.tstop)} days**"+(" - the same entry and exits as live." if (win.entry,win.exit,float(win.be),int(win.tstop))==tuple(LV) else " - **different from the live entry/exits** (the owner decides whether to switch)."),
 f"\nGrid picked on robustness: every combination is ranked by CAGR/DD in-sample and, separately, out-of-sample; the winner has the best *weaker* of its two percentile ranks among combinations with positive expectancy in both periods{'' if W.both_exp_pos.any() else ' (none had positive expectancy in both, so all were considered)'}. The best in-sample row was {best_is.entry} / {best_is.exit} / BE +{best_is.be:g}% (in-sample CAGR/DD {best_is.ret_dd_is:.2f}, out-of-sample {best_is.ret_dd_oos:.2f}){' - the same combination, reached by the robustness rule, not by in-sample rank' if (best_is.entry,best_is.exit,float(best_is.be))==(combo[0],combo[1],combo[2]) else ''}. Runner-up on robustness: {pool.sort_values(['robust','ret_dd_oos'],ascending=False).iloc[1].entry} / {pool.sort_values(['robust','ret_dd_oos'],ascending=False).iloc[1].exit} / BE +{pool.sort_values(['robust','ret_dd_oos'],ascending=False).iloc[1].be:g}%.\n",
 "A 'setup' in the setups/week column is a raw rule hit among liquid index members before ranking, earnings block and position limits; the desk acts on at most a few of them.\n",
@@ -107,7 +107,7 @@ clean=lambda d:{k:(None if isinstance(v,float) and np.isnan(v) else v) for k,v i
 # RED rule comparison (live combo, fixed sizing): its own section, regenerated here
 from common import replace_section
 RV=(('red_slots','Previous: RED = 2 dip trades (unrounded fractions), factor order'),('red_funds','Funds mode: RED = 50% funds cap, dip or STRONG, STRONG first, factor order'),
-    ('red_strong_factor','RED = 50% funds cap, STRONG only, factor order'),('chosen','**Live: RED = 50% funds cap, STRONG only, ranking order**'))
+    ('red_strong_factor','RED = 50% funds cap, STRONG only, factor order'),('chosen',f'**Live: {bt.LIVE_DESC}**'))
 RL_=["## RED rule update (6 Dec 2026): 50% funds cap, STRONG setups, fractional shares\n",
      "Live combo (entry D, baseline exits, break-even +7%, 30-day time stop), fixed EUR 10,000 sizing, same data, costs and periods; only the RED handling, share rounding "
      "and candidate order change. Run with `python backtest/backtest.py --one D,baseline,7,30,<slots|funds|funds_strong>[,rank]` (regenerated by report.py).\n"]
@@ -116,7 +116,7 @@ for p,nm in (('in_sample','First 7 years'),('out_of_sample','Last 3 years'),('fu
     RL_+=[f"| {n} | {f2(FULL[k][p]['cagr'],2)} | {f2(FULL[k][p]['max_dd'],2)} | {f2(FULL[k][p]['ret_dd'],2)} | {f2(FULL[k][p]['trades_per_month'],2)} | {f2(FULL[k][p]['expectancy'],2)} | {f2(FULL[k][p]['win_rate'])} | {f2(FULL[k][p]['profit_factor'],2)} | {FULL[k][p]['trades']} | {f2(FULL[k][p]['avg_exposure'],0)} |" for k,n in RV]+[""]
 RL_.append("**Adopted RED rule (6 Dec 2026, owner's choice): RED = STRONG setups only, half size, within the 50% invested cap** (`swing_rules.red_mode: strong`; `funds` and `slots` remain selectable).")
 replace_section(_f,"## RED rule update","\n".join(RL_))
-json.dump({'red_rule_update':{k:{p:clean(FULL[k][p]) for p in FULL[k]} for k,_ in RV},'grid_pick':{'entry':win.entry,'exit':win.exit,'be':float(win.be),'tstop':int(win.tstop),'metrics':{p:clean(gp[p]) for p in gp}},'sizing':'fixed EUR 10,000 base','generated':pd.Timestamp.now(tz='Europe/Helsinki').strftime('%Y-%m-%d %H:%M %Z'),'chosen':{'entry':combo[0],'exit':combo[1],'be':combo[2],'tstop':combo[3],'red_mode':'strong','order':'rank'},'passes':passes,
+json.dump({'red_rule_update':{k:{p:clean(FULL[k][p]) for p in FULL[k]} for k,_ in RV},'grid_pick':{'entry':win.entry,'exit':win.exit,'be':float(win.be),'tstop':int(win.tstop),'metrics':{p:clean(gp[p]) for p in gp}},'sizing':'fixed EUR 10,000 base','generated':pd.Timestamp.now(tz='Europe/Helsinki').strftime('%Y-%m-%d %H:%M %Z'),'chosen':{'entry':combo[0],'exit':combo[1],'be':combo[2],'tstop':combo[3],'red_mode':bt.LCFG.red_mode,'order':'rank','repeat_filter':bt.LCFG.repeat_filter,'near_high_exclude':bt.LCFG.near_high_exclude,'news_proxy_filter':bt.LCFG.news_proxy_filter},'passes':passes,
   'fails':LF,'periods':P,'benchmarks':BEN,'chosen_metrics':{p:clean(ch[p]) for p in ch},'baseline_metrics':{p:clean(FULL['baseline'][p]) for p in FULL['baseline']},
   'checks':{k:{p:clean(v[p]) for p in v} for k,v in FULL.items() if k in ('chosen_tstop20','chosen_sp500_pit','chosen_current_members','baseline_current_members')},'exits':why,'per_ticker':per,'caveats':cav,'coverage':cov},open(f"{OUT}/backtest.json","w"),indent=1,default=float)
 print(open(f"{OUT}/backtest.md").read()[:6000])

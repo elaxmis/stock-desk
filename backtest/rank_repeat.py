@@ -9,14 +9,14 @@ import backtest as bt, rules as RL
 from backtest import LIVE, PER, PN, f2
 import yaml
 LCFG=RL.Cfg.from_yaml(yaml.safe_load(open(f"{bt.ROOT}/portfolio.yml")))   # live settings, for the report text only
-VAR=[('live_factor','Current live rules (factor order, as published)',dict(order='factor')),
-     ('live','Live rules + ranking',dict(order='rank')),
+VAR=[('live_factor','Factor order, no filters (pre-ranking rules)',dict(order='factor')),
+     ('live','Ranking, no filters (live until the 6 Dec combination test)',dict(order='rank')),
      ('rep','Live + ranking + repeat filter',dict(order='rank',rep=True)),
      ('rep_nh','Live + ranking + repeat + 52-week-high exclusion',dict(order='rank',rep=True,nh=True)),
      ('nh','Live + ranking + 52-week-high exclusion only',dict(order='rank',nh=True))]
 def job(a):
     k,per=a; kw=dict(VAR[[v[0] for v in VAR].index(k)][2])
-    r=bt.sim(*LIVE,per,keep=True,red='funds_strong',**kw); tl=r.pop('trade_list'); r.pop('equity')
+    r=bt.sim(*LIVE,per,keep=True,red=bt.LIVE_KW['red'],**kw); tl=r.pop('trade_list'); r.pop('equity')
     r['by_rank']=bucket([(x['rank'],x['ret']) for x in tl if x.get('rank')])
     return k,per,r
 BUCKETS=((1,1,'#1'),(2,3,'#2-3'),(4,5,'#4-5'),(6,10,'#6-10'),(11,10**6,'#11+'))
