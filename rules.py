@@ -19,6 +19,7 @@ class Cfg:
     max_open_risk_pct: float=5.0   # EUR 500 across all open swing positions
     sector_cap: int=2
     entry: str='D'                 # which entry rule is live (A baseline, B, C, D, *_rsi2, *_rsi14)
+    dip_entry: str='D'             # the dip-slot rule allowed under a RED light
     exit_style: str='trail'        # 'thirds' (1/3 at +1R, 1/3 at +2R, trail rest), 'half15' (1/2 at +15%), 'trail', 'baseline'
     breakeven_pct: float=10.0
     time_stop_days: int=30
@@ -37,7 +38,7 @@ class Cfg:
         c.account_eur=float(a.get('size_eur',c.account_eur)); c.risk_pct=float(a.get('risk_per_trade_pct',c.risk_pct))
         c.max_position_pct=float(a.get('max_position_eur',2000))/c.account_eur*100; c.max_invested_pct=float(a.get('max_invested_pct',c.max_invested_pct))
         c.max_open_risk_pct=float(a.get('max_open_risk_pct',c.max_open_risk_pct))
-        for k in ('sector_cap','entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume'):
+        for k in ('sector_cap','entry','dip_entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume'):
             if k in r: setattr(c,k,type(getattr(c,k))(r[k]))
         return c
 
