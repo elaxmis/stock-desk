@@ -61,10 +61,10 @@ for j,t in enumerate(tick):
     for p_ in pos:
         if p_<nd: nxt[p_]=p_
     nxt=np.minimum.accumulate(nxt[::-1])[::-1][:nd]
-    earn_soon[:,j]=(nxt-np.arange(nd))<=5
+    earn_soon[:,j]=(nxt-np.arange(nd))<=RL.Cfg().earnings_block_tdays
 log(f"earnings dates for {has_earn}/{len(tick)} tickers")
 A={k:I[k].to_numpy(dtype='float64') for k in ('atr','rsi14','s20','s50','factor')}
-FTOP=((I['factor'].rank(axis=1,pct=True)>=0.8)&RL.strong_extra(I,S)).to_numpy()   # STRONG: factor top 20% of that day's universe + rule A or RSI oversold (entry signal and earnings checked below)
+FTOP=((I['factor'].rank(axis=1,pct=True)>=RL.STRONG_FACTOR_PCT)&RL.strong_extra(I,S)).to_numpy()   # STRONG: factor top 20% of that day's universe + rule A or RSI oversold (entry signal and earnings checked below)
 CL=C.ffill(limit=5).to_numpy(); OP=O.to_numpy(); RAWC=C.to_numpy()
 SIG={k:v.fillna(False).to_numpy(dtype=bool) for k,v in S.items()}
 LIGHT=light.to_numpy(); VIX=vix.to_numpy(); FX=fx.to_numpy()

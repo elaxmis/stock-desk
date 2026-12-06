@@ -38,7 +38,11 @@ R['light']={'today':light,'prev_session':prev_light,'QQQ':round(q.iloc[-1],2),'Q
  'SPY':round(sp.iloc[-1],2),'SPY_sma50':round(sma(sp,50).iloc[-1],2),'QQQ_1d_pct':round((q.iloc[-1]/q.iloc[-2]-1)*100,2),'VIX':round(vix_now,2) if vix_now else None,'pending':not FINAL}
 log(f"traffic light {light}")
 # ---- indicators and signals (last 400 sessions is enough for every rule)
-W=400; I=RL.indicators(*(x[stocks].iloc[-W:] for x in (O,H,L,C,V)),cfg=CFG)
+# the universe for signals and cross-sectional ranks is the index members only (RULES.md 2), as in the backtest; a ticker
+# that is only in portfolio.yml (e.g. a fresh IPO) is still analysed as a holding or watchlist name, never as a setup
+IDX_ONLY=pd.Series(uni.Index.astype(str).ne('Portfolio').values,index=uni.Symbol).groupby(level=0).any()
+W=400; MEM=pd.DataFrame(True,index=C.index[-W:],columns=stocks)&IDX_ONLY.reindex(stocks,fill_value=False).to_numpy(dtype=bool)
+I=RL.indicators(*(x[stocks].iloc[-W:] for x in (O,H,L,C,V)),member=MEM,cfg=CFG)
 S,PARTS=RL.entry_signals(I,CFG)
 R52=lambda c: RL.range_52w(float(c.iloc[-1]),c.iloc[-252:].max(),c.iloc[-252:].min())   # display: 52-week closing high/low (or since listing)
 E_LIVE=CFG.entry; E_DIP=CFG.dip_entry
@@ -48,7 +52,7 @@ tab=pd.DataFrame({'close':la('C').round(2),'factor':la('factor').round(1),'rsi':
   'm6_pct':((I['C'].iloc[-1]/I['C'].iloc[-127]-1)*100).round(1),'sector':pd.Series(sector)}).reindex(stocks)
 for k,v in S.items(): tab['sig_'+k]=v.iloc[-1].fillna(False).astype(bool)
 for k,v in PARTS.items(): tab['p_'+k]=v.iloc[-1].fillna(False).astype(bool)
-tab['factor_pct']=tab.factor.rank(pct=True); tab['factor_top20']=tab.factor_pct>=0.8
+tab['factor_pct']=tab.factor.rank(pct=True); tab['factor_top20']=tab.factor_pct>=RL.STRONG_FACTOR_PCT
 tab=tab.dropna(subset=['close'])
 log(f"screened {len(tab)} ({int(tab.liquid.sum())} liquid): "+", ".join(f"{k} {int(tab['sig_'+k].sum())}" for k in S))
 R['rule_counts']={k:{'today':int(v.iloc[-1].sum()),'last_5_sessions':int(v.iloc[-5:].values.sum()),'per_week_last_20':round(float(v.iloc[-20:].values.sum())/4,1)} for k,v in S.items()}
@@ -201,7 +205,7 @@ for h in LT:
 R['holdings']=hv; R['long_term']=lv
 sw_val=sum(x['value_eur'] for x in swing_caps); sw_risk=sum(x['risk_eur'] for x in swing_caps)
 R['swing_book']={'account_eur':ACCT,'invested_eur':round(sw_val),'invested_pct':round(sw_val/ACCT*100,1),'open_risk_eur':round(sw_risk),'open_risk_pct':round(sw_risk/ACCT*100,2),
-  'positions':len(swing_caps),'max_positions':RL.LIGHT_MAX_POS[light],'invest_cap_pct':RL.invest_cap_pct(light,CFG),'cash_room_eur':round(max(0,RL.invest_cap_pct(light,CFG)/100*ACCT-sw_val)),'risk_room_eur':round(max(0,CFG.max_open_risk_pct/100*ACCT-sw_risk))}
+  'positions':len(swing_caps),'max_positions':RL.max_positions(light,CFG),'invest_cap_pct':RL.invest_cap_pct(light,CFG),'cash_room_eur':round(max(0,RL.invest_cap_pct(light,CFG)/100*ACCT-sw_val)),'risk_room_eur':round(max(0,CFG.max_open_risk_pct/100*ACCT-sw_risk))}
 # ---- new setups: the live entry rule (+ the dip rule under RED); STRONG flag (RULES.md 5.1)
 cyc={}
 def agree(s):
@@ -297,7 +301,7 @@ for c_ in cands:
       'news_headline':NEWS.get(s,{}).get('headline'),'news_url':NEWS.get(s,{}).get('url'),'news_source':NEWS.get(s,{}).get('source'),'news_published':NEWS.get(s,{}).get('published')})
 R['setups']=rows
 R['sizing']={'account_eur':ACCT,'risk_per_trade_eur':round(CFG.risk_pct/100*ACCT),'max_position_eur':round(CFG.max_position_pct/100*ACCT),'max_invested_eur':round(CFG.max_invested_pct/100*ACCT),
-  'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.LIGHT_MAX_POS[light],
+  'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.max_positions(light,CFG),
   'invest_cap_pct':RL.invest_cap_pct(light,CFG),'invest_cap_eur':round(RL.invest_cap_pct(light,CFG)/100*ACCT),'red_invested_pct':CFG.red_invested_pct,'red_mode':CFG.red_mode,'red_rule_text':RL.red_rule_text(CFG),'share_decimals':CFG.share_decimals,
   'strong':[r['ticker'] for r in rows if r['flag']],'entry_rule':E_LIVE,'dip_rule':E_DIP,
   'exit_style':CFG.exit_style,'breakeven_pct':CFG.breakeven_pct,'time_stop_days':CFG.time_stop_days,'exits_text':RL.describe_exits(CFG)}

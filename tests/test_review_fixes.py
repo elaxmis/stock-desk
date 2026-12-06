@@ -43,3 +43,7 @@ def test_replace_section_keeps_later_sections(tmp_path):
     replace_section(str(f),'## B','## B\nnew b')
     s=f.read_text(); assert 'new b' in s and 'b text' not in s and 'c text' in s and s.index('## A')<s.index('## B')<s.index('## C')
     replace_section(str(f),'## D','## D\nd'); assert f.read_text().rstrip().endswith('## D\nd')
+
+def test_max_positions_per_light_and_red_mode():
+    assert RL.max_positions('GREEN',RL.Cfg())==5 and RL.max_positions('YELLOW',RL.Cfg())==3
+    assert RL.max_positions('RED',RL.Cfg(red_mode='strong')) is None and RL.max_positions('RED',RL.Cfg(red_mode='slots'))==2

@@ -246,6 +246,7 @@ def shares_for(eur,usd_per_eur_inv,price,cfg):
     q=10**cfg.share_decimals
     return float(np.floor(eur/usd_per_eur_inv/price*q+1e-9)/q)
 
+STRONG_FACTOR_PCT=0.8                                     # 'factor top 20%': percentile of the day's universe
 STRONG_CONFIRM='factor top 20%'
 STRONG_EXTRA=('A','RSI(2) oversold','RSI(14) oversold')   # independent of the dip rule and the trend filter
 def is_strong(entry_signal,agree,earn_block,cfg=None):
@@ -260,6 +261,10 @@ def strong_extra(I,S):
     return S['A'].fillna(False)|(I['rsi2']<10)|(I['rsi2'].shift(1)<10)|(I['rsi14'].shift(1)<40)
 
 RED_MODES=('strong','funds','slots')
+
+def max_positions(light,cfg):
+    """Position limit for a light (holdings count): 5 GREEN, 3 YELLOW; RED none in 'strong'/'funds' (a funds cap instead), 2 in 'slots'."""
+    return LIGHT_MAX_POS_OLD_RED if (light=='RED' and cfg.red_mode=='slots') else LIGHT_MAX_POS[light]
 
 def invest_cap_pct(light,cfg):
     return min(cfg.max_invested_pct,cfg.red_invested_pct) if (light=='RED' and cfg.red_mode in ('funds','strong')) else cfg.max_invested_pct
@@ -282,7 +287,7 @@ def allocate(cands,holdings,light,equity,cfg):
     if cfg.red_mode not in RED_MODES: raise ValueError(f'red_mode must be one of {RED_MODES}')
     red_funds=light=='RED' and cfg.red_mode in ('funds','strong')
     red_strong=light=='RED' and cfg.red_mode=='strong'
-    nmax=LIGHT_MAX_POS_OLD_RED if (light=='RED' and not red_funds) else LIGHT_MAX_POS[light]
+    nmax=max_positions(light,cfg)
     if red_funds: cands=sorted(cands,key=lambda c:not c.get('strong'))   # stable: STRONG first, then the given order
     npos=len(holdings); secs={}
     for h in holdings: secs[h['sector']]=secs.get(h['sector'],0)+1

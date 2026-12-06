@@ -89,7 +89,7 @@ def build(guest):
     rc=[{'rule':k,**v} for k,v in R.get('rule_counts',{}).items()]
     sw_cards="".join(card(r['ticker'],guest) for r in setups)+"".join(card(w['ticker'],guest) for w in watch)
     banner="" if FINAL else f"<div class=pend><b>Intraday run.</b> {e(R['bar_note'])} Entries and exits below are marked PENDING and are confirmed by the next run after the US close.</div>"
-    verdict={'RED':f"<b>{e(SZ.get('red_rule_text','RED: only STRONG setups, half size, up to 50% of the fund invested'))}</b> (€{SZ.get('invest_cap_eur',5000):,}, holdings count).",'YELLOW':'<b>Up to 3 positions at half size.</b>','GREEN':'<b>Up to 5 positions.</b>'}[L['today']]
+    verdict={'RED':f"<b>{e(SZ.get('red_rule_text','RED: only STRONG setups, half size, up to 50% of the fund invested'))}</b> (€{SZ.get('invest_cap_eur',5000):,}, holdings count).",'YELLOW':f"<b>Up to {SZ.get('max_positions')} positions at half size.</b>",'GREEN':f"<b>Up to {SZ.get('max_positions')} positions.</b>"}[L['today']]
     acct=f"<div class=note>Swing account €{SZ['account_eur']:,.0f} · risk €{SZ['risk_per_trade_eur']}/trade · max €{SZ['max_position_eur']:,}/position · max €{SZ['max_invested_eur']:,} invested · max €{SZ['max_open_risk_eur']} open risk · ECB {e(str(fx['ecb_date']))}: €1 = ${fx.get('EUR_USD')} · rules (RULES.md): entry {e(SZ['entry_rule'])}, RED mode {e(SZ.get('red_mode','strong'))}, exits {e(SZ['exit_style'])}. {e(SZ.get('exits_text',''))}</div>"
     book=""
     if not guest:
