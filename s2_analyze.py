@@ -1,65 +1,68 @@
-import pandas as pd, numpy as np, json, os, time, glob, requests, io, xml.etree.ElementTree as ET, warnings
-import yfinance as yf, pandas_market_calendars as mcal, yaml, zipfile
+"""Analysis for the swing desk: traffic light, the rules' entry signals (RULES.md), sizing in EUR with portfolio caps
+that count current holdings, holdings exits (ATR trail, profit booking, 50-day, time stop), the NVDA long-term rule
+(separate, never mixed with swing logic), sector views, cycles, why cards and alerts.
+Writes results.json and alerts.json. Sending alerts is a separate CI step; nothing here places orders."""
+import pandas as pd, numpy as np, json, os, time, glob, requests, io, xml.etree.ElementTree as ET, warnings, zipfile
+import yfinance as yf, pandas_market_calendars as mcal, yaml
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from scipy.signal import detrend
 from common import log, now, ROOT, label
+import rules as RL
 warnings.filterwarnings("ignore"); t0=time.time(); D=f"{ROOT}/data"; os.makedirs(f"{ROOT}/dashboard",exist_ok=True)
-log("analyze start"); P=yaml.safe_load(open(f"{ROOT}/portfolio.yml")); RU=P['rules']; ACCT=P['account']
+log("analyze start"); P=yaml.safe_load(open(f"{ROOT}/portfolio.yml")); CFG=RL.Cfg.from_yaml(P); ACCT=CFG.account_eur
+SW=[h for h in P['holdings'] if h.get('rule','swing')=='swing']; LT=[h for h in P['holdings'] if h.get('rule')=='long_term_200dma']
 holds=[h['ticker'] for h in P['holdings']]; watch=[w['ticker'] for w in P.get('watchlist',[])]
 uni=pd.read_csv(f"{D}/universe.csv"); sector=dict(zip(uni.Symbol,uni.Sector.fillna('n/a')))
 px={}
 for f in glob.glob(f"{D}/*.parquet"):
     s=os.path.basename(f)[:-8].replace('_','^'); d=pd.read_parquet(f)
-    d.index=pd.to_datetime(d.index).tz_localize(None).normalize(); px[s]=d
-C=pd.DataFrame({s:d.Close for s,d in px.items()}).sort_index()
-O=pd.DataFrame({s:d.Open for s,d in px.items()}).reindex(C.index)
-V=pd.DataFrame({s:d.Volume for s,d in px.items()}).reindex(C.index)
-H=pd.DataFrame({s:d.High for s,d in px.items()}).reindex(C.index)
-qi=C['QQQ'].dropna().index; extra=C.index.difference(qi); C=C.reindex(qi).ffill(limit=3); V=V.reindex(qi); log(f"dropped {len(extra)} non-QQQ dates, e.g. {list(extra[-3:].date)}")
-data_date=C['QQQ'].dropna().index[-1]
-stocks=[s for s in uni.Symbol if s in C.columns]
-R={'run_at':now(),'data_date':str(data_date.date())}
+    d.index=pd.to_datetime(d.index).tz_localize(None).normalize(); px[s]=d[~d.index.duplicated(keep='last')]
+qi=px['QQQ'].Close.dropna().index
+def frame(col,ff): x=pd.DataFrame({s:d[col] for s,d in px.items()}).reindex(qi); return x.ffill(limit=3) if ff else x
+C=frame('Close',True); O=frame('Open',False); H=frame('High',False); L=frame('Low',False); V=frame('Volume',False)
+data_date=qi[-1]
+stocks=[s for s in uni.Symbol if s in C.columns and s not in ('QQQ','SPY','^VIX')]
+NOW=pd.Timestamp(os.environ['STOCKDESK_NOW_UTC'],tz='UTC') if os.environ.get('STOCKDESK_NOW_UTC') else pd.Timestamp.now(tz='UTC')   # override only for testing the intraday path
+nyse=mcal.get_calendar('NYSE'); ss=nyse.schedule(start_date=data_date,end_date=data_date)
+FINAL=RL.bar_is_final(data_date,NOW,ss.market_close.iloc[0] if len(ss) else None)
+R={'run_at':now(),'data_date':str(data_date.date()),'bar_final':FINAL,'slot':os.environ.get('RUN_SLOT','local'),
+   'bar_note':('Prices are the finished US close of %s.'%data_date.date()) if FINAL else ('The %s bar is still trading (intraday run): every new signal and exit is PENDING until the real close.'%data_date.date())}
+log(f"data {data_date.date()} final={FINAL}")
 # ---- traffic light
 def sma(x,n): return x.rolling(n).mean()
 q,sp=C.QQQ.dropna(),C.SPY.dropna()
-def light_at(i):
-    qc,q20,q50=q.iloc[i],sma(q,20).iloc[i],sma(q,50).iloc[i]; sc,s50=sp.iloc[i],sma(sp,50).iloc[i]
-    if qc<q50: return 'RED'
-    if qc>q50 and sc>s50 and q20>q50: return 'GREEN'
-    return 'YELLOW'
-light=light_at(-1); prev_light=light_at(-2)
+LS=RL.market_light(q,sp.reindex(q.index).ffill()); light=LS.iloc[-1]; prev_light=LS.iloc[-2]
+vix_now=float(C['^VIX'].dropna().iloc[-1]) if '^VIX' in C else None
 R['light']={'today':light,'prev_session':prev_light,'QQQ':round(q.iloc[-1],2),'QQQ_sma50':round(sma(q,50).iloc[-1],2),'QQQ_sma20':round(sma(q,20).iloc[-1],2),
- 'SPY':round(sp.iloc[-1],2),'SPY_sma50':round(sma(sp,50).iloc[-1],2),'QQQ_1d_pct':round((q.iloc[-1]/q.iloc[-2]-1)*100,2),'VIX':round(C['^VIX'].dropna().iloc[-1],2) if '^VIX' in C else None}
+ 'SPY':round(sp.iloc[-1],2),'SPY_sma50':round(sma(sp,50).iloc[-1],2),'QQQ_1d_pct':round((q.iloc[-1]/q.iloc[-2]-1)*100,2),'VIX':round(vix_now,2) if vix_now else None,'pending':not FINAL}
 log(f"traffic light {light}")
-# ---- stage A on last 300 days
-c=C[stocks].iloc[-300:]; v=V[stocks].iloc[-300:]
-s20,s50,s150,s200=[sma(c,n) for n in (20,50,150,200)]
-last=c.iloc[-1]; hi52=c.iloc[-252:].max(); lo52=c.iloc[-252:].min()
-mom={k:(c.iloc[-1]/c.iloc[-1-n]-1) for k,n in [('m1',21),('m3',63),('m6',126),('m12',252)]}
-m6rank=mom['m6'].rank(pct=True)
-trend=(last>s50.iloc[-1])&(last>s150.iloc[-1])&(last>s200.iloc[-1])&(s50.iloc[-1]>s150.iloc[-1])&(s150.iloc[-1]>s200.iloc[-1])&(s200.iloc[-1]>s200.iloc[-22])&(last>=0.75*hi52)&(last>=1.3*lo52)&(m6rank>=0.7)
-pull=((last/s20.iloc[-1]-1).abs()<=0.01)&(last>s20.iloc[-1])&(last>c.iloc[-2])&(s20.iloc[-1]>s50.iloc[-1])
-d=c.diff(); up=d.clip(lower=0).ewm(alpha=1/14).mean(); dn=(-d.clip(upper=0)).ewm(alpha=1/14).mean(); rsi=(100-100/(1+up/dn)).iloc[-1]
-vol=c.pct_change().iloc[-63:].std()*np.sqrt(252)
-F=pd.DataFrame({**{k:v_.rank(pct=True) for k,v_ in mom.items()},'lowvol':(-vol).rank(pct=True),'rsi':(-(rsi-60).abs()).rank(pct=True),
-  'gap50':(last/s50.iloc[-1]).rank(pct=True),'gap200':(last/s200.iloc[-1]).rank(pct=True),'voltrend':(v.iloc[-20:].mean()/v.iloc[-100:].mean()).rank(pct=True),'dd':(last/hi52).rank(pct=True)})
-score=(F.mean(axis=1)*100).round(1)
-tab=pd.DataFrame({'close':last.round(2),'trend':trend,'pullback':pull,'factor':score,'factor_top20':score.rank(pct=True)>=0.8,'rsi':rsi.round(1),'m6_pct':(mom['m6']*100).round(1),'sma20':s20.iloc[-1].round(2),'sector':pd.Series(sector)}).dropna(subset=['close','factor'])
-tab['agree']=tab[['trend','pullback','factor_top20']].sum(axis=1)
-log(f"screened {len(tab)}: trend {int(tab.trend.sum())}, pullback {int(tab.pullback.sum())}, trend+pullback {int((tab.trend&tab.pullback).sum())}")
-short=tab[tab.agree>=2].sort_values(['agree','factor'],ascending=False).head(25)
-# ---- earnings (shortlist + holdings), trading days
-nyse=mcal.get_calendar('NYSE'); sched=nyse.schedule(start_date=data_date,end_date=data_date+pd.Timedelta(days=30)); tdays=list(sched.index.normalize())
+# ---- indicators and signals (last 400 sessions is enough for every rule)
+W=400; I=RL.indicators(*(x[stocks].iloc[-W:] for x in (O,H,L,C,V)))
+S,PARTS=RL.entry_signals(I)
+E_LIVE=CFG.entry; E_DIP=CFG.dip_entry
+la=lambda k: I[k].iloc[-1]
+tab=pd.DataFrame({'close':la('C').round(2),'factor':la('factor').round(1),'rsi':la('rsi14').round(1),'rsi2':la('rsi2').round(1),'atr':la('atr'),
+  'sma20':la('s20'),'sma50':la('s50'),'sma200':la('s200'),'hi52':la('hi52'),'m6rank':la('m6rank'),'liquid':la('liquid'),'dvol_m':(la('dvol')/1e6).round(1),
+  'm6_pct':((I['C'].iloc[-1]/I['C'].iloc[-127]-1)*100).round(1),'sector':pd.Series(sector)}).reindex(stocks)
+for k,v in S.items(): tab['sig_'+k]=v.iloc[-1].fillna(False).astype(bool)
+for k,v in PARTS.items(): tab['p_'+k]=v.iloc[-1].fillna(False).astype(bool)
+tab['factor_top20']=tab.factor.rank(pct=True)>=0.8
+tab=tab.dropna(subset=['close'])
+log(f"screened {len(tab)} ({int(tab.liquid.sum())} liquid): "+", ".join(f"{k} {int(tab['sig_'+k].sum())}" for k in S))
+R['rule_counts']={k:{'today':int(v.iloc[-1].sum()),'last_5_sessions':int(v.iloc[-5:].values.sum()),'per_week_last_20':round(float(v.iloc[-20:].values.sum())/4,1)} for k,v in S.items()}
+# ---- earnings (trading days ahead) for candidates, holdings and watchlist
+sched=nyse.schedule(start_date=data_date,end_date=data_date+pd.Timedelta(days=30)); tdays=list(sched.index.normalize())
+E={}
 def earn(s):
+    if s in E: return E[s]
+    r=(None,None)
     try:
         cal=yf.Ticker(s).calendar; e=cal.get('Earnings Date') if isinstance(cal,dict) else None
-        if e: e=pd.Timestamp(e[0]); n=sum(1 for t in tdays if data_date<t<=e); return str(e.date()), n
+        if e: e=pd.Timestamp(e[0]); r=(str(e.date()),sum(1 for t in tdays if data_date<t<=e))
     except Exception: pass
-    return None,None
-E={s:earn(s) for s in list(dict.fromkeys(list(short.index[:15])+holds+watch))}
-short['earnings']=[E.get(s,(None,None))[0] for s in short.index]; short['earn_tdays']=[E.get(s,(None,None))[1] for s in short.index]
-short['earn_block']=short.earn_tdays.apply(lambda n: n is not None and n<=5)
-# ---- cycles
+    E[s]=r; return r
+def earn_soon(s): n=earn(s)[1]; return n is not None and n<=CFG.earnings_block_tdays
+# ---- cycles (ranking context only)
 def regimes(s):
     s=s.dropna(); peak=s.iloc[0]; pdate=s.index[0]; inbear=False; out=[]; trough=None
     for t,x in s.items():
@@ -81,220 +84,258 @@ R['regimes']={k:regimes(px[k].Close) for k in ['SPY','QQQ']}
 def fft_cycle(s,years=10):
     s=np.log(s.dropna()); s=(s-s.rolling(252).mean()).dropna().iloc[-252*years:]
     if len(s)<300: return None
-    y=detrend(s.values); y=y*np.hanning(len(y)); N=8*len(y); P=np.abs(np.fft.rfft(y,n=N))**2; f=np.fft.rfftfreq(N)
+    y=detrend(s.values); y=y*np.hanning(len(y)); N=8*len(y); Pw=np.abs(np.fft.rfft(y,n=N))**2; f=np.fft.rfftfreq(N)
     per=np.where(f>0,1/np.where(f>0,f,1),np.inf); m=(per>=20)&(per<=min(500,len(y)/3))
-    return int(round(per[m][np.argmax(P[m])]))
+    return int(round(per[m][np.argmax(Pw[m])]))
 def phase(s):
     s=s.dropna()
     if len(s)<260: return {'phase':'too little history','days':len(s)}
     a50,a200=sma(s,50),sma(s,200); x=s.iloc[-1]; rising=a200.iloc[-1]>a200.iloc[-22]
     above=(a50>a200).astype(int); cross=above.diff().fillna(0)!=0; idx=np.where(cross.values)[0]
     days=len(s)-1-idx[-1] if len(idx) else len(s); runs=np.diff(idx); med=int(np.median(runs)) if len(runs) else None
-    if above.iloc[-1]:
-        p='topping' if (x<a50.iloc[-1] and a50.iloc[-1]<a50.iloc[-10]) else ('early up' if days<120 else 'late up')
-    else:
-        p='bottoming' if (x>a50.iloc[-1] or rising) else 'down'
+    if above.iloc[-1]: p='topping' if (x<a50.iloc[-1] and a50.iloc[-1]<a50.iloc[-10]) else ('early up' if days<120 else 'late up')
+    else: p='bottoming' if (x>a50.iloc[-1] or rising) else 'down'
     return {'phase':p,'days':int(days),'median_regime_days':med}
-cyc_list=list(dict.fromkeys(list(short.index[:10])+holds+watch+['SPY','QQQ']))
-cyc={}
-for s in cyc_list:
-    if s not in C: continue
-    cyc[s]={'fft_days':fft_cycle(px[s].Close),**phase(px[s].Close),'history_since':str(px[s].index[0].date())}
-R['cycles']=cyc
 def seas(s):
     m=px[s].Close.dropna().resample('ME').last().pct_change().dropna(); g=m.groupby(m.index.month)
     return pd.DataFrame({'avg_pct':(g.mean()*100).round(2),'pos_pct':(g.apply(lambda x:(x>0).mean())*100).round(0)})
-SE={s:seas(s) for s in ['SPY','QQQ','NVDA','AMD']}
+SE={s:seas(s) for s in ['SPY','QQQ','NVDA','AMD'] if s in px}
 R['seasonality']={s:{int(k):v for k,v in df.to_dict('index').items()} for s,df in SE.items()}
 yr=px['SPY'].Close.resample('YE').last().pct_change().dropna()
-R['election_cycle_SPY']={['election','post-election','midterm','pre-election'][ (y-2024)%4 ]:None for y in []}
 ec=pd.Series(yr.values,index=[['election','post-election','midterm','pre-election'][(t.year-2024)%4] for t in yr.index])
 R['election_cycle_SPY']={k:{'avg_pct':round(g.mean()*100,1),'n':len(g)} for k,g in ec.groupby(level=0)}
-log("cycles done")
-# ---- backtest last 5y
-start=data_date-pd.DateOffset(years=5)
-cc=C[stocks]; a20,a50_,a150,a200_=[sma(cc,n) for n in (20,50,150,200)]
-hh=cc.rolling(252).max(); ll=cc.rolling(252).min(); m6r=(cc/cc.shift(126)-1).rank(axis=1,pct=True)
-TT=(cc>a50_)&(cc>a150)&(cc>a200_)&(a50_>a150)&(a150>a200_)&(a200_>a200_.shift(21))&(cc>=0.75*hh)&(cc>=1.3*ll)&(m6r>=0.7)
-PB=((cc/a20-1).abs()<=0.01)&(cc>a20)&(cc>cc.shift(1))&(a20>a50_)
-SIG=(TT&PB).loc[start:]; rank=m6r.loc[start:]
-qq=C.QQQ; L=pd.Series([ 'RED' if qq.iloc[i]<sma(qq,50).iloc[i] else ('GREEN' if (C.SPY.iloc[i]>sma(C.SPY,50).iloc[i] and sma(qq,20).iloc[i]>sma(qq,50).iloc[i]) else 'YELLOW') for i in range(len(qq))],index=qq.index).loc[start:]
-def backtest(slot_green=0.14,slot_yellow=0.07,maxpos_g=5,maxpos_y=3,cost=0.001,gate=True):
-    dates=SIG.index; px_=cc.loc[start:]; eq=1.0; cash=1.0; pos={}; curve=[]; trades=[]
-    for i,t in enumerate(dates):
-        row=px_.iloc[i]
-        for s in list(pos):
-            p=pos[s]; x=row[s]
-            if np.isnan(x): continue
-            p['days']+=1; r=x/p['entry']-1
-            if r>=0.075: p['stop']=max(p['stop'],p['entry'])
-            ex=None
-            if x<=p['stop']: ex='stop'
-            elif r>=0.15: ex='target'
-            elif p['days']>=30 and r<0.05: ex='time'
-            if ex: cash+=p['sh']*x*(1-cost); trades.append(r-2*cost); del pos[s]
-        val=cash+sum(p['sh']*row[s] for s,p in pos.items() if not np.isnan(row[s]))
-        lt=L.iloc[i] if gate else 'GREEN'
-        if lt!='RED':
-            mp,sl=(maxpos_g,slot_green) if lt=='GREEN' else (maxpos_y,slot_yellow)
-            cands=[s for s in rank.iloc[i][SIG.iloc[i]].sort_values(ascending=False).index if s not in pos]
-            secs=pd.Series([sector.get(s) for s in pos]).value_counts().to_dict()
-            for s in cands:
-                if len(pos)>=mp: break
-                if secs.get(sector.get(s),0)>=2: continue
-                amt=val*sl
-                if amt>cash: break
-                pos[s]={'entry':row[s],'sh':amt*(1-cost)/row[s],'stop':row[s]*0.925,'days':0}; cash-=amt; secs[sector.get(s)]=secs.get(sector.get(s),0)+1
-        curve.append(val)
-    eqc=pd.Series(curve,index=dates); tr=np.array(trades)
-    return eqc,{'total_return_pct':round((eqc.iloc[-1]-1)*100,1),'cagr_pct':round((eqc.iloc[-1]**(365/(dates[-1]-dates[0]).days)-1)*100,1),'max_dd_pct':round((eqc/eqc.cummax()-1).min()*100,1),
-      'trades':len(tr),'win_rate_pct':round((tr>0).mean()*100,1) if len(tr) else None,'avg_win_pct':round(tr[tr>0].mean()*100,1) if (tr>0).any() else None,'avg_loss_pct':round(tr[tr<=0].mean()*100,1) if (tr<=0).any() else None,
-      'avg_exposure_pct':None}
-eq1,b1=backtest(); eq2,b2=backtest(slot_green=0.20,slot_yellow=0.20,maxpos_y=5)
-qb=C.QQQ.loc[start:]/C.QQQ.loc[start:].iloc[0]; sb=C.SPY.loc[start:]/C.SPY.loc[start:].iloc[0]
-def bh(x): return {'total_return_pct':round((x.iloc[-1]-1)*100,1),'cagr_pct':round((x.iloc[-1]**(365/(x.index[-1]-x.index[0]).days)-1)*100,1),'max_dd_pct':round((x/x.cummax()-1).min()*100,1)}
-R['backtest']={'period':f"{SIG.index[0].date()} to {SIG.index[-1].date()}",'v3_plan_sizing(14%/slot, max 70%)':b1,'v3_fully_invested(20%/slot, no yellow cut)':b2,'QQQ_buy_hold':bh(qb),'SPY_buy_hold':bh(sb),
-  'caveats':'Current index members only (survivorship bias flatters results); exits on daily closes; 0.1% cost per side; no slippage/taxes; no dividends on cash.'}
-log(f"backtest v3 {b1['total_return_pct']}% dd {b1['max_dd_pct']} | QQQ {R['backtest']['QQQ_buy_hold']['total_return_pct']}%")
-# ---- FX + sizing
+# ---- FX (ECB reference rate)
 try:
-    x=requests.get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",timeout=20).text; root=ET.fromstring(x)
+    x=requests.get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",timeout=30).text; root=ET.fromstring(x)
     rates={e.get('currency'):float(e.get('rate')) for e in root.iter() if e.get('currency')}; fxdate=[e.get('time') for e in root.iter() if e.get('time')][0]
     usd_eur=1/rates['USD']; usd_inr=rates['INR']/rates['USD']
 except Exception as e: log(f"ECB fail {e}"); usd_eur=usd_inr=None; fxdate=None
-R['fx']={'ecb_date':fxdate,'USD_EUR':round(usd_eur,4) if usd_eur else None,'USD_INR':round(usd_inr,2) if usd_inr else None}
-ACC=ACCT['size_usd']; RISK=ACCT['risk_per_trade_pct']/100*ACC; MAXPOS=ACCT['max_position_usd']; half=0.5 if light=='YELLOW' else 1.0; nmax={'GREEN':5,'YELLOW':3,'RED':0}[light]
-setups=tab[(tab.trend)&(tab.pullback)].copy()
-for s_ in setups.index:
-    if s_ not in E: E[s_]=earn(s_)
-setups['earnings']=[E[s_][0] for s_ in setups.index]; setups['earn_tdays']=[E[s_][1] for s_ in setups.index]; setups['earn_block']=setups.earn_tdays.apply(lambda n: n is not None and n<=5)
-setups=setups.sort_values('factor',ascending=False)
-rows=[]; secs={}
-for s,r in setups.iterrows():
-    e=r.close; st=round(min(e*(1+RU['stop_pct']/100), r.sma20*0.99) if r.sma20*0.99<e else e*(1+RU['stop_pct']/100),2); tg=round(e*(1+RU['target_pct']/100),2)
-    sh=int(min(RISK/(e-st), MAXPOS/e)*half); val=sh*e
-    status='OK'
-    if r.earn_block: status='BLOCKED: earnings in %s trading days'%r.earn_tdays
-    elif secs.get(r.sector,0)>=2: status='BLOCKED: sector cap'
-    elif len([x for x in rows if x['status']=='OK'])>=nmax: status=('WATCH only: light RED, no new entries' if light=='RED' else 'over position limit (%s)'%light)
-    if status=='OK': secs[r.sector]=secs.get(r.sector,0)+1
-    rows.append({'ticker':s,'sector':r.sector,'entry':round(e,2),'stop':st,'stop_pct':round((st/e-1)*100,1),'target':tg,'shares':sh,'usd':round(val),'eur':round(val*usd_eur) if usd_eur else None,'inr':round(val*usd_inr) if usd_inr else None,'risk_usd':round(sh*(e-st)),'factor':r.factor,'rsi':r.rsi,'earnings':r.earnings,'status':status})
-R['setups']=rows
-R['shortlist']=short.reset_index().rename(columns={'index':'ticker'})[['ticker','sector','close','trend','pullback','factor','agree','rsi','m6_pct','earnings','earn_tdays']].head(25).astype(object).where(lambda d:d.notna(),None).to_dict('records')
-R['sizing']={'account_usd':ACC,'risk_per_trade_usd':RISK,'max_position_usd':MAXPOS,'max_invested_usd':ACCT['max_invested_pct']/100*ACC,'light_multiplier':half,'max_positions':nmax}
-# ---- holdings (portfolio.yml)
+R['fx']={'ecb_date':fxdate,'USD_EUR':round(usd_eur,4) if usd_eur else None,'USD_INR':round(usd_inr,2) if usd_inr else None,'EUR_USD':round(1/usd_eur,4) if usd_eur else None}
+U2E=usd_eur or 1/1.08   # fallback only used for sizing if the ECB is down (flagged in fx)
+_ECBH={}
 def ecb_hist(date):
-    try:
-        z=requests.get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",timeout=30).content
-        df=pd.read_csv(zipfile.ZipFile(io.BytesIO(z)).open('eurofxref-hist.csv'),parse_dates=['Date']).set_index('Date').sort_index()
-        r=df['USD'].loc[:pd.Timestamp(date)].dropna(); return float(r.iloc[-1]), str(r.index[-1].date())
-    except Exception as e: log(f"ECB hist fail {e}"); return None,None
-hv={}; tot_cost=tot_val=0
-for h in P['holdings']:
-    s=h['ticker']; x=C[s].dropna() if s in C else pd.Series(dtype=float)
-    if len(x)==0: hv[s]={'note':'no data'}; continue
-    cost=float(h['cost']); fxnote=None
+    """ECB USD rate on a past date. Downloaded at most once per run and cached in data/ecb_usd_hist.csv for when the ECB is slow."""
+    cf=f"{D}/ecb_usd_hist.csv"
+    if 'df' not in _ECBH:
+        try:
+            z=requests.get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",timeout=60).content
+            df=pd.read_csv(zipfile.ZipFile(io.BytesIO(z)).open('eurofxref-hist.csv'),parse_dates=['Date']).set_index('Date').sort_index()[['USD']]; df.to_csv(cf)
+        except Exception as e:
+            log(f"ECB hist download failed ({e}); using cache if present")
+            df=pd.read_csv(cf,index_col=0,parse_dates=True) if os.path.exists(cf) else None
+        _ECBH['df']=df
+    df=_ECBH['df']
+    if df is None: return None,None
+    r=df['USD'].loc[:pd.Timestamp(date)].dropna(); return float(r.iloc[-1]), str(r.index[-1].date())
+# ---- holdings: swing (the rules) and long-term (separate)
+full={}   # full-history indicators for one ticker (holdings only)
+def hist_ind(s):
+    if s in full: return full[s]
+    d=px[s].reindex(qi); c=d.Close.ffill(limit=3)
+    full[s]={'C':c,'atr':RL.atr(d.High,d.Low,c),'rsi14':RL.rsi(c,14),'s20':sma(c,20),'s50':sma(c,50),'s200':sma(c,200)}; return full[s]
+lights_all=LS.reindex(qi).ffill(); vix_all=C['^VIX'].reindex(qi).ffill() if '^VIX' in C else pd.Series(np.nan,index=qi)
+def cost_usd_of(h):
+    cost=float(h['cost'])
     if h.get('cost_currency','USD')=='EUR':
         r,dte=ecb_hist(h.get('purchase_date') or data_date)
-        cost_usd=cost*r if r else cost/usd_eur; fxnote=f"EUR {cost} x ECB {r} ({dte}) = USD {cost_usd:.2f}"
-    else: cost_usd=cost
-    px_=x.iloc[-1]; pnl=px_/cost_usd-1
-    since=x.loc[pd.Timestamp(h['purchase_date']):] if h.get('purchase_date') else x.iloc[-1:]
-    high=float(max(since.max(),px_))
-    stop=cost_usd*(1+RU['stop_pct']/100); target=cost_usd*(1+RU['target_pct']/100); mode='initial stop'
-    if pnl>=RU['breakeven_after_pct']/100: stop=cost_usd; mode='break-even stop'
-    if px_>=target or high>=target:
-        stop=max(cost_usd, high*(1-RU['trail_pct']/100)); mode=f"trailing {RU['trail_pct']}% below high {high:.2f}"
-    breach=None
-    if h.get('purchase_date') and 'trailing' in mode:
-        rh=since.cummax(); act=rh>=target; lvl=np.maximum(cost_usd,rh*(1-RU['trail_pct']/100)); b_=since[act&(since<=lvl)]
-        breach=str(b_.index[0].date()) if len(b_) else None
-    if px_<=stop: status='STOP HIT (close at/below stop)'+(f'; first breached {breach}' if breach else '')
-    elif px_>=target: status='past target: sell-half suggestion, trail the rest'
+        cu=cost*r if r else cost/U2E; return cu,f"EUR {cost} x ECB {r} ({dte}) = USD {cu:.2f}"
+    return cost,None
+hv={}; swing_caps=[]
+for h in SW:
+    s=h['ticker']
+    if s not in px: hv[s]={'ticker':s,'rule':'swing','note':'no data','status':'no price data'}; continue
+    X=hist_ind(s); cu,fxnote=cost_usd_of(h); c_now=float(X['C'].iloc[-1]); sh=h['shares']
+    pdte=h.get('purchase_date'); events=[]; known=bool(pdte)
+    if known:
+        i0=int(np.searchsorted(qi.values,np.datetime64(pd.Timestamp(pdte)))); i0=min(i0,len(qi)-1)
+        sl=slice(i0,None); n=len(qi)-i0
+        earns=[False]*(n-1)+[earn_soon(s)]
+        p,ev=RL.replay(X['C'].values[sl],X['atr'].values[sl],X['rsi14'].values[sl],X['s20'].values[sl],X['s50'].values[sl],list(lights_all.values[sl]),vix_all.values[sl],earns,cu,CFG,
+                       init_atr=float(X['atr'].iloc[i0]) if np.isfinite(X['atr'].iloc[i0]) else None,keep_after_exit=True)
+        events=[{'date':str(qi[i0+i].date()),'sell_fraction':round(f,3),'why':w,'pending':(i0+i==len(qi)-1 and not FINAL)} for i,f,w in ev]
+        days=n-1
+    else:
+        st=RL.entry_stop(cu,float(X['atr'].iloc[-1]),CFG); p=RL.Position(entry=cu,init_stop=st,stop=st,high=max(cu,c_now)); days=None
+    k=RL.trail_k(light,float(X['rsi14'].iloc[-1]),c_now,float(X['s20'].iloc[-1]),earn_soon(s),vix_now,CFG)
+    trail=RL.trail_level(p,float(X['atr'].iloc[-1]),k,CFG)
+    nxt=RL.next_profit_level(p,CFG); exits=[e for e in events if not e['why'].startswith('book')]; books=[e for e in events if e['why'].startswith('book')]
+    ts_due=known and RL.time_stop_due(days,c_now/cu-1,CFG)
+    if exits and exits[-1]['date']==R['data_date']:
+        e=exits[-1]; status=('PENDING close: ' if e['pending'] else 'EXIT signal: ')+f"{e['why']} ({e['date']})"
+    elif exits:
+        e=exits[-1]; status=f"hold · earlier exit signal not taken: {e['why']} on {e['date']} (update portfolio.yml if you sold)"
+    elif not known: status='hold (purchase_date missing in portfolio.yml: trail high and time stop cannot be checked)'
     else: status='hold'
-    lt=None
-    if h.get('rule')=='long_term_200dma':
-        m200=float(x.rolling(200).mean().iloc[-1]); lt='below' if px_<m200 else 'above'
-        stop=m200; target=None; breach=None; mode='long-term: close vs 200-day average (no swing stop/target)'
-        status=f"long-term hold: close {px_:.2f} is {(px_/m200-1)*100:+.1f}% vs 200-day {m200:.2f}; alert only when it crosses"
-    val=h['shares']*px_; tot_cost+=h['shares']*cost_usd; tot_val+=val
-    hh={'ticker':s,'shares':h['shares'],'cost_usd':round(cost_usd,2),'close':round(px_,2),'pnl_pct':round(pnl*100,1),'value_usd':round(val),'value_eur':round(val*usd_eur) if usd_eur else None,'value_inr':round(val*usd_inr) if usd_inr else None,
-        'pnl_usd':round(h['shares']*(px_-cost_usd)),'stop':round(stop,2),'to_stop_pct':round((stop/px_-1)*100,1),'target':round(target,2) if target else None,'to_target_pct':round((target/px_-1)*100,1) if target else None,'rule':h.get('rule','swing'),'lt200':lt,'stop_mode':mode,'status':status,'fx_note':fxnote,
-        'trend_template':bool(tab.trend.get(s,False)) if s in tab.index else None,'rsi':float(tab.rsi.get(s)) if s in tab.index and not np.isnan(tab.rsi.get(s)) else None,
-        'earnings':E.get(s,(None,None))[0],'earn_tdays':E.get(s,(None,None))[1],'cycle':cyc.get(s),'history_days':len(x)}
-    if h.get('cost_currency')=='EUR' and usd_eur:
-        r0=cost_usd/cost; hh['pnl_eur_pct']=round(((px_*usd_eur)/cost-1)*100,1)
-    hv[s]=hh
-R['holdings']=hv; R['portfolio_total']={'cost_usd':round(tot_cost),'value_usd':round(tot_val),'pnl_usd':round(tot_val-tot_cost),'value_eur':round(tot_val*usd_eur) if usd_eur else None,'value_inr':round(tot_val*usd_inr) if usd_inr else None,'invested_pct_of_account':round(tot_val/ACC*100,1)}
+    if books: status+=' · profit level reached: '+', '.join(f"{b['why'][12:]} on {b['date']} (sell {b['sell_fraction']*100:.0f}%)" for b in books)
+    pnl=c_now/cu-1; val_usd=sh*c_now
+    hv[s]={'ticker':s,'rule':'swing','shares':sh,'cost_usd':round(cu,2),'close':round(c_now,2),'pnl_pct':round(pnl*100,1),'value_usd':round(val_usd),'value_eur':round(val_usd*U2E),
+      'value_inr':round(val_usd*usd_inr) if usd_inr else None,'pnl_usd':round(sh*(c_now-cu)),'pnl_eur':round(sh*(c_now-cu)*U2E),
+      'stop':round(p.stop,2),'to_stop_pct':round((p.stop/c_now-1)*100,1),'initial_stop':round(p.init_stop,2),'trail':round(trail,2) if trail else None,'trail_k':k,
+      'high_since_buy':round(p.high,2),'next_profit':nxt,'target':nxt['price'] if nxt else None,'to_target_pct':round((nxt['price']/c_now-1)*100,1) if nxt else None,
+      'days_held':days,'time_stop_day':CFG.time_stop_days,'time_stop_due':bool(ts_due),'stop_mode':f"{'initial' if p.stop==p.init_stop else ('break-even' if p.stop==p.entry else 'trailing')} stop"+(f"; trail = high {p.high:.2f} - {k} x ATR" if CFG.exit_style!='baseline' else (f"; trail 10% below high {p.high:.2f}" if p.booked else '')),
+      'status':status,'events':events,'fx_note':fxnote,'earnings':earn(s)[0],'earn_tdays':earn(s)[1],'history_days':int(X['C'].notna().sum()),'pending':not FINAL}
+    swing_caps.append({'ticker':s,'sector':sector.get(s,'n/a'),'value_eur':val_usd*U2E,'risk_eur':max(0.0,cu-p.stop)*sh*U2E})
+lv={}
+for h in LT:
+    s=h['ticker']
+    if s not in px: lv[s]={'ticker':s,'note':'no data'}; continue
+    X=hist_ind(s); c_now=float(X['C'].iloc[-1]); m200=float(X['s200'].iloc[-1]); cu,fxnote=cost_usd_of(h); sh=h['shares']
+    pos='below' if c_now<m200 else 'above'
+    lv[s]={'ticker':s,'rule':'long_term_200dma','shares':sh,'cost_usd':round(cu,2),'close':round(c_now,2),'sma200':round(m200,2),'vs_200d_pct':round((c_now/m200-1)*100,1),'lt200':pos,
+      'value_usd':round(sh*c_now),'value_eur':round(sh*c_now*U2E),'value_inr':round(sh*c_now*usd_inr) if usd_inr else None,'pnl_pct':round((c_now/cu-1)*100,1),'pnl_usd':round(sh*(c_now-cu)),
+      'pnl_eur_pct':round(((c_now*U2E)/float(h['cost'])-1)*100,1) if h.get('cost_currency')=='EUR' else None,'fx_note':fxnote,'earnings':earn(s)[0],'pending':not FINAL,
+      'status':f"long-term hold: close {c_now:.2f} is {(c_now/m200-1)*100:+.1f}% vs 200-day {m200:.2f}; alert only on a close crossing below"+('' if FINAL else ' (intraday, pending close)')}
+R['holdings']=hv; R['long_term']=lv
+sw_val=sum(x['value_eur'] for x in swing_caps); sw_risk=sum(x['risk_eur'] for x in swing_caps)
+R['swing_book']={'account_eur':ACCT,'invested_eur':round(sw_val),'invested_pct':round(sw_val/ACCT*100,1),'open_risk_eur':round(sw_risk),'open_risk_pct':round(sw_risk/ACCT*100,2),
+  'positions':len(swing_caps),'max_positions':RL.LIGHT_MAX_POS[light],'cash_room_eur':round(max(0,CFG.max_invested_pct/100*ACCT-sw_val)),'risk_room_eur':round(max(0,CFG.max_open_risk_pct/100*ACCT-sw_risk))}
+# ---- new setups: the live entry rule (+ the dip slot rule under RED)
+cand=tab[(tab['sig_'+E_LIVE])|((light=='RED')&tab['sig_'+E_DIP])].sort_values('factor',ascending=False).head(25)
+cyc={}
+for s in list(dict.fromkeys(list(cand.index[:15])+holds+watch+['SPY','QQQ'])):
+    if s in px: cyc[s]={'fft_days':fft_cycle(px[s].Close),**phase(px[s].Close),'history_since':str(px[s].index[0].date())}
+R['cycles']=cyc
+sec_m1=tab[tab.liquid].assign(m1=(I['C'].iloc[-1]/I['C'].iloc[-22]-1).reindex(tab[tab.liquid].index)).groupby('sector').m1.median()
+sec_rank=sec_m1.rank(pct=True)
+def agree(s):
+    r=tab.loc[s]; out=[k for k in ('A','B','C') if r['sig_'+k]]
+    if r.factor_top20: out.append('factor top 20%')
+    if cyc.get(s,{}).get('phase') in ('early up','late up'): out.append('cycle up')
+    if r.rsi2<10 or r['p_RSI(2)<10 yesterday']: out.append('RSI(2) oversold')
+    if r['p_RSI(14)<40 yesterday']: out.append('RSI(14) oversold')
+    return out
+def bull_bear(s):
+    r=tab.loc[s]; c=r.close; atrp=r.atr/c*100; dip=(1-I['C'][s].iloc[-4:-1].min()/I['C'][s].iloc[-21:-1].max())*100
+    bull=[f"Uptrend: {(c/r.sma200-1)*100:+.0f}% vs the 200-day, 50-day above 200-day",f"6-month return in the top {max(1,round((1-r.m6rank)*100))}% of the universe",
+          f"{dip:.0f}% dip from the 20-day high, then a bounce day" if dip>=3 else "Pullback to the 20-day average with an up close",
+          f"Sector {r.sector} momentum is in the top third" if sec_rank.get(r.sector,0)>=0.67 else f"Factor score {r.factor:.0f}/100"]
+    bear=[]
+    n=earn(s)[1]
+    if n is not None and n<=10: bear.append(f"Earnings in {n} trading days")
+    if atrp>4: bear.append(f"Volatile: daily range (ATR) {atrp:.1f}% of price, so the stop is wide")
+    if c<r.sma50: bear.append("Still below its 50-day average")
+    if r.rsi>70: bear.append(f"Stretched: RSI(14) {r.rsi:.0f}")
+    if light!='GREEN': bear.append(f"Market light is {light}")
+    if (vix_now or 0)>25: bear.append(f"VIX {vix_now:.0f}: wide swings")
+    if c<0.8*r.hi52: bear.append(f"{(1-c/r.hi52)*100:.0f}% below its 52-week high")
+    if sec_rank.get(r.sector,1)<=0.33: bear.append(f"Sector {r.sector} momentum is in the bottom third")
+    if not bear: bear.append("A dip can keep falling: about half of swing trades lose, the stop caps the loss")
+    return bull[:3],bear[:3]
+cands=[]
+for s,r in cand.iterrows():
+    st=RL.entry_stop(r.close,r.atr,CFG); dip_=bool(tab.loc[s,'sig_'+E_DIP])
+    cands.append({'ticker':s,'sector':r.sector,'entry':float(r.close),'stop':st,'dip':dip_ if light=='RED' else (E_LIVE in RL.DIP_ENTRIES),'earn_block':earn_soon(s),'pending':not FINAL})
+alloc={a['ticker']:a for a in RL.allocate(cands,swing_caps,light,ACCT,CFG)}
+rows=[]
+for c_ in cands:
+    s=c_['ticker']; r=tab.loc[s]; a=alloc[s]; e=c_['entry']; st=c_['stop']; b,br=bull_bear(s)
+    eur=a['size_eur'] or RL.base_size_eur(ACCT,e,st,light,CFG); sh_=int(eur/U2E/e)
+    rows.append({'ticker':s,'sector':r.sector,'entry':round(e,2),'stop':round(st,2),'stop_pct':round((st/e-1)*100,1),'atr':round(r.atr,2),'first_profit':round(e+(e-st),2) if CFG.exit_style=='thirds' else (round(e*1.15,2) if CFG.exit_style in ('half15','baseline') else None),
+      'shares':sh_,'eur':round(sh_*e*U2E),'usd':round(sh_*e),'inr':round(sh_*e*usd_inr) if usd_inr else None,'risk_eur':round(sh_*(e-st)*U2E),'factor':float(r.factor),'rsi':float(r.rsi),
+      'earnings':earn(s)[0],'status':a['status'],'agree':agree(s),'bull':b,'bear':br,'rule':E_LIVE if r['sig_'+E_LIVE] else E_DIP})
+R['setups']=rows
+R['sizing']={'account_eur':ACCT,'risk_per_trade_eur':round(CFG.risk_pct/100*ACCT),'max_position_eur':round(CFG.max_position_pct/100*ACCT),'max_invested_eur':round(CFG.max_invested_pct/100*ACCT),
+  'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.LIGHT_MAX_POS[light],'entry_rule':E_LIVE,'dip_rule':E_DIP,
+  'exit_style':CFG.exit_style,'breakeven_pct':CFG.breakeven_pct,'time_stop_days':CFG.time_stop_days,'exits_text':RL.describe_exits(CFG)}
+# ---- sectors: heat map and top names per sector (all 11)
+lq=tab[tab.liquid].copy(); cc_=I['C'][lq.index]
+lq['w1']=(cc_.iloc[-1]/cc_.iloc[-6]-1)*100; lq['m1']=(cc_.iloc[-1]/cc_.iloc[-22]-1)*100; lq['above50']=lq.close>lq.sma50
+lq['relaxed']=lq['p_relaxed trend']; lq['setup']=lq['sig_'+E_LIVE]
+wk=S[E_LIVE].iloc[-5:].sum()
+secs=[]
+for sname,g in lq.groupby('sector'):
+    if sname=='n/a': continue
+    secs.append({'sector':sname,'names':len(g),'w1_pct':round(g.w1.median(),1),'m1_pct':round(g.m1.median(),1),'above_50d_pct':round(g.above50.mean()*100),
+                 'in_uptrend_pct':round(g.relaxed.mean()*100),'setups_today':int(g.setup.sum()),'setups_5d':int(wk.reindex(g.index).fillna(0).sum())})
+R['sectors']=sorted(secs,key=lambda x:-x['m1_pct'])
+sw={}
+for sname,g in lq[lq.relaxed].groupby('sector'):
+    if sname=='n/a': continue
+    sw[sname]=[{'ticker':s,'close':float(r.close),'factor':float(r.factor),'rsi':float(r.rsi),'m6_pct':float(r.m6_pct),'setup':bool(r.setup),'w1_pct':round(float(r.w1),1)} for s,r in g.sort_values('factor',ascending=False).head(3).iterrows()]
+R['sector_watch']=sw
+# ---- watchlist (portfolio.yml)
 wv={}
 for w in P.get('watchlist',[]):
     s=w['ticker']
     if s not in tab.index: wv[s]={'ticker':s,'note':'no data'}; continue
-    t=tab.loc[s]; en=E.get(s,(None,None)); eb=en[1] is not None and en[1]<=5
-    valid=bool(t.trend and t.pullback and light!='RED' and not eb)
-    e_=float(t.close); st=round(e_*(1+RU['stop_pct']/100),2); sh=int(min(RISK/(e_-st),MAXPOS/e_)*half)
-    why=[k for k,v in [('trend template',not t.trend),('pullback entry',not t.pullback),('light RED',light=='RED'),('earnings <=5 days',eb)] if v]
-    wv[s]={'ticker':s,'close':round(e_,2),'valid_entry':valid,'blocked_by':', '.join(why) or None,'entry':round(e_,2),'stop':st,'target':round(e_*(1+RU['target_pct']/100),2),'shares':sh,'usd':round(sh*e_),'factor':float(t.factor),'rsi':float(t.rsi),'earnings':en[0],'phase':cyc.get(s,{}).get('phase'),'note':w.get('note')}
+    t=tab.loc[s]; eb=earn_soon(s); sig=bool(t['sig_'+E_LIVE] or (light=='RED' and t['sig_'+E_DIP]))
+    valid=bool(sig and not eb and FINAL); st=RL.entry_stop(float(t.close),float(t.atr),CFG)
+    why=[k for k,v in [('no entry signal today',not sig),('earnings <=5 trading days',eb),('intraday: pending close',not FINAL)] if v]
+    eur=RL.base_size_eur(ACCT,float(t.close),st,light,CFG)
+    wv[s]={'ticker':s,'close':float(t.close),'valid_entry':valid,'blocked_by':', '.join(why) or None,'entry':float(t.close),'stop':round(st,2),'eur':round(eur),'shares':int(eur/U2E/float(t.close)),
+           'factor':float(t.factor),'rsi':float(t.rsi),'earnings':earn(s)[0],'phase':cyc.get(s,{}).get('phase'),'note':w.get('note'),'in_uptrend':bool(t['p_relaxed trend'])}
 R['watchlist']=wv
+# ---- trade tracker, tax set-aside, mistakes log (trades.yml)
+TR=yaml.safe_load(open(f"{ROOT}/trades.yml")) if os.path.exists(f"{ROOT}/trades.yml") else {}
+closed=TR.get('closed') or []; yr_=str(data_date.year); gains=0.0; tl=[]
+for t in closed:
+    pnl=float(t['sell_eur'])-float(t['buy_eur'])-float(t.get('fees_eur',0)); tl.append({**t,'pnl_eur':round(pnl,2)})
+    if str(t.get('sell_date',''))[:4]==yr_: gains+=pnl
+carry=float(TR.get('loss_carry_forward_eur',0) or 0); taxable=max(0.0,gains-carry)
+tax=0.30*min(taxable,30000)+0.34*max(0,taxable-30000)
+R['tracker']={'year':yr_,'closed_trades':tl,'realised_eur':round(gains,2),'loss_carry_forward_eur':carry,'tax_set_aside_eur':round(tax,2),'mistakes':TR.get('mistakes') or []}
+# ---- backtest summary (computed offline by backtest/backtest.py; not re-run here to keep runs cheap)
+BTF=f"{ROOT}/results/backtest.json"; BT=json.load(open(BTF)) if os.path.exists(BTF) else {}
+R['backtest']={k:BT.get(k) for k in ('chosen','periods','benchmarks','chosen_metrics','passes','caveats','generated')} if BT else None
 # ---- alerts (built here; sending is a separate CI step, never from this script)
 state_f=f"{ROOT}/data/state.json"; st0=json.load(open(state_f)) if os.path.exists(state_f) else {}
-today=R['data_date']; sent=st0.get('alerted',{}); sent={k:v for k,v in sent.items() if v>=str((data_date-pd.Timedelta(days=7)).date())}
+today=R['data_date']; sent=st0.get('alerted',{}); sent={k:v for k,v in sent.items() if v>=str((data_date-pd.Timedelta(days=10)).date())}
 al=[]
 def add(key,msg,prio,once='day'):
     if once=='day' and sent.get(key)==today: return
     if once=='ever' and key in sent: return
     al.append({'key':key,'msg':msg,'priority':prio}); sent[key]=today
 pl=st0.get('light')
-if pl and pl!=light and light in ('RED','GREEN'): add(f'light:{light}',f'Traffic light {pl} -> {light}','high')
+if FINAL and pl and pl!=light and light in ('RED','GREEN'): add(f'light:{light}',f'Traffic light {pl} -> {light}','high')
 for s,h in hv.items():
-    if 'STOP HIT' in h.get('status',''): add(f'stop:{s}',f"{label(s)} closed {h['close']} at/below stop {h['stop']} ({h['stop_mode']}) - review exit in IBKR",'critical')
-    elif h.get('target') and h.get('close',0)>=h['target']: add(f'target:{s}',f"{label(s)} past +{RU['target_pct']}% target ({h['pnl_pct']}%): consider selling half, trail rest, stop now {h['stop']}",'normal',once='ever')
-    if h.get('earn_tdays') is not None and h['earn_tdays']<=5: add(f'earn:{s}',f"{label(s)} earnings {h['earnings']} in {h['earn_tdays']} trading days",'normal')
+    for e in h.get('events',[]):
+        if e['date']!=today: continue
+        if e['why'].startswith('book'):
+            if FINAL: add(f"book:{s}:{e['why']}",f"{label(s)} {e['why']}: consider selling {e['sell_fraction']*100:.0f}% (close {h['close']}); stop now {h['stop']}",'normal',once='ever')
+        elif e['pending']: add(f"pend:{s}",f"{label(s)} intraday {h['close']} would trigger {e['why']} - pending the close, check after 23:00",'high')
+        else: add(f"exit:{s}",f"{label(s)} closed {h['close']}: {e['why']} - review the exit in IBKR",'critical')
+    if h.get('earn_tdays') is not None and h['earn_tdays']<=5: add(f'earn:{s}',f"{label(s)} earnings {h['earnings']} in {h['earn_tdays']} trading days (trail tightened to {CFG.tight_k} ATR)",'normal')
 lt_prev=st0.get('lt200',{}); lt_now={}
-for s,h in hv.items():
+for s,h in lv.items():
     if h.get('lt200') is None: continue
-    lt_now[s]=h['lt200']; p=lt_prev.get(s)
-    if p=='above' and h['lt200']=='below': add(f'lt200dn:{s}',f"{label(s)} closed {h['close']} below its 200-day average {h['stop']:.2f} (long-term rule) - review in IBKR",'critical',once='none')
-    elif p=='below' and h['lt200']=='above': add(f'lt200up:{s}',f"{label(s)} closed {h['close']} back above its 200-day average {h['stop']:.2f} (info)",'normal',once='none')
+    if not FINAL: continue          # never judge the long-term rule on an unfinished bar
+    lt_now[s]=h['lt200']; p_=lt_prev.get(s)
+    if p_=='above' and h['lt200']=='below': add(f'lt200dn:{s}',f"{label(s)} closed {h['close']} below its 200-day average {h['sma200']:.2f} (long-term rule) - review in IBKR",'critical',once='none')
+    elif p_=='below' and h['lt200']=='above': add(f'lt200up:{s}',f"{label(s)} closed {h['close']} back above its 200-day average {h['sma200']:.2f} (info)",'normal',once='none')
 for s,w in wv.items():
-    if w.get('valid_entry'): add(f'watch:{s}',f"Watchlist {label(s)} valid v3 entry ~{w['entry']} stop {w['stop']} target {w['target']} size {w['shares']} sh",'high')
+    if w.get('valid_entry'): add(f'watch:{s}',f"Watchlist {label(s)} entry signal ~{w['entry']:.2f}, ATR stop {w['stop']}, size ~EUR {w['eur']}",'high')
 for r in rows:
-    tk=r['ticker']; trow=tab.loc[tk]; votes=int(trow.trend)+int(trow.pullback)+int(trow.factor_top20)+int(cyc.get(tk,{}).get('phase') in ('early up','late up'))
-    if r['status']=='OK' and votes>=3: add(f'setup:{tk}',f"A-grade setup {label(tk)} entry {r['entry']} stop {r['stop']} target {r['target']} ({votes} tools agree)",'normal')
+    if r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} ATR stop {r['stop']} size EUR {r['eur']} ({', '.join(r['agree'])})",'normal')
 if R['light']['QQQ_1d_pct']<=-3: add('bigmove:qqq',f"{label('QQQ')} {R['light']['QQQ_1d_pct']}% today",'high')
-if (R['light']['VIX'] or 0)>30: add('bigmove:vix',f"VIX {R['light']['VIX']}",'high')
+if (vix_now or 0)>30: add('bigmove:vix',f"VIX {vix_now:.1f}: trails tightened to {CFG.tight_k} ATR",'high')
 hel_hour=pd.Timestamp.now(tz='Europe/Helsinki').hour; quiet=hel_hour>=23 or hel_hour<7
 send=[a for a in al if (not quiet) or a['priority']=='critical']
 order={'critical':0,'high':1,'normal':2}; send=sorted(send,key=lambda a:order[a['priority']])
 merged=" | ".join(a['msg'] for a in send[:3])
-R['alerts']={'generated':now(),'slot':os.environ.get('RUN_SLOT','local'),'quiet_hours_now':quiet,'merged_message':merged or None,'priority':send[0]['priority'] if send else None,
+R['alerts']={'generated':now(),'slot':R['slot'],'bar_final':FINAL,'quiet_hours_now':quiet,'merged_message':merged or None,'priority':send[0]['priority'] if send else None,
   'held_for_quiet_hours':[a['msg'] for a in al if a not in send],'dropped_over_cap':[a['msg'] for a in send[3:]],'items':al}
 json.dump(R['alerts'],open(f"{ROOT}/alerts.json","w"),indent=1)
-json.dump({'light':light,'date':today,'alerted':sent,'lt200':{**lt_prev,**lt_now}},open(state_f,"w"))
+json.dump({'light':light if FINAL else st0.get('light',light),'date':today,'alerted':sent,'lt200':{**lt_prev,**lt_now}},open(state_f,"w"))
 # ---- why cards (computed data only)
-tw=time.time()
-SIGALL=(TT&PB).values; VAL=cc.values; NIDX=cc.index; COLS=list(cc.columns)
-def outcomes(j):
-    v_=VAL[:,j]; idx=np.where(SIGALL[:,j])[0]; out=[]; free=-1
-    for i in idx:
-        if i<=free or np.isnan(v_[i]): continue
-        en=v_[i]; stp=en*(1+RU['stop_pct']/100); mae=0.0; k=i; r=0.0
-        for k in range(i+1,min(i+250,len(v_))):
-            x=v_[k]
-            if np.isnan(x): continue
-            r=x/en-1; mae=min(mae,r)
-            if r>=RU['breakeven_after_pct']/100: stp=max(stp,en)
-            if x<=stp or r>=RU['target_pct']/100 or (k-i>=RU['time_stop_days'] and r<0.05): break
-        if k==i: continue
-        out.append((r,k-i,mae)); free=k
-    return out
-ALLOUT={t:outcomes(j) for j,t in enumerate(COLS)}
-def stats(lst,since=None):
-    if len(lst)<5: return {'n':len(lst),'enough':False,'since':since}
-    a=np.array(lst)
-    return {'n':len(a),'enough':True,'win_rate_pct':round((a[:,0]>0).mean()*100,1),'avg_return_pct':round(a[:,0].mean()*100,1),
-            'worst_drawdown_pct':round(a[:,2].min()*100,1),'median_hold_days':int(np.median(a[:,1])),'since':since}
-UNI=stats([o for l in ALLOUT.values() for o in l],str(NIDX[0].date()))
+BT_T=BT.get('per_ticker',{}) if BT else {}
+def f2(x): return None if x is None or (isinstance(x,float) and np.isnan(x)) else round(float(x),2)
+def conditions(t):
+    if t not in tab.index: return None
+    r=tab.loc[t]; c=f2(r.close); a200=f2(r.sma200); a50=f2(r.sma50); h52=f2(r.hi52); rk=f2(r.m6rank)
+    cn=lambda name,val,ok:{'name':name,'value':val,'pass':None if ok is None else bool(ok)}
+    hi20=f2(I['C'][t].iloc[-21:-1].max()); low3=f2(I['C'][t].iloc[-4:-1].min()); dip=None if not (hi20 and low3) else round((1-low3/hi20)*100,1)
+    hh,ll=f2(I['H'][t].iloc[-1]),f2(I['L'][t].iloc[-1]); pos=None if not (hh and ll and hh>ll) else round((c-ll)/(hh-ll)*100)
+    T=[cn('Price above 200-day',f"{c} vs {a200}",None if a200 is None else c>a200),cn('50-day above 200-day',f"{a50} vs {a200}",None if a200 is None else a50>a200),
+       cn('Within 35% of 52-week high',f"{(c/h52-1)*100:+.1f}% from {h52}" if h52 else None,None if not h52 else c>=0.65*h52),
+       cn('6-month return in top 50% of universe',f"percentile {rk*100:.0f}" if rk is not None else None,None if rk is None else rk>=0.5),
+       cn(f'Liquid (> $10, > $20M/day)',f"${c}, ${r.dvol_m}M/day",bool(r.liquid))]
+    En=[cn('Dip from 20-day high (B: 3-8%, C: 8-15%)',f"{dip}% (low of last 3 closes vs 20-day high {hi20})" if dip is not None else None,None if dip is None else 3<=dip<=15),
+        cn('Bounce day: up close in the upper half of the range',f"close {c}, range {ll}-{hh}, at {pos}%" if pos is not None else None,bool(r['p_bounce day'])),
+        cn('B also needs: low touched the 20/50-day and close above 50-day',f"{c} vs 50-day {a50}",bool(r['p_mild dip 3-8%'] and c>a50)),
+        cn('RSI(2) < 10 yesterday (filter variant)',None,bool(r['p_RSI(2)<10 yesterday'])),cn('RSI(14) < 40 yesterday (filter variant)',None,bool(r['p_RSI(14)<40 yesterday']))]
+    info=[{'name':'Baseline strict template + 20-day pullback (rule A)','value':'signal today' if r.sig_A else 'no signal'},{'name':'ATR(14)','value':f"{r.atr:.2f} ({r.atr/c*100:.1f}% of price)"},
+          {'name':'RSI(14)','value':f"{r.rsi:.0f}"}]
+    return {'trend':T,'entry':En,'info':info}
 mon=data_date.month
 def month_seas(t):
     try:
@@ -307,85 +348,72 @@ def tag_seas(s_):
     if not s_: return 'neutral'
     return 'supports' if s_['avg_pct']>0 and s_['hit_pct']>=55 else ('against' if s_['avg_pct']<0 and s_['hit_pct']<45 else 'neutral')
 def tag_phase(p): return 'supports' if p in ('early up','late up') else ('against' if p in ('topping','down') else 'neutral')
-def f2(x): return None if x is None or (isinstance(x,float) and np.isnan(x)) else round(float(x),2)
-def conditions(t):
-    if t not in c.columns: return None
-    L_=lambda df: f2(df[t].iloc[-1])
-    px0=L_(c); a50,a150,a200=L_(s50),L_(s150),L_(s200); a200p=f2(s200[t].iloc[-22]); a20=L_(s20)
-    h52,l52=f2(hi52[t]),f2(lo52[t]); rk=f2(m6rank.get(t)); prev=f2(c[t].iloc[-2])
-    vol50=f2(v[t].iloc[-50:].mean()); vl=f2(v[t].iloc[-1])
-    def cnd(name,val,ok): return {'name':name,'value':val,'pass':None if ok is None else bool(ok)}
-    ok=lambda *xs: None if any(x is None for x in xs) else True
-    T=[cnd('Price above 50-day MA',f"{px0} vs {a50}",ok(px0,a50) and px0>a50),
-       cnd('Price above 150-day MA',f"{px0} vs {a150}",ok(px0,a150) and px0>a150),
-       cnd('Price above 200-day MA',f"{px0} vs {a200}",ok(px0,a200) and px0>a200),
-       cnd('50-day > 150-day > 200-day',f"{a50} / {a150} / {a200}",ok(a50,a150,a200) and a50>a150>a200),
-       cnd('200-day MA rising over 1 month',f"{a200p} -> {a200}" + (f" ({(a200/a200p-1)*100:+.2f}%)" if ok(a200,a200p) else ''),ok(a200,a200p) and a200>a200p),
-       cnd('Within 25% of 52-week high',f"{(px0/h52-1)*100:+.1f}% from {h52}" if ok(px0,h52) else None,ok(px0,h52) and px0>=0.75*h52),
-       cnd('At least 30% above 52-week low',f"{(px0/l52-1)*100:+.1f}% from {l52}" if ok(px0,l52) else None,ok(px0,l52) and px0>=1.3*l52),
-       cnd('6-month return in top 30% of universe',f"percentile {rk*100:.0f}" if rk is not None else None,ok(rk) and rk>=0.7)]
-    P=[cnd('Within 1% of 20-day MA',f"{(px0/a20-1)*100:+.2f}% vs {a20}" if ok(px0,a20) else None,ok(px0,a20) and abs(px0/a20-1)<=0.01),
-       cnd('Close above 20-day MA',f"{px0} vs {a20}",ok(px0,a20) and px0>a20),
-       cnd('Close above prior close',f"{px0} vs {prev}",ok(px0,prev) and px0>prev),
-       cnd('20-day MA above 50-day MA',f"{a20} vs {a50}",ok(a20,a50) and a20>a50)]
-    info=[{'name':'Distance to 50-day MA (info)','value':f"{(px0/a50-1)*100:+.1f}%" if ok(px0,a50) else None},
-          {'name':'Volume vs 50-day average (info)','value':f"{vl/vol50:.2f}x" if ok(vl,vol50) and vol50 else None}]
-    return {'trend':T,'pullback':P,'info':info}
 def lt200_history(t):
     x=px[t].Close.dropna(); m=x.rolling(200).mean(); below=(x<m)&m.notna()
     cross=np.where((below & ~below.shift(1,fill_value=False)).values)[0]; xv=x.values; bv=below.values; out=[]
     for i in cross[:-1] if len(cross) and bv[-1] else cross:
-        j=next((k for k in range(i+1,len(bv)) if not bv[k]),None)
-        r60=xv[i+60]/xv[i]-1 if i+60<len(xv) else None
+        j=next((k for k in range(i+1,len(bv)) if not bv[k]),None); r60=xv[i+60]/xv[i]-1 if i+60<len(xv) else None
         out.append(((j-i) if j else None, r60))
     if len(out)<5: return {'n':len(out),'enough':False,'since':str(x.index[0].date())}
     d_=[a for a,_ in out if a is not None]; r_=[b for _,b in out if b is not None]
     return {'n':len(out),'enough':True,'median_days_below':int(np.median(d_)) if d_ else None,'avg_60d_return_pct':round(np.mean(r_)*100,1) if r_ else None,
             'pct_60d_positive':round(np.mean(np.array(r_)>0)*100,0) if r_ else None,'since':str(x.index[0].date())}
 WHY={}
-card_t=list(dict.fromkeys([r['ticker'] for r in rows]+list(wv)+list(hv)))
-for t in card_t:
-    ph=cyc.get(t) or (phase(px[t].Close) if t in px else {}); cyc.setdefault(t,{**ph,'fft_days':fft_cycle(px[t].Close) if t in px else None})
-    ms=month_seas(t); kind='holding' if t in hv else ('watchlist' if t in wv else 'setup')
-    w={'ticker':t,'kind':kind,'conditions':conditions(t),'track_ticker':stats(ALLOUT.get(t,[]),str(max(px[t].index[0],NIDX[0]).date()) if t in px else None),'track_universe':UNI,
+for t in list(dict.fromkeys([r['ticker'] for r in rows]+list(wv)+list(hv)+list(lv))):
+    if t not in px: continue
+    ph=cyc.get(t) or phase(px[t].Close); cyc.setdefault(t,{**ph,'fft_days':fft_cycle(px[t].Close)})
+    ms=month_seas(t); kind='holding' if t in hv else ('long_term' if t in lv else ('watchlist' if t in wv else 'setup'))
+    w={'ticker':t,'kind':kind,'conditions':conditions(t),'track_ticker':BT_T.get(t,{'n':0,'enough':False}),'track_universe':(BT.get('chosen_metrics') or {}).get('full') if BT else None,
        'context':[{'factor':f'Market traffic light {light}','tag':tag_light()},
                   {'factor':(f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mon-1]} seasonality: avg {ms['avg_pct']:+.2f}%, up {ms['hit_pct']:.0f}% of {ms['years']} years") if ms else 'Month seasonality: not enough history','tag':tag_seas(ms)},
                   {'factor':f"Cycle phase: {ph.get('phase','n/a')} ({ph.get('days','?')} days; FFT ~{cyc[t].get('fft_days') or 'n/a'} trading days)",'tag':tag_phase(ph.get('phase'))}]}
-    if t in hv:
-        h=hv[t]; w['holding']={k:h.get(k) for k in ('rule','close','cost_usd','pnl_pct','stop','target','stop_mode','status','to_stop_pct','to_target_pct')}
-        if h.get('rule')=='long_term_200dma': w['track_rule']=lt200_history(t)
-    ttp=all(x_['pass'] for x_ in (w['conditions'] or {}).get('trend',[{'pass':False}]))
-    pbp=all(x_['pass'] for x_ in (w['conditions'] or {}).get('pullback',[{'pass':False}]))
-    tr=w['track_ticker']; trs=(f"past v3 signals on {label(t)} won {tr['win_rate_pct']}% (n={tr['n']}, avg {tr['avg_return_pct']:+.1f}%)" if tr['enough'] else f"{label(t)} has too few past v3 signals ({tr['n']}) to judge")
-    if kind=='holding':
-        h=hv[t]
-        if h.get('rule')=='long_term_200dma': summ=f"{label(t)} is held under the long-term rule and is {h['status'].split(' is ')[-1].split(';')[0]}; no swing stop applies."
-        else: summ=f"{label(t)} is {h['pnl_pct']:+.1f}% vs cost with stop {h['stop']} ({h['stop_mode']}); status: {h['status']}."
+    if t in hv: w['holding']={k:hv[t].get(k) for k in ('rule','close','cost_usd','pnl_pct','stop','trail','target','stop_mode','status','to_stop_pct','to_target_pct','days_held','next_profit')}
+    if t in lv: w['holding']={k:lv[t].get(k) for k in ('rule','close','sma200','vs_200d_pct','status')}; w['track_rule']=lt200_history(t)
+    cd=w['conditions'] or {}; ttp=all(x_['pass'] for x_ in cd.get('trend',[{'pass':False}])); sig=t in tab.index and bool(tab.loc[t,'sig_'+E_LIVE])
+    tr=w['track_ticker']; trs=(f"the rules traded {label(t)} {tr['n']} times in the 10-year backtest, winning {tr['win_rate_pct']}% (avg {tr['avg_return_pct']:+.1f}%)" if tr.get('enough') else f"{label(t)} has too few backtest trades ({tr.get('n',0)}) to judge")
+    if kind=='holding': summ=f"{label(t)} is {hv[t]['pnl_pct']:+.1f}% vs cost; stop {hv[t]['stop']} ({hv[t]['stop_mode']}); status: {hv[t]['status']}."
+    elif kind=='long_term': summ=f"{label(t)} is held under the long-term rule ({lv[t]['vs_200d_pct']:+.1f}% vs its 200-day); no swing stop applies."
     else:
-        gate='the RED market light blocks new entries' if light=='RED' else f"the {light} light allows entries"
-        summ=f"{label(t)} {'passes' if ttp else 'fails'} the trend template and {'passes' if pbp else 'fails'} the pullback rule; {gate}; {trs}."
+        gate='the RED light allows dip-slot trades only' if light=='RED' else f"the {light} light allows entries"
+        summ=f"{label(t)} {'passes' if ttp else 'fails'} the trend filter and {'has' if sig else 'has no'} entry signal ({E_LIVE}) today{'' if FINAL else ' (pending close)'}; {gate}; {trs}."
     w['summary']=summ; WHY[t]=w
-R['why']=WHY; R['why_universe']=UNI
-log(f"why cards {len(WHY)} in {time.time()-tw:.1f}s (universe v3 signals since {UNI.get('since')}: n={UNI['n']})")
+R['why']=WHY
 # ---- charts
 plt.rcParams.update({'figure.dpi':110,'font.size':9})
 fig,ax=plt.subplots(2,1,figsize=(7,6),sharex=True)
 for a,s in zip(ax,['QQQ','SPY']):
     x=C[s].iloc[-250:]; a.plot(x,label=label(s),color='k',lw=1.2); a.plot(sma(C[s],50).iloc[-250:],label='50d',color='tab:orange'); a.plot(sma(C[s],20).iloc[-250:],label='20d',color='tab:blue',lw=.8); a.plot(sma(C[s],200).iloc[-250:],label='200d',color='tab:red',lw=.8); a.legend(loc='upper left'); a.grid(alpha=.3)
-ax[0].set_title(f"Traffic light: {light}  (data {R['data_date']})",color={'GREEN':'green','YELLOW':'#b8860b','RED':'red'}[light],fontweight='bold')
+ax[0].set_title(f"Traffic light: {light}  (data {R['data_date']}{'' if FINAL else ', intraday'})",color={'GREEN':'green','YELLOW':'#b8860b','RED':'red'}[light],fontweight='bold')
 fig.tight_layout(); fig.savefig(f"{ROOT}/dashboard/market.png"); plt.close(fig)
-fig,a=plt.subplots(figsize=(7,3.6)); a.plot(eq1,label='v3 (plan sizing)'); a.plot(eq2,label='v3 fully invested'); a.plot(qb,label=label('QQQ')+' buy & hold',color='k'); a.plot(sb,label=label('SPY')+' buy & hold',color='grey',lw=.8)
-a.set_title('5-year backtest (growth of $1)'); a.legend(); a.grid(alpha=.3); fig.tight_layout(); fig.savefig(f"{ROOT}/dashboard/backtest.png"); plt.close(fig)
-fig,a=plt.subplots(figsize=(7,3)); w=.4; m=np.arange(1,13)
-a.bar(m-w/2,SE['SPY'].avg_pct.reindex(m),w,label=label('SPY')); a.bar(m+w/2,SE['QQQ'].avg_pct.reindex(m),w,label=label('QQQ')); a.set_xticks(m); a.set_xticklabels(list('JFMAMJJASOND')); a.axhline(0,color='k',lw=.5)
+fig,a=plt.subplots(figsize=(7,3)); w_=.4; m=np.arange(1,13)
+a.bar(m-w_/2,SE['SPY'].avg_pct.reindex(m),w_,label=label('SPY')); a.bar(m+w_/2,SE['QQQ'].avg_pct.reindex(m),w_,label=label('QQQ')); a.set_xticks(m); a.set_xticklabels(list('JFMAMJJASOND')); a.axhline(0,color='k',lw=.5)
 a.set_title('Average return by month, full history (%)'); a.legend(); fig.tight_layout(); fig.savefig(f"{ROOT}/dashboard/seasonality.png"); plt.close(fig)
-fig,axs=plt.subplots(2,2,figsize=(7,5))
-for a,s in zip(axs.flat,(holds+watch)[:4]):
-    x=C[s].dropna().iloc[-250:]; a.plot(x,color='k',lw=1)
-    if len(x)>=50: a.plot(sma(C[s].dropna(),50).iloc[-250:],color='tab:orange',lw=.8)
-    a.set_title(label(s),fontsize=9); a.tick_params(labelsize=7); import matplotlib.dates as _md; a.xaxis.set_major_locator(_md.AutoDateLocator(minticks=2,maxticks=4)); a.xaxis.set_major_formatter(_md.ConciseDateFormatter(a.xaxis.get_major_locator())); a.grid(alpha=.3)
-fig.tight_layout(); fig.savefig(f"{ROOT}/dashboard/holdings.png"); plt.close(fig)
+import matplotlib.dates as _md
+def chart(tks,fn):
+    tks=[t for t in tks if t in C][:4]
+    if not tks: return
+    fig,axs=plt.subplots(len(tks),1,figsize=(7,2.4*len(tks)),squeeze=False)
+    for a,s in zip(axs.flat,tks):
+        x=C[s].dropna().iloc[-250:]; a.plot(x,color='k',lw=1)
+        if len(x)>=50: a.plot(sma(C[s].dropna(),50).iloc[-250:],color='tab:orange',lw=.8)
+        if len(x)>=200: a.plot(sma(C[s].dropna(),200).iloc[-250:],color='tab:red',lw=.8)
+        h=hv.get(s)
+        if h and h.get('stop'): a.axhline(h['stop'],color='tab:red',ls='--',lw=.8); 
+        if h and h.get('target'): a.axhline(h['target'],color='tab:green',ls='--',lw=.8)
+        a.set_title(label(s),fontsize=9); a.tick_params(labelsize=7); a.xaxis.set_major_locator(_md.AutoDateLocator(minticks=2,maxticks=4)); a.xaxis.set_major_formatter(_md.ConciseDateFormatter(a.xaxis.get_major_locator())); a.grid(alpha=.3)
+    fig.tight_layout(); fig.savefig(f"{ROOT}/dashboard/{fn}"); plt.close(fig)
+chart(list(hv)+watch,'holdings.png'); chart(list(lv),'longterm.png')
+# ---- heartbeat: last run and when the next one is due (the dashboard warns if it is missed)
+def next_run(after):
+    sch=nyse.schedule(start_date=after.tz_convert('America/New_York').date(),end_date=(after+pd.Timedelta(days=10)).date())
+    for _,row in sch.iterrows():
+        for nm,t in (('premarket',row.market_open-pd.Timedelta(minutes=60)),('intraday',min(row.market_open+pd.Timedelta(minutes=180),row.market_close-pd.Timedelta(minutes=30)))):
+            if t>after+pd.Timedelta(minutes=20): return nm,t
+    return None,None
+nm,nt=next_run(NOW)
 R['runtime_s']=round(time.time()-t0)
+hb={'last_run':now(),'last_run_utc':NOW.isoformat(),'slot':R['slot'],'status':'ok','data_date':R['data_date'],'bar_final':FINAL,'next_slot':nm,'next_run_utc':nt.isoformat() if nt is not None else None}
+R['heartbeat']=hb
 json.dump(R,open(f"{ROOT}/results.json","w"),indent=1,default=str)
-for f in (f"{ROOT}/data/heartbeat.json",f"{ROOT}/dashboard/heartbeat.json"): json.dump({'last_run':now(),'slot':os.environ.get('RUN_SLOT','local'),'status':'ok','data_date':R['data_date']},open(f,"w"))
+for f in (f"{ROOT}/data/heartbeat.json",f"{ROOT}/dashboard/heartbeat.json"): json.dump(hb,open(f,"w"))
 log(f"analyze done in {R['runtime_s']}s")

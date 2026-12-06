@@ -1,0 +1,18 @@
+# Trade tracker (swing). Add a row when you close a trade in IBKR. Amounts in EUR on the trade dates
+# (IBKR statement or ECB rate). The dashboard (owner view only) totals this year's realised result and the
+# tax set-aside: 30% of net realised gains, 34% on the part above EUR 30,000. The repo is public.
+loss_carry_forward_eur: 0   # unused capital losses from the previous 5 years
+closed: []
+#  - ticker: XYZ
+#    buy_date: 2026-12-08
+#    sell_date: 2026-12-20
+#    buy_eur: 1500.00
+#    sell_eur: 1610.00
+#    fees_eur: 6.00
+#    rule: D
+#    note: trailing stop
+mistakes: []
+#  - date: 2026-12-20
+#    ticker: XYZ
+#    what: bought on the intraday signal before the close confirmed it
+#    lesson: wait for the close (PENDING means not yet)

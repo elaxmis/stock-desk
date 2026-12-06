@@ -1,0 +1,231 @@
+"""The swing rules as code (RULES.md is the human-readable version). Pure functions, no I/O.
+Shared by the live run (s2_analyze.py), the backtest (backtest/backtest.py) and the tests (tests/).
+Swing only: long-term holdings (rule: long_term_200dma, e.g. NVDA) never enter these functions.
+Nothing here places orders; outputs are suggestions and alerts."""
+from dataclasses import dataclass, field
+import numpy as np, pandas as pd
+
+LIGHT_MAX_POS={'GREEN':5,'YELLOW':3,'RED':2}       # RED: dip slot only
+LIGHT_SIZE={'GREEN':1.0,'YELLOW':0.5,'RED':0.5}
+LIGHT_K={'GREEN':3.0,'YELLOW':2.5,'RED':2.0}
+DIP_ENTRIES={'B','C','D','B_rsi2','B_rsi14','C_rsi2','C_rsi14','D_rsi2','D_rsi14'}
+
+@dataclass
+class Cfg:
+    account_eur: float=10000.0
+    risk_pct: float=1.0            # % of account risked per trade (entry - initial stop)
+    max_position_pct: float=20.0   # EUR 2,000 of 10,000
+    max_invested_pct: float=70.0   # EUR 7,000
+    max_open_risk_pct: float=5.0   # EUR 500 across all open swing positions
+    sector_cap: int=2
+    entry: str='D'                 # which entry rule is live (A baseline, B, C, D, *_rsi2, *_rsi14)
+    dip_entry: str='D'             # the dip-slot rule allowed under a RED light
+    exit_style: str='trail'        # 'thirds' (1/3 at +1R, 1/3 at +2R, trail rest), 'half15' (1/2 at +15%), 'trail', 'baseline'
+    breakeven_pct: float=10.0
+    time_stop_days: int=30
+    time_stop_min_gain_pct: float=5.0
+    atr_stop_mult: float=2.0
+    max_stop_pct: float=8.0        # initial stop never more than 8% below entry
+    tight_k: float=1.5
+    earnings_block_tdays: int=5
+    min_price: float=10.0
+    min_dollar_volume: float=20e6
+    min_fill_frac: float=0.25      # a cap may shrink a position, but not below 25% of its normal size
+    @staticmethod
+    def from_yaml(P):
+        a=P.get('account',{}); r=P.get('swing_rules',{})
+        c=Cfg()
+        c.account_eur=float(a.get('size_eur',c.account_eur)); c.risk_pct=float(a.get('risk_per_trade_pct',c.risk_pct))
+        c.max_position_pct=float(a.get('max_position_eur',2000))/c.account_eur*100; c.max_invested_pct=float(a.get('max_invested_pct',c.max_invested_pct))
+        c.max_open_risk_pct=float(a.get('max_open_risk_pct',c.max_open_risk_pct))
+        for k in ('sector_cap','entry','dip_entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume'):
+            if k in r: setattr(c,k,type(getattr(c,k))(r[k]))
+        return c
+
+# ---------------------------------------------------------------- indicators (DataFrames: dates x tickers)
+def sma(x,n): return x.rolling(n,min_periods=n).mean()
+def wilder(x,n): return x.ewm(alpha=1/n,adjust=False,min_periods=n).mean()
+def rsi(C,n):
+    d=C.diff(); up=wilder(d.clip(lower=0),n); dn=wilder((-d).clip(lower=0),n)
+    return 100-100/(1+up/dn.replace(0,np.nan))
+def atr(H,L,C,n=14):
+    pc=C.shift(1); tr=np.maximum(H-L,np.maximum((H-pc).abs(),(L-pc).abs()))
+    return wilder(tr,n)
+def market_light(qqq,spy):
+    """GREEN: QQQ and SPY above their 50-day and QQQ 20-day above 50-day. RED: QQQ below its 50-day. Else YELLOW."""
+    q50,q20,s50=sma(qqq,50),sma(qqq,20),sma(spy,50)
+    out=pd.Series('YELLOW',index=qqq.index)
+    out[(qqq>q50)&(spy>s50)&(q20>q50)]='GREEN'; out[qqq<q50]='RED'
+    return out
+
+def indicators(O,H,L,C,V,member=None):
+    """All indicators the rules use. member: optional bool frame (point-in-time universe) for cross-sectional ranks."""
+    I={'O':O,'H':H,'L':L,'C':C,'V':V}
+    for n in (20,50,150,200): I[f's{n}']=sma(C,n)
+    I['hi52']=C.rolling(252,min_periods=200).max(); I['lo52']=C.rolling(252,min_periods=200).min()
+    I['atr']=atr(H,L,C,14); I['rsi2']=rsi(C,2); I['rsi14']=rsi(C,14)
+    I['dvol']=(C*V).rolling(20,min_periods=15).mean()
+    I['liquid']=(C>10)&(I['dvol']>20e6)
+    univ=I['liquid'] if member is None else (I['liquid']&member)
+    I['univ']=univ
+    m6=C/C.shift(126)-1
+    I['m6rank']=m6.where(univ).rank(axis=1,pct=True)
+    # factor score (ranking only): mean percentile of momentum, low volatility, RSI near 60, gaps to MAs, volume trend, drawdown
+    feats=[C/C.shift(21)-1,C/C.shift(63)-1,m6,C/C.shift(252)-1,-(C.pct_change().rolling(63).std()),-(I['rsi14']-60).abs(),
+           C/I['s50'],C/I['s200'],V.rolling(20).mean()/V.rolling(100).mean(),C/I['hi52']]
+    I['factor']=sum(f.where(univ).rank(axis=1,pct=True) for f in feats)/len(feats)*100
+    return I
+
+def entry_signals(I,cfg=None):
+    """Bool frames per entry rule, evaluated on the close of each day. A = baseline strict rules (today's v3 code)."""
+    C,H,L=I['C'],I['H'],I['L']; s20,s50,s150,s200=I['s20'],I['s50'],I['s150'],I['s200']; u=I['univ']
+    strict=(C>s50)&(C>s150)&(C>s200)&(s50>s150)&(s150>s200)&(s200>s200.shift(21))&(C>=0.75*I['hi52'])&(C>=1.3*I['lo52'])&(I['m6rank']>=0.7)
+    pull=((C/s20-1).abs()<=0.01)&(C>s20)&(C>C.shift(1))&(s20>s50)
+    relaxed=(C>s200)&(s50>s200)&(C>=0.65*I['hi52'])&(I['m6rank']>=0.5)
+    rng=(H-L); bounce=(C>C.shift(1))&(rng>0)&((C-L)>=0.5*rng)
+    hi20=C.shift(1).rolling(20,min_periods=20).max(); low3=C.shift(1).rolling(3).min(); dip=1-low3/hi20
+    lowL3=L.shift(1).rolling(3).min()
+    near=(lowL3<=s20.shift(1)*1.02)|(lowL3<=s50.shift(1)*1.02)
+    B=u&relaxed&bounce&(dip>=0.03)&(dip<=0.08)&near&(C>s50)
+    Cm=u&relaxed&bounce&(dip>0.08)&(dip<=0.15)&(C>s200)
+    os2=I['rsi2'].shift(1)<10; os14=I['rsi14'].shift(1)<40
+    S={'A':u&strict&pull,'B':B,'C':Cm,'D':B|Cm,'B_rsi2':B&os2,'B_rsi14':B&os14,'C_rsi2':Cm&os2,'C_rsi14':Cm&os14,'D_rsi2':(B|Cm)&os2,'D_rsi14':(B|Cm)&os14}
+    parts={'strict trend':strict,'pullback to 20-day':pull,'relaxed trend':relaxed,'bounce day':bounce,'mild dip 3-8%':(dip>=0.03)&(dip<=0.08)&near,
+           'medium dip 8-15%':(dip>0.08)&(dip<=0.15),'RSI(2)<10 yesterday':os2,'RSI(14)<40 yesterday':os14}
+    return S,parts
+
+# ---------------------------------------------------------------- sizing and portfolio caps
+def initial_stop(entry,atr_,cfg):
+    s=entry-cfg.atr_stop_mult*atr_ if atr_ is not None and np.isfinite(atr_) else -np.inf
+    return float(max(s,entry*(1-cfg.max_stop_pct/100)))
+
+def entry_stop(entry,atr_,cfg):
+    """Initial stop for a new position under the configured exit style."""
+    return float(entry*(1-0.075)) if cfg.exit_style=='baseline' else initial_stop(entry,atr_,cfg)
+
+def trail_level(p,atr_,k,cfg):
+    """Where the trailing stop sits now (None if not active yet)."""
+    if cfg.exit_style=='baseline': return round(p.high*0.90,2) if p.booked else None
+    return round(p.high-k*atr_,2) if atr_ is not None and np.isfinite(atr_) else None
+
+def describe_exits(cfg):
+    if cfg.exit_style=='baseline':
+        return (f"Initial stop 7.5% below entry; stop to break-even once a close is +7%; at +15% sell half and trail the rest 10% below the highest close; "
+                f"time stop: exit if up less than {cfg.time_stop_min_gain_pct:g}% after {cfg.time_stop_days} trading days. All on daily closes.")
+    style={'thirds':'sell 1/3 at +1R and 1/3 at +2R, trail the rest','half15':'sell half at +15%, trail the rest','trail':'no fixed target, trail only'}[cfg.exit_style]
+    return (f"Initial stop 2x ATR(14) below entry, never more than {cfg.max_stop_pct:g}% away; trail = highest close - k x ATR (k 3 GREEN / 2.5 YELLOW / 2 RED, 1.5 when RSI>75, "
+            f">10% above the 20-day, earnings within 5 days or VIX>30), never moves down; break-even after +{cfg.breakeven_pct:g}%; {style}; exit on a close below the 50-day "
+            f"(once it has closed above it); time stop {cfg.time_stop_days} days if up less than {cfg.time_stop_min_gain_pct:g}%.")
+
+def base_size_eur(equity,entry,stop,light,cfg):
+    """Normal size before portfolio caps: 1% risk, max position, half size in YELLOW/RED."""
+    risk_frac=(entry-stop)/entry
+    amt=min(cfg.risk_pct/100*equity/max(risk_frac,1e-6), cfg.max_position_pct/100*equity)
+    return amt*LIGHT_SIZE[light]
+
+def allocate(cands,holdings,light,equity,cfg):
+    """Decide which new setups fit. Counts CURRENT swing holdings against every cap.
+    cands: dicts sorted best first: ticker, sector, entry, stop, dip (bool), earn_block (bool), pending (bool)
+    holdings: swing holdings only: ticker, sector, value_eur, risk_eur (max(0, entry-stop) x shares, in EUR)
+    Returns a list of dicts: ticker, status, size_eur, risk_eur."""
+    nmax=LIGHT_MAX_POS[light]
+    npos=len(holdings); secs={}
+    for h in holdings: secs[h['sector']]=secs.get(h['sector'],0)+1
+    inv=sum(h['value_eur'] for h in holdings); risk=sum(h['risk_eur'] for h in holdings)
+    inv_cap=cfg.max_invested_pct/100*equity; risk_cap=cfg.max_open_risk_pct/100*equity
+    out=[]; held={h['ticker'] for h in holdings}
+    for c in cands:
+        st='OK'; size=0.0; rk=0.0
+        if c['ticker'] in held: st='already held'
+        elif c.get('earn_block'): st='BLOCKED: earnings within %d trading days'%cfg.earnings_block_tdays
+        elif light=='RED' and not c.get('dip'): st='BLOCKED: RED light, dip slot only'
+        elif npos>=nmax: st=f'BLOCKED: position limit {nmax} ({light}) incl. {len(holdings)} held'
+        elif secs.get(c['sector'],0)>=cfg.sector_cap: st=f"BLOCKED: sector cap {cfg.sector_cap} ({c['sector']})"
+        else:
+            size=base_size_eur(equity,c['entry'],c['stop'],light,cfg); rf=(c['entry']-c['stop'])/c['entry']
+            size=min(size,inv_cap-inv,(risk_cap-risk)/max(rf,1e-6))
+            normal=base_size_eur(equity,c['entry'],c['stop'],light,cfg)
+            if size<cfg.min_fill_frac*normal or size<=0:
+                st='BLOCKED: 70% invested cap' if inv_cap-inv<cfg.min_fill_frac*normal else 'BLOCKED: 5% open-risk cap'; size=0.0
+            else:
+                rk=size*rf
+                if c.get('pending'): st='PENDING close'
+        if size>0:
+            npos+=1; secs[c['sector']]=secs.get(c['sector'],0)+1; inv+=size; risk+=rk
+        out.append({'ticker':c['ticker'],'status':st,'size_eur':round(size,2),'risk_eur':round(rk,2)})
+    return out
+
+# ---------------------------------------------------------------- exits (one position, one close at a time)
+@dataclass
+class Position:
+    entry: float
+    init_stop: float
+    stop: float
+    high: float                 # highest close since entry
+    days: int=0                 # trading days held
+    left: float=1.0             # fraction of the original position still held
+    booked: list=field(default_factory=list)   # scale-out levels already sold
+    armed50: bool=False         # the 50-day exit arms after the first close above the 50-day
+
+def trail_k(light,rsi14,close,s20,earn_soon,vix,cfg):
+    k=LIGHT_K[light]
+    tight=(rsi14 is not None and rsi14>75) or (s20 and close>1.10*s20) or bool(earn_soon) or (vix is not None and vix>30)
+    return min(k,cfg.tight_k) if tight else k
+
+def profit_levels(p,cfg):
+    """[(price, fraction of original, name)] for the configured scale-out style."""
+    R=p.entry-p.init_stop
+    if cfg.exit_style=='thirds': return [(p.entry+R,1/3,'+1R'),(p.entry+2*R,1/3,'+2R')]
+    if cfg.exit_style in ('half15','baseline'): return [(p.entry*1.15,0.5,'+15%')]
+    return []
+
+def update(p,close,atr_,rsi14,s20,s50,light,vix,earn_soon,cfg):
+    """Apply one daily close. Mutates p. Returns a list of (fraction_of_original, reason) to sell at the next open.
+    The stop only ever moves up."""
+    p.days+=1; p.high=max(p.high,close)
+    if s50 is not None and np.isfinite(s50) and close>s50: p.armed50=True
+    if cfg.exit_style=='baseline':      # today's rules: -7.5% stop, break-even at +7%, half at +15%, then trail 10% below the high
+        if close>=p.entry*1.07: p.stop=max(p.stop,p.entry)
+        if p.booked: p.stop=max(p.stop,p.high*0.90)
+    else:
+        if atr_ is not None and np.isfinite(atr_):
+            k=trail_k(light,rsi14,close,s20,earn_soon,vix,cfg); p.stop=max(p.stop,p.high-k*atr_)
+        if close>=p.entry*(1+cfg.breakeven_pct/100): p.stop=max(p.stop,p.entry)
+    r=close/p.entry-1
+    if close<=p.stop: return [(p.left,'stop' if p.stop<p.entry else ('break-even stop' if p.stop==p.entry else 'trailing stop'))]
+    if cfg.exit_style!='baseline' and p.armed50 and s50 is not None and np.isfinite(s50) and close<s50: return [(p.left,'close below 50-day')]
+    if p.days>=cfg.time_stop_days and r<cfg.time_stop_min_gain_pct/100: return [(p.left,f'time stop ({cfg.time_stop_days} days, < +{cfg.time_stop_min_gain_pct:g}%)')]
+    out=[]
+    for lvl,frac,name in profit_levels(p,cfg):
+        if name not in p.booked and close>=lvl and p.left-frac>1e-9:
+            p.booked.append(name); p.left-=frac; out.append((frac,f'book profit {name}'))
+    return out
+
+def next_profit_level(p,cfg):
+    for lvl,frac,name in profit_levels(p,cfg):
+        if name not in p.booked: return {'price':round(lvl,2),'sell_fraction':round(frac,3),'name':name}
+    return None
+
+def replay(closes,atrs,rsis,s20s,s50s,lights,vixs,earns,entry,cfg,init_atr=None,keep_after_exit=False):
+    """Replay a live holding from its purchase day through every close since (purchase day = entry close).
+    Returns (Position, events) where events lists (index, fraction, reason). Fully exited -> p.left==0,
+    unless keep_after_exit (live holdings: you may not have sold, so keep managing the stop and report every exit day)."""
+    a0=init_atr if init_atr is not None else (atrs[0] if len(atrs) else None)
+    st=entry_stop(entry,a0,cfg)
+    p=Position(entry=entry,init_stop=st,stop=st,high=entry); ev=[]
+    for i in range(1,len(closes)):
+        if p.left<=1e-9: break
+        acts=update(p,closes[i],atrs[i],rsis[i],s20s[i],s50s[i],lights[i],vixs[i],earns[i],cfg)
+        for f,why in acts:
+            ev.append((i,f,why))
+            if not why.startswith('book') and not keep_after_exit: p.left=0.0
+    return p,ev
+
+def bar_is_final(data_date,now_utc,session_close_utc):
+    """True if the last daily bar is a finished session. A bar for today's session is final only
+    15 minutes after the close (Yahoo settles the official close). The 19:30 Helsinki run is never final."""
+    if session_close_utc is None: return True
+    return not (pd.Timestamp(data_date).date()==session_close_utc.tz_convert('America/New_York').date() and now_utc<session_close_utc+pd.Timedelta(minutes=15))
+
+def time_stop_due(days_held,gain,cfg):
+    return days_held>=cfg.time_stop_days and gain<cfg.time_stop_min_gain_pct/100

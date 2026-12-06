@@ -1,18 +1,20 @@
 name: stock-desk
 
 # Times are UTC. Helsinki targets: pre-market 15:30, intraday ~19:30 (US open 16:30 Helsinki most of the year).
-# Both DST variants are scheduled; gate.py runs only on NYSE trading days inside the slot window,
-# and the (date, slot) marker in actions/cache stops duplicates. The :00 entries are the +30 min backups.
+# GitHub starts scheduled runs late under load (on 4 Dec 2026 every trigger came 7-11 h late) and may drop runs
+# queued at the top of the hour, so: odd minutes (never :00/:30), several backups per slot, and gate.py runs the
+# latest slot still due today (New York date) even when the trigger is late. The (date, slot) marker in
+# actions/cache stops duplicates, so extra triggers cost only the ~20 s gate step.
 on:
   schedule:
-    - cron: '30 12 * * 1-5'   # pre-market (US summer time)
-    - cron: '30 13 * * 1-5'   # pre-market (US winter time) / duplicate in summer
-    - cron: '0 13 * * 1-5'    # backup +30 min (summer)
-    - cron: '0 14 * * 1-5'    # backup +30 min (winter)
-    - cron: '30 16 * * 1-5'   # intraday (summer)
-    - cron: '30 17 * * 1-5'   # intraday (winter) / duplicate in summer
-    - cron: '0 17 * * 1-5'    # backup +30 min (summer)
-    - cron: '0 18 * * 1-5'    # backup +30 min (winter)
+    - cron: '23 12 * * 1-5'   # pre-market (US summer time)
+    - cron: '23 13 * * 1-5'   # pre-market (US winter time) / backup in summer
+    - cron: '47 14 * * 1-5'   # pre-market backup
+    - cron: '23 16 * * 1-5'   # intraday (summer)
+    - cron: '23 17 * * 1-5'   # intraday (winter) / backup in summer
+    - cron: '53 17 * * 1-5'   # intraday backup
+    - cron: '17 21 * * 1-5'   # after-close catch-up: runs the intraday slot with the real close if it was missed
+    - cron: '41 23 * * 1-5'   # late catch-up (still the same New York date)
   workflow_dispatch:
 
 permissions:
@@ -38,8 +40,8 @@ jobs:
           python-version: '3.13'
           cache: pip
 
-      - name: Install
-        run: pip install -r requirements.txt
+      - name: Install gate dependency only
+        run: pip install pandas_market_calendars==5.7.0
 
       - name: Gate (trading day, slot window)
         id: gate
@@ -70,6 +72,10 @@ jobs:
           path: data
           key: prices-${{ github.run_id }}
           restore-keys: prices-
+
+      - name: Install
+        if: steps.go.outputs.go == 'true'
+        run: pip install -r requirements.txt
 
       - name: Run pipeline
         if: steps.go.outputs.go == 'true'

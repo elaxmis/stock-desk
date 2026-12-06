@@ -1,0 +1,185 @@
+{
+ "periods": {
+  "in_sample": [
+   "2016-12-05",
+   "2023-12-04"
+  ],
+  "out_of_sample": [
+   "2023-12-05",
+   "2026-12-04"
+  ],
+  "full": [
+   "2016-12-05",
+   "2026-12-04"
+  ]
+ },
+ "bench": {
+  "in_sample": {
+   "SPY": {
+    "cagr": 12.63059309366501,
+    "max_dd": -33.61277356444363,
+    "ret_dd": 0.37576765480091007,
+    "total": 129.79845224524905
+   },
+   "QQQ": {
+    "cagr": 19.281411315439144,
+    "max_dd": -31.208656347918406,
+    "ret_dd": 0.6178225393777711,
+    "total": 243.27525966931964
+   },
+   "VWCE": {
+    "cagr": 9.358547559283004,
+    "max_dd": -33.430753177490935,
+    "ret_dd": 0.27993828046877967,
+    "total": 86.97475895855389,
+    "note": "VT in EUR before 2019-07-29, VWCE.DE after"
+   }
+  },
+  "out_of_sample": {
+   "SPY": {
+    "cagr": 18.320315814921774,
+    "max_dd": -22.76256357488686,
+    "ret_dd": 0.804844136059171,
+    "total": 65.58764950196334
+   },
+   "QQQ": {
+    "cagr": 19.854195143458007,
+    "max_dd": -26.40772729631099,
+    "ret_dd": 0.7518327844225932,
+    "total": 72.10687295275224
+   },
+   "VWCE": {
+    "cagr": 17.52525316789115,
+    "max_dd": -21.071450828284433,
+    "ret_dd": 0.8317060515058042,
+    "total": 62.27423843748716,
+    "note": "VT in EUR before 2019-07-29, VWCE.DE after"
+   }
+  },
+  "full": {
+   "SPY": {
+    "cagr": 14.355525224929245,
+    "max_dd": -33.61277356444363,
+    "ret_dd": 0.4270854113661971,
+    "total": 282.23660937449756
+   },
+   "QQQ": {
+    "cagr": 19.533348860481105,
+    "max_dd": -31.208656347918406,
+    "ret_dd": 0.625895220951541,
+    "total": 495.07627921385915
+   },
+   "VWCE": {
+    "cagr": 11.743703318948695,
+    "max_dd": -33.430753177490935,
+    "ret_dd": 0.3512844373143163,
+    "total": 203.41186617032062,
+    "note": "VT in EUR before 2019-07-29, VWCE.DE after"
+   }
+  }
+ },
+ "universe": "pit",
+ "coverage": {
+  "tickers_with_prices": 1142,
+  "members_without_data": 308,
+  "earnings_tickers": 1127,
+  "earnings_sources": {
+   "edgar": 0,
+   "yahoo": 1127
+  }
+ },
+ "missing_examples": [
+  "ABMD",
+  "ACC",
+  "ACE",
+  "ADS",
+  "AES",
+  "AET",
+  "AGN",
+  "AHL",
+  "AIRC",
+  "ALE",
+  "ALEX",
+  "ALTM",
+  "ALTR",
+  "ALXN",
+  "AMED",
+  "AMSG",
+  "ANDV",
+  "ANSS",
+  "ARG",
+  "ARNC",
+  "ARRS",
+  "ASGN",
+  "ASNA",
+  "ATGE",
+  "ATML",
+  "ATVI",
+  "ATW",
+  "AVB",
+  "AVNS",
+  "AVP",
+  "AZPN",
+  "BCR",
+  "BEAV",
+  "BERY",
+  "BHI",
+  "BIG",
+  "BIVV",
+  "BLD",
+  "BMS",
+  "BRCD",
+  "BRCM",
+  "BWLD",
+  "BXLT",
+  "CA",
+  "CAA",
+  "CAB",
+  "CADE",
+  "CCE",
+  "CCMP",
+  "CCP",
+  "CDAY",
+  "CDK",
+  "CEB",
+  "CELG",
+  "CERN",
+  "CHFC",
+  "CHK",
+  "CHS",
+  "CHX",
+  "CIT",
+  "CIVI",
+  "CLC",
+  "CLGX",
+  "CLI",
+  "CMA",
+  "CMD",
+  "COL",
+  "CONE",
+  "CPE",
+  "CPGX",
+  "CSC",
+  "CST",
+  "CTB",
+  "CTLT",
+  "CTRA",
+  "CTXS",
+  "CVC",
+  "CVET",
+  "CVG",
+  "CXO"
+ ],
+ "signal_counts": {
+  "A": 19139,
+  "B": 110785,
+  "C": 50621,
+  "D": 161406,
+  "B_rsi2": 12776,
+  "B_rsi14": 833,
+  "C_rsi2": 10507,
+  "C_rsi14": 16158,
+  "D_rsi2": 23283,
+  "D_rsi14": 16991
+ }
+}

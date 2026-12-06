@@ -1,18 +1,23 @@
 # Portfolio config for the stock desk. Edit when positions change. No orders are ever placed.
-account:
-  size_usd: 20000
-  base_currency: USD
-  show_currencies: [EUR, INR]   # converted at the day's ECB reference rate
-  risk_per_trade_pct: 1.0
-  max_position_usd: 4000
-  max_invested_pct: 70
+# The repo is public: everything in this file is visible to anyone.
+account:                    # the SWING account; long-term holdings are tracked separately and never use these limits
+  size_eur: 10000
+  base_currency: EUR        # USD prices are converted at the day's ECB reference rate
+  show_currencies: [USD, INR]
+  risk_per_trade_pct: 1.0   # ~EUR 100 between entry and initial stop
+  max_position_eur: 2000
+  max_invested_pct: 70      # EUR 7,000
+  max_open_risk_pct: 5      # EUR 500 across all open swing positions
 
-rules:                      # swing rules (holdings with rule: swing, and new setups)
-  stop_pct: -7.5            # initial stop below cost
-  target_pct: 15            # target above cost
-  breakeven_after_pct: 7    # move stop to cost once up this much
-  trail_pct: 10             # after target: sell half (suggestion) and trail the rest this far below the high since purchase
-  time_stop_days: 30        # informational only for holdings
+swing_rules:                # RULES.md explains each one; picked by the walk-forward test in results/backtest.md
+  entry: D                  # B (mild dip) or C (medium dip), each with a bounce day
+  dip_entry: D
+  exit_style: baseline      # -7.5% stop, break-even at +7%, half at +15%, trail the rest 10% below the high
+  breakeven_pct: 7           # fixed at 7 in the baseline exit style
+  time_stop_days: 30
+  time_stop_min_gain_pct: 5
+  sector_cap: 2
+  earnings_block_tdays: 5
 
 holdings:
   - ticker: NVDA
@@ -20,7 +25,7 @@ holdings:
     cost: 107.00
     cost_currency: EUR       # converted to USD with the ECB rate on the purchase date
     purchase_date: 2024-05-15  # "May 2024" - exact day unknown, mid-month assumed
-    rule: long_term_200dma     # no swing stop/target; alert once on a close crossing below the 200-day (info once when back above)
+    rule: long_term_200dma     # Long-term tab only: alert once on a close crossing below the 200-day (info once when back above)
   - ticker: ANT
     shares: 13
     cost: 83.00
@@ -31,9 +36,9 @@ holdings:
     shares: 10
     cost: 172.50
     cost_currency: USD
-    purchase_date: null
+    purchase_date: null        # please fill in: the ATR trail and the time stop need the purchase day
     rule: swing
 
 watchlist:
   - ticker: AMD
-    note: wants to invest; alert when the v3 entry is valid (trend template + pullback + light not RED + no earnings within 5 trading days)
+    note: wants to invest; alert when the rules give an entry signal (light allows it, no earnings within 5 trading days)

@@ -1,4 +1,4 @@
-"""Universe (S&P 500 + Nasdaq-100 + portfolio tickers) and price cache in data/*.parquet.
+"""Universe (S&P 500 + Nasdaq-100 + S&P 400 midcaps + portfolio tickers) and price cache in data/*.parquet.
 First run downloads full history (period=max); later runs only fetch the last 3 months and append."""
 import pandas as pd, requests, io, time, yfinance as yf, os, json, yaml
 from common import log, ROOT
@@ -16,12 +16,12 @@ def tbl(url):
 uf=f"{D}/universe.csv"
 try:
     parts=[]
-    for n,u in [("SP500","https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"),("NDX","https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies")]:
+    for n,u in [("SP500","https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"),("NDX","https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies"),("SP400","https://en.wikipedia.org/wiki/List_of_S%26P_400_companies")]:
         t=tbl(u); t['Index']=n; parts.append(t); log(f"universe {n}: {len(t)}")
     parts.append(pd.DataFrame({'Symbol':port,'Index':'Portfolio'}))
-    u=pd.concat(parts); u['Symbol']=u.Symbol.astype(str).str.replace('.','-',regex=False).str.strip()
+    u=pd.concat(parts); u['Symbol']=u.Symbol.astype(str).str.replace(r'\[.*?\]','',regex=True).str.replace('.','-',regex=False).str.strip()
     u=u.groupby('Symbol').agg({'Sector':'first','Name':'first','Index':lambda s:'/'.join(sorted(set(s)))}).reset_index()
-    if len(u)<450: raise ValueError(f"universe too small: {len(u)}")
+    if len(u)<850: raise ValueError(f"universe too small: {len(u)}")
     u.to_csv(uf,index=False)
 except Exception as e:
     if not os.path.exists(uf): raise
