@@ -70,6 +70,23 @@ def card(t,guest):
 <h4>4. News</h4>{news_for(t)}
 <p><b>{e(w['summary'])}</b> Guidance only, not advice.</p></details>"""
 GUEST_STATUS=lambda s: s if s.startswith(('PENDING','BLOCKED: earnings','BLOCKED: RED light','BLOCKED: repeat filter','BLOCKED: within','BLOCKED: bad news','BLOCKED: news-driven')) else 'signal'   # caps and limits depend on holdings: hidden
+# Owner page only: "Refresh now" starts a stock-desk run through functions/api/refresh.js and reloads when it is deployed.
+REFRESH="""<button id=rf class=lo style="margin-right:6px;cursor:pointer">Refresh now</button><div class=note id=rfs style="display:none;float:right;clear:right;margin:4px 0"></div>
+<script>(function(){var b=document.getElementById('rf'),s=document.getElementById('rfs'),t0=0,id=null,tm=null;
+function say(m,err){s.style.display='block';s.style.color=err?'#c62828':'#555';s.innerHTML=m}
+function el(){var x=Math.max(0,Math.round((Date.now()-t0)/1000));return Math.floor(x/60)+'m '+('0'+x%60).slice(-2)+'s'}
+function done(m,err){clearInterval(tm);b.disabled=false;b.textContent='Refresh now';say(m,err)}
+function poll(){fetch('/api/refresh'+(id?'?id='+id:''),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var r=j.run;
+ if(!r){say('Waiting for GitHub to start the run... '+el());return}
+ if(!id){if(Date.parse(r.created_at)<t0-60000){say('Waiting for GitHub to start the run... '+el());return}id=r.id}
+ if(r.status!=='completed'){say('Running ('+r.status.replace('_',' ')+')... '+el());return}
+ if(r.conclusion==='success'){done('Done in '+el()+'. Reloading...');setTimeout(function(){location.href='/?r='+Date.now()},8000)}
+ else done('Run '+r.conclusion+'. <a href="'+r.html_url+'" target=_blank rel=noopener>Open the log</a>',true)}).catch(function(){say('Running... '+el()+' (status check failed, retrying)')})}
+function track(i,t){t0=t||Date.now();id=i||null;b.disabled=true;b.textContent='Running...';say('Starting...');poll();tm=setInterval(poll,15000)}
+b.onclick=function(){b.disabled=true;fetch('/api/refresh',{method:'POST',headers:{'X-Refresh':'1'}}).then(function(r){return r.json().then(function(j){return[r.status,j]})}).then(function(a){var c=a[0],j=a[1];
+ if(c===202)track(j.id);else if(c===409&&j.run)track(j.run.id,Date.parse(j.run.created_at));
+ else{b.disabled=false;say(j.message||('Error '+c),true)}}).catch(function(){b.disabled=false;say('Could not reach the refresh service.',true)})};})();</script>"""
+
 def build(guest):
     HOLD=set(R['holdings'])|set(R.get('long_term',{})) if guest else set()
     setups=GV.ranked([dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD])   # guest: renumbered after removing held names
@@ -163,7 +180,7 @@ details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:
 .lo{{float:right;margin-top:4px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;text-decoration:none;font-weight:600}} input[name=tab]{{display:none}} input[name=tab]+label{{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600}}
 input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:1px solid #ccc;padding-top:6px}} {css_show}
 </style></head><body>
-<a class=lo href=/logout onclick="try{{var x=new XMLHttpRequest();x.open('GET','/logout',true,'logout','logout');x.onloadend=function(){{location.href='/logout'}};x.send();return false}}catch(_){{return true}}">Log out</a><h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>
+<a class=lo href=/logout onclick="try{{var x=new XMLHttpRequest();x.open('GET','/logout',true,'logout','logout');x.onloadend=function(){{location.href='/logout'}};x.send();return false}}catch(_){{return true}}">Log out</a><h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>{"" if guest else REFRESH}
 <div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
 <div class=miss id=miss><b>Run missed.</b> The scheduled run due <span id=due></span> has not updated this page. Start one from GitHub Actions (stock-desk, Run workflow) or check the Actions log.</div>
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};
