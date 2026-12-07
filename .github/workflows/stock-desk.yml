@@ -16,6 +16,11 @@ on:
     - cron: '17 21 * * 1-5'   # after-close catch-up: runs the intraday slot with the real close if it was missed
     - cron: '41 23 * * 1-5'   # late catch-up (still the same New York date)
   workflow_dispatch:
+    inputs:
+      alerts:
+        description: 'Send ntfy alerts on this manual run (the dashboard Refresh button sets this)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -122,6 +127,20 @@ jobs:
             echo "::error::auth middleware or clean guest page missing: nothing deployed"; exit 1
           fi
 
+      # Refresh button (functions/api/refresh.js) needs Pages secret GH_DISPATCH_TOKEN. It is kept as an Actions secret
+      # and pushed here, before the deploy, so the new deployment picks it up. Value goes through stdin only, never logged.
+      # A failure here never blocks the deploy.
+      - name: Sync refresh token to Pages
+        if: steps.go.outputs.go == 'true'
+        env:
+          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$GH_DISPATCH_TOKEN" ]; then echo "GH_DISPATCH_TOKEN not set: refresh button stays 'not configured'"; exit 0; fi
+          printf %s "$GH_DISPATCH_TOKEN" | npx -y wrangler@4 pages secret put GH_DISPATCH_TOKEN --project-name=stock-desk >/dev/null 2>&1 \
+            && echo "refresh token synced" || echo "::warning::could not sync GH_DISPATCH_TOKEN to Pages"
+
       - name: Deploy to Cloudflare Pages
         if: steps.go.outputs.go == 'true'
         uses: cloudflare/wrangler-action@v4
@@ -145,11 +164,11 @@ jobs:
           path: .ran-marker
           key: ran-${{ steps.gate.outputs.date }}-${{ steps.gate.outputs.slot }}
 
-      # Push alert via ntfy. Skipped unless the NTFY_TOPIC secret exists, and only on scheduled runs
-      # (manual test runs never send). Quiet hours 23:00-07:00 Helsinki are applied in s2_analyze.py.
+      # Push alert via ntfy. Skipped unless the NTFY_TOPIC secret exists, and only on scheduled runs or manual runs
+      # with alerts=true (the dashboard Refresh button); plain manual test runs never send. Quiet hours 23:00-07:00 Helsinki are applied in s2_analyze.py.
       # always(): a failed deploy must not swallow alerts that s2 already marked as sent.
       - name: Send alert (ntfy)
-        if: always() && steps.pipe.outcome == 'success' && env.NTFY_TOPIC != '' && github.event_name == 'schedule'
+        if: always() && steps.pipe.outcome == 'success' && env.NTFY_TOPIC != '' && (github.event_name == 'schedule' || inputs.alerts == true)
         run: |
           python - <<'PY'
           import json, os, urllib.request
