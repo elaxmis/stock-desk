@@ -49,6 +49,15 @@ recovery:                   # Recovery WATCH table (RULES.md 9): no allocation, 
   near_miss_show: 10
   fund_cache_days: 7        # fundamentals re-pulled weekly (data/recovery_fund.json, data/recovery_pe.json)
 
+india:                      # India market (RULES.md 10): the same swing rules on NSE stocks, own dashboard view (US | India switch)
+  enabled: true
+  watch_only: true          # WATCH ONLY: the India backtest missed the adoption bar (results/backtest.md, India market); no India alerts
+  indices: [nifty50, niftynext50, niftymidcap150]   # official Nifty lists (india/ + weekly refresh); add niftysmallcap250 for the Nifty 500 set
+  min_price_inr: 50         # liquidity: close above INR 50 ...
+  min_traded_value_inr: 250000000   #   ... and 20-day average traded value above INR 25 crore
+  share_decimals: 0         # whole shares (NSE has no fractional shares)
+  holdings: []              # India swing holdings: - {ticker: RELIANCE, shares: 10, cost: 1300.0, purchase_date: 2026-12-01}  (cost in INR)
+
 holdings:
   - ticker: NVDA
     shares: 80

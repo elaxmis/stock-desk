@@ -207,17 +207,18 @@ def split(rows,c):
 COLS=[('ticker','ticker'),('name','name'),('sector','sector'),('close','price'),('hi52','52w high'),('lo52','52w low'),('below_hi_pct','% below high'),
       ('above_lo_pct','% off low'),('trend','trend'),('pe_txt','P/E (sector median)'),('rev_txt','revenue y/y'),('eps_txt','EPS y/y'),('cash_txt','net cash (debt)'),
       ('fcf_txt','FCF TTM'),('news_txt','news'),('reason','reason for the fall'),('score','criteria'),('failed_txt','failed')]
-def money(v):
+def money(v,cur='USD'):
     if v is None: return 'n/a'
     a=abs(v); s='-' if v<0 else ''
+    if cur=='INR': return f"{s}₹{a/1e7:,.0f} Cr"   # crore = 10 million rupees
     return f"{s}${a/1e9:.1f}B" if a>=1e9 else f"{s}${a/1e6:.0f}M"
-def cells(r):
+def cells(r,cur='USD'):
     m=r['m']; f=lambda v,suf='%': 'n/a' if v is None else f"{v:+.1f}{suf}"
     rv=f(m.get('rev_yoy'))+(f" {m['rev_src']}" if m.get('rev_src') else '')+(f" (Q {f(m.get('rev_q_yoy'))})" if m.get('rev_q_yoy') is not None else '')
     ep=('n/a' if m.get('eps_now') is None else (f(m.get('eps_yoy')) if m.get('eps_yoy') is not None else f"{m['eps_prev']:g} → {m['eps_now']:g}")+f" {m['eps_src']}")
     return {'trend':'up' if r['checks']['trend_up']['ok'] else r['checks']['trend_up']['why'],
             'pe_txt':('n/a' if m.get('pe') is None else f"{m['pe']:g}")+f" ({'n/a' if r.get('sector_pe') is None else format(r['sector_pe'],'g')})",
-            'rev_txt':rv,'eps_txt':ep,'cash_txt':money(m.get('net_cash')),'fcf_txt':money(m.get('fcf')),
+            'rev_txt':rv,'eps_txt':ep,'cash_txt':money(m.get('net_cash'),cur),'fcf_txt':money(m.get('fcf'),cur),
             'news_txt':r['news'].get('tag','unchecked')+(f": {r['news']['reason']}" if r['news'].get('reason') else ''),
             'score':f"{r['passed']}/7",'failed_txt':'; '.join(f"{LABEL[k]}: {v['why']}" for k,v in r['checks'].items() if not v['ok']) or '–'}
 def render(rec,guest,held,safe_text=lambda s:s):
@@ -229,7 +230,7 @@ def render(rec,guest,held,safe_text=lambda s:s):
         if not rows: return "<p class=note>None today.</p>"
         h="".join(f"<th>{e(n)}</th>" for _,n in COLS); b=""
         for r in rows:
-            r={**r,**cells(r)}
+            r={**r,**cells(r,rec.get('currency','USD'))}
             b+="<tr>"+"".join(f"<td>{e('n/a' if r.get(k) is None else (f'{r[k]:,.2f}' if isinstance(r[k],float) else str(r[k])))}</td>" for k,_ in COLS)+"</tr>"
         li=""
         for r in rows:
@@ -251,9 +252,10 @@ def render(rec,guest,held,safe_text=lambda s:s):
             f"<h2>Pass all 7</h2>{tbl(rec['full'])}<h2>Near misses ({c['near_miss_min']}-6 of 7)</h2>{tbl(rec['near'])}")
 
 # ------------------------------------------------------------ fetching (best-effort, cached weekly)
+def ysym(t): return t if str(t).endswith('.NS') else str(t).replace('.','-')   # BRK.B -> BRK-B; NSE tickers keep '.NS'
 def fetch_yahoo(t):
     import yfinance as yf
-    tk=yf.Ticker(t.replace('.','-')); out={'info':None,'q_rev':None,'a_rev':None,'a_eps':None}
+    tk=yf.Ticker(ysym(t)); out={'info':None,'q_rev':None,'a_rev':None,'a_eps':None}
     try:
         i=tk.info or {}
         out['info']={k:i.get(k) for k in ('trailingEps','forwardEps','totalCash','totalDebt','currentRatio','debtToEquity','freeCashflow','trailingPE','shortName')}
@@ -261,10 +263,15 @@ def fetch_yahoo(t):
     def rows(df,name):
         if df is None or getattr(df,'empty',True) or name not in df.index: return None
         s=df.loc[name].dropna(); return [(str(d.date()),float(v)) for d,v in s.sort_index(ascending=False).items()]
-    try: out['q_rev']=rows(tk.quarterly_income_stmt,'Total Revenue')
+    nse=str(t).endswith('.NS')   # India (RULES.md 10): Yahoo names NSE revenue 'Operating Revenue' and has no EPS rows
+    try:
+        q=tk.quarterly_income_stmt; out['q_rev']=rows(q,'Total Revenue') or (rows(q,'Operating Revenue') if nse else None)
     except Exception: pass
     try:
-        a=tk.income_stmt; out['a_rev']=rows(a,'Total Revenue'); out['a_eps']=rows(a,'Diluted EPS')
+        a=tk.income_stmt; out['a_rev']=rows(a,'Total Revenue') or (rows(a,'Operating Revenue') if nse else None); out['a_eps']=rows(a,'Diluted EPS')
+        if nse and not out['a_eps']:   # EPS = net income to shareholders / today's share count, so EPS y/y = net income y/y
+            ni=rows(a,'Net Income Common Stockholders'); sh=num((tk.info or {}).get('sharesOutstanding'))
+            if ni and sh: out['a_eps']=[(d,v/sh) for d,v in ni]; out['eps_from_net_income']=True
     except Exception: pass
     return out
 def fetch_sec(cik,get):
@@ -299,7 +306,7 @@ def load_sector_pe(tickers,cache_file,days,today=None):
     except Exception: c={}
     if c.get('fetched') and (today-dt.date.fromisoformat(c['fetched'])).days<days and len(c.get('pe',{}))>=0.8*len(tickers): return c['pe']
     def one(t):
-        try: return t,num((yf.Ticker(t.replace('.','-')).info or {}).get('trailingPE'))
+        try: return t,num((yf.Ticker(ysym(t)).info or {}).get('trailingPE'))
         except Exception: return t,None
     with ThreadPoolExecutor(8) as ex: pe=dict(ex.map(one,tickers))
     got=sum(v is not None for v in pe.values())
@@ -311,13 +318,22 @@ def sector_medians(pe,sector):
         if v is not None and v>0 and sector.get(t): by.setdefault(sector[t],[]).append(v)
     return {s:round(float(np.median(v)),1) for s,v in by.items() if len(v)>=5}
 
-def main():
+def main(market='US'):
+    """market 'US' (default, unchanged) or 'IN' (RULES.md 10: data/in/, Nifty universe, INR liquidity, Nifty 50 as the
+    market, Indian publishers for news, Yahoo fundamentals only: SEC EDGAR has no NSE companies)."""
     import pandas as pd, yaml, glob
     import pandas_market_calendars as mcal
     import news as NW
     from common import log, ROOT, name
-    t0=time.time(); D=f"{ROOT}/data"; P=yaml.safe_load(open(f"{ROOT}/portfolio.yml")); c=cfg(P)
+    t0=time.time(); P=yaml.safe_load(open(f"{ROOT}/portfolio.yml")); c=cfg(P)
     if c.get('enabled') is False: log('recovery: off'); return
+    IND=market=='IN'
+    if IND:
+        import india as IN
+        ic=IN.cfg(P); D=f"{ROOT}/data/in"; bench=IN.BENCH; calname=IN.CAL; tz=IN.TZ; minp,minv=float(ic['min_price_inr']),float(ic['min_traded_value_inr'])
+        _nm=json.load(open(f"{D}/names.json")) if os.path.exists(f"{D}/names.json") else {}
+        name=lambda t:_nm.get(t)
+    else: D=f"{ROOT}/data"; bench='SPY'; calname='NYSE'; tz='America/New_York'; minp,minv=10,20e6
     uni=pd.read_csv(f"{D}/universe.csv"); uni=uni[uni.Index.astype(str).ne('Portfolio')].drop_duplicates('Symbol')
     sector=dict(zip(uni.Symbol,uni.Sector.fillna('n/a')))
     px={}
@@ -325,19 +341,20 @@ def main():
         f=f"{D}/{s.replace('^','_')}.parquet"
         if os.path.exists(f):
             d=pd.read_parquet(f); d.index=pd.to_datetime(d.index).tz_localize(None).normalize(); px[s]=d[~d.index.duplicated(keep='last')]
-    spy=pd.read_parquet(f"{D}/SPY.parquet").Close; spy.index=pd.to_datetime(spy.index).tz_localize(None).normalize()
+    spy=pd.read_parquet(f"{D}/{bench.replace('^','_')}.parquet").Close; spy.index=pd.to_datetime(spy.index).tz_localize(None).normalize()
     data_date=spy.dropna().index[-1]
-    liquid=lambda d:len(d)>=60 and d.Close.iloc[-1]>10 and (d.Close*d.Volume).iloc[-20:].mean()>20e6   # the universe's liquidity rule (RULES.md 2)
+    liquid=lambda d:len(d)>=60 and d.Close.iloc[-1]>minp and (d.Close*d.Volume).iloc[-20:].mean()>minv   # the universe's liquidity rule (RULES.md 2; India: RULES.md 10)
     facts={s:price_facts(d.Close,c) for s,d in px.items() if liquid(d)}
     cand=[s for s,p in facts.items() if c_below_high(p,c)[0]]
     log(f"recovery: {len(cand)} of {len(facts)} liquid index stocks at least {c['min_below_high_pct']}% below the 52-week high")
-    try: cik=NW.cik_map(ROOT)
+    try: cik={} if IND else NW.cik_map(ROOT)
     except Exception as ex: cik={}; log(f"recovery: SEC ticker map unavailable ({type(ex).__name__})")
     fund,nf=load_fund(cand,f"{D}/recovery_fund.json",cik,c['fund_cache_days'])
     pe_all=load_sector_pe(list(facts),f"{D}/recovery_pe.json",c['fund_cache_days']); med=sector_medians(pe_all,sector)
-    sess=mcal.get_calendar('NYSE').valid_days(start_date=data_date-pd.Timedelta(days=30),end_date=data_date)
-    cut=pd.Timestamp(sess[-int(c['news_lookback_tdays'])].date()).tz_localize('America/New_York').tz_convert('UTC').to_pydatetime()
-    got=NW.cached_fetch(cand,f"{D}/news_cache.json",str(pd.Timestamp.now().date()),cik) if cand else {}
+    sess=mcal.get_calendar(calname).valid_days(start_date=data_date-pd.Timedelta(days=30),end_date=data_date)
+    cut=pd.Timestamp(sess[-int(c['news_lookback_tdays'])].date()).tz_localize(tz).tz_convert('UTC').to_pydatetime()
+    fetch=(lambda t:NW.fetch_ticker_in(t,name(t) or IN.nse(t),days=16)) if IND else None
+    got=NW.cached_fetch(cand,f"{D}/news_cache.json",str(pd.Timestamp.now().date()),cik,workers=3 if IND else 6,fetch=fetch) if cand else {}
     def window_fall(s,hd):   # % fall from the close on the stock's 52-week-high date to the lowest close since
         if not hd: return None
         w=s.loc[hd:].dropna(); return None if len(w)<2 else round((1-float(w.min())/float(w.iloc[0]))*100,1)
@@ -347,7 +364,7 @@ def main():
         src['yahoo']+=bool(y.get('info')); src['sec']+=bool(sc.get('rev') or sc.get('eps'))
         m=merge(p['close'],yahoo_metrics(y.get('info'),y.get('q_rev'),y.get('a_rev'),y.get('a_eps')),sec_metrics(sc.get('rev'),sc.get('eps')))
         it,ok=got.get(s,([],[]))
-        n=news_facts(it,ok,s,NW.aliases(s,name(s)),cut,NW)
+        n=news_facts(it,ok,IN.nse(s) if IND else s,NW.aliases(IN.nse(s) if IND else s,name(s)),cut,NW)
         r=evaluate(s,p,m,n,med.get(sector.get(s)),c)
         peers=[x for x in facts if sector.get(x)==sector.get(s) and x!=s]
         sf=[v for v in (window_fall(px[x].Close,p['hi_date']) for x in peers) if v is not None]
@@ -357,10 +374,12 @@ def main():
                                     window_fall(spy,p['hi_date']),r['checks']['results']['ok']))
         rows.append(r)
     full,near=split(rows,c)
-    rec={'data_date':str(data_date.date()),'config':c,'checked':len(cand),'full':full,'near':near,'note':NOTE,
-         'sources':f"Yahoo Finance quote summary for {src['yahoo']}/{len(cand)}, SEC EDGAR companyfacts for {src['sec']}/{len(cand)}; sector P/E medians from {sum(v is not None for v in pe_all.values())} Yahoo P/Es",
+    rec={'market':market,'currency':'INR' if IND else 'USD','data_date':str(data_date.date()),'config':c,'checked':len(cand),'full':full,'near':near,'note':NOTE,
+         'sources':f"Yahoo Finance quote summary for {src['yahoo']}/{len(cand)}, "+("no SEC data for NSE stocks" if IND else f"SEC EDGAR companyfacts for {src['sec']}/{len(cand)}")+f"; sector P/E medians from {sum(v is not None for v in pe_all.values())} Yahoo P/Es",
          'pass_counts':{k:sum(r['checks'][k]['ok'] for r in rows) for k in CRITERIA}}
     json.dump(rec,open(f"{D}/recovery.json","w"),indent=1,default=str)
-    log(f"recovery table: {len(full)} pass all 7, {len(near)} near misses; {rec['sources']}; fetched {nf} fundamentals; per criterion {rec['pass_counts']}; {time.time()-t0:.0f}s")
+    log(f"{'india ' if IND else ''}recovery table: {len(full)} pass all 7, {len(near)} near misses; {rec['sources']}; fetched {nf} fundamentals; per criterion {rec['pass_counts']}; {time.time()-t0:.0f}s")
 
-if __name__=='__main__': main()
+if __name__=='__main__':
+    import sys
+    main(sys.argv[sys.argv.index('--market')+1] if '--market' in sys.argv else 'US')

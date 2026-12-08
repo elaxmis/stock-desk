@@ -419,3 +419,34 @@ Entry D, baseline exits, break-even 7, time stop 30, same data, costs and period
 
 **Result:** 2 combos beat the live rules in both periods (2 of them with the worst drop at most 15% in each). Winner: **rep=on order=rank red=strong**; its weaker-period CAGR/DD margin over the live rules is 0.16.
 Caveat: 14 combos were compared on the same history, so the best one is partly luck; the survivorship caveats above still apply.
+
+## India market (8 Dec 2026)
+
+The live rules, unchanged (entry D, baseline exits -7.5% / break-even +7% / half at +15% / trail 10% / 30-day time stop,
+ranking order, REPEAT filter, RED = STRONG only within the 50% cap), on **250 stocks: today's Nifty 50 + Nifty Next 50 +
+Nifty Midcap 150** (india/ lists). Market light from the **Nifty 50 index (^NSEI)** in both roles of the US light; India VIX.
+Fixed EUR 10,000 converted at the ECB EUR/INR rate, **whole shares** (no fractions on NSE), liquidity: close above
+INR 50 and 20-day average traded value above INR 25 crore. Same
+simulator, costs (0.2% per order + 0.1% FX) and calendar periods as the US test. Earnings dates: Yahoo earnings history.
+Run with `python backtest/bt_data_in.py && python backtest/india_bt.py`.
+
+| Period | Market | CAGR % | max DD % | CAGR / DD | trades | win % | expectancy %/trade |
+|---|---|---|---|---|---|---|---|
+| First 7 years (2016-12-05 to 2023-12-04) | India | 5.01 | -15.37 | 0.33 | 283 | 47.0 | 1.41 |
+| | US (published live) | 4.70 | -11.34 | 0.41 | 317 | 47.3 | 1.13 |
+| | Nifty 50 index in EUR (price only, dividends of ~1-1.5% a year not included) | 10.80 | -41.05 | 0.26 | – | – | – |
+| Last 3 years (2023-12-05 to 2026-12-04) | India | 3.89 | -13.72 | 0.28 | 145 | 46.9 | 1.19 |
+| | US (published live) | 4.71 | -13.57 | 0.35 | 139 | 43.9 | 0.59 |
+| | Nifty 50 index in EUR (price only, dividends of ~1-1.5% a year not included) | 3.44 | -26.93 | 0.13 | – | – | – |
+| Full 10 years (2016-12-05 to 2026-12-04) | India | 4.56 | -15.37 | 0.30 | 428 | 46.0 | 1.38 |
+| | US (published live) | 3.88 | -15.33 | 0.25 | 453 | 44.4 | 0.95 |
+| | Nifty 50 index in EUR (price only, dividends of ~1-1.5% a year not included) | 8.67 | -41.05 | 0.21 | – | – | – |
+
+**Verdict:** **India is WATCH ONLY** (first 7 years: CAGR/DD 0.33, worst drop -15.37%; last 3 years: CAGR/DD 0.28, worst drop -13.72%). The adoption bar is positive return per drawdown AND a worst drop within 15% in BOTH test periods, as in the US pass rule; India misses it, and it also trails the US live rules on CAGR/DD in first 7 years, last 3 years while the survivorship bias below flatters it. India setups are ranked and shown with their size for reference, but never counted as signals, capped against the US book or alerted (RULES.md 10).
+
+**Caveats:** survivorship bias is larger than in the US test: only TODAY's index members are used (no free point-in-time
+Nifty membership), so stocks that fell out of the indices since 2016 are missing and the result is flattering. News check
+not backtested (no free historical headlines). Whole shares mean very high-priced stocks (e.g. above INR 1 lakh) can be
+skipped at half size. Yahoo leaves a few corporate actions unadjusted (one-day drops over 40%: MOTILALOFS 2024-01-01,
+PATANJALI 2020-01-27, TMPV 2025-10-14, VEDL 2026-04-30, JSL 2015-11-19; YESBANK 2020-03-06 is a real crash); no
+simulated trade was open on any of those days.

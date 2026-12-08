@@ -43,6 +43,12 @@ points, clearly positive news adds 10; a market-wide warning banner shows on big
 backtested (no free historical headlines); a price/volume proxy for news-driven drops was tested and is **off** because
 no variant raised return/drawdown in both periods on top of the live rules (results/backtest.md, "News check and the news proxy").
 
+**India market (8 Dec 2026): WATCH ONLY.** A US | India switch at the top of the dashboard shows the same rules on
+Nifty 50 + Nifty Next 50 + Nifty Midcap 150 (250 NSE stocks), with a Nifty 50 market light, sizes in INR and whole shares
+(10). In the same 10-year test India made 5.01% a year (max drawdown -15.37%, CAGR/DD 0.33) in the first 7 years and 3.89%
+(-13.72%, 0.28) in the last 3, below the US live rules (0.41 and 0.35) and with the first-period drop over 15%, on a
+universe that flatters it (today's members only). So India setups are shown and sized for reference but never alerted.
+
 **Recovery watch table (6 Dec 2026):** a separate Recovery tab lists stocks at least 50% below their 52-week high that
 are turning up with clean news, a healthy P/E, no results collapse, a cash cushion and growth ahead (9). Watch only: it
 never sizes, orders or changes the swing rules, and it is not backtested (no free historical fundamentals).
@@ -53,6 +59,7 @@ never sizes, orders or changes the swing rules, and it is not backtested (no fre
   these rules. They live on the dashboard's Long-term tab with one rule: alert once when a *finished* daily close crosses
   below the 200-day average (an info alert when it is back above).
 - Swing account: **EUR 10,000**. US prices are converted at the day's ECB reference rate.
+- **India (10)** runs the same rules on NSE stocks in its own dashboard view; it is **watch only**.
 
 ## 2. Universe
 
@@ -258,3 +265,43 @@ stops the run).
   for 8 quarters of revenue and EPS (TTM growth, 4-quarter test) when reachable. Growth values say TTM or FY.
   Fundamentals are cached weekly in `data/recovery_fund.json` and `data/recovery_pe.json`; the table is
   `data/recovery.json`. Thresholds are in `portfolio.yml` under `recovery`.
+
+## 10. India market (watch only; `india` in `portfolio.yml`)
+
+The US rules (1-9) stay exactly as they are. India runs the **same rules** on NSE stocks and has its own view behind
+the **US | India switch** at the top of the dashboard (US is the default): Swing, Holdings (owner only), Recovery,
+Backtest and Market tabs, prices in ₹. Code: `india.py` (settings, universe), `in_universe.py` (prices),
+`in_analyze.py` (signals), `recovery.py --market IN`, `india_view.py` (dashboard), `backtest/india_bt.py` (test).
+
+- **Status: WATCH ONLY** (`india.watch_only: true`). The adoption bar, set before the test, is positive return per
+  drawdown **and** a worst drop within 15% in **both** test periods (the US pass rule's drawdown limit). India missed it
+  (first 7 years 5.01% a year, max drawdown -15.37%, CAGR/DD 0.33; last 3 years 3.89%, -13.72%, 0.28; full 10 years
+  4.56%, -15.37%, 0.30) and trails the US live rules (0.41 / 0.35) while its universe is flattered by survivorship bias.
+  India setups are ranked and sized for reference only: no ntfy alerts, nothing counted against the US book. Going live
+  needs the owner's decision and a follow-up change (alerts). Check that your broker offers NSE stocks before acting.
+- **Universe:** today's official lists of **Nifty 50 + Nifty Next 50 + Nifty Midcap 150 = 250 stocks** (the Nifty
+  LargeMidcap 250 set), from the niftyindices.com constituent CSVs (NSE archive as fallback), refreshed weekly into
+  `data/in/`; the copies in `india/` are used if both downloads fail. `india.indices` can add `niftysmallcap250`
+  (Nifty 500 set, 500 stocks; not backtested). Yahoo `.NS` prices, free, no keys.
+- **Liquidity:** close above ₹50 and 20-day average traded value above ₹25 crore (the US $10 / $20M would drop most
+  Indian midcaps).
+- **Market light:** the US light with the **Nifty 50 index (^NSEI)** in both roles: RED when it closes below its
+  50-day; GREEN when it is above its 50-day and its 20-day is above its 50-day; YELLOW otherwise. India VIX is shown.
+- **Entry, REPEAT filter, ranking, STRONG, caps, exits:** exactly 4-6 (trend filter incl. within 35% of the 52-week
+  high, rule D dip and bounce, REPEAT filter on, ranking, -7.5% stop, break-even at +7%, half at +15%, trail 10%,
+  30-day time stop). Earnings dates from Yahoo.
+- **Size:** the fixed **EUR 10,000** converted to INR at the day's ECB reference rate (about ₹10 lakh); **whole shares**
+  rounded down (NSE has no fractions), so a very high-priced stock can get 0 shares at half size. The India book
+  (`india.holdings`, cost in ₹) is capped on its own; it does not share the US caps.
+- **News check (4.3 classifier):** headlines from the free Google News RSS search for the company name, kept only when
+  the publisher is Economic Times, Mint, Business Standard, Moneycontrol, BusinessLine, Financial Express, CNBC-TV18,
+  NDTV Profit, Business Today, The Hindu, Reuters, Bloomberg, FT, WSJ or CNBC (Yahoo's ticker feed is empty for NSE and
+  NSE's announcement API refuses scripts). Window: the last 3 NSE sessions (India time).
+- **Recovery tab:** the same 7 criteria (9) with INR liquidity and Yahoo fundamentals only (SEC has no NSE companies).
+  Yahoo gives NSE revenue as "Operating Revenue" and no EPS rows, so EPS y/y is net income to shareholders y/y
+  (today's share count).
+- **Runs:** India-only runs about 10:15, 13:15 and after the 15:30 close (IST) on NSE trading days, and every US run
+  and every manual or Refresh-button run refreshes India too (see README for the cron times).
+- **Backtest:** `python backtest/bt_data_in.py && python backtest/india_bt.py` (section "India market" in
+  results/backtest.md): same simulator, costs and calendar periods as the US test.
+

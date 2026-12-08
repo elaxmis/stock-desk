@@ -210,11 +210,55 @@ def fetch_ticker(ticker,cik=None,get=None):
         if k in seen: continue
         seen.add(k); uniq.append(it)
     return uniq,ok
+# ------------------------------------------------------------ India (RULES.md 10): Google News RSS search, allow-listed publishers only
+# Yahoo's ticker RSS is empty for NSE (.NS) tickers and NSE's own announcement API refuses scripts, so India headlines come from
+# the free Google News RSS search for the company name, kept only when the publisher is a genuine financial news outlet.
+IN_DOMAINS=('economictimes.indiatimes.com','livemint.com','business-standard.com','moneycontrol.com','thehindubusinessline.com',
+            'financialexpress.com','cnbctv18.com','ndtvprofit.com','businesstoday.in','thehindu.com','reuters.com','bloomberg.com','ft.com','wsj.com','cnbc.com')
+def source_in(url):
+    h=(urlparse(url or '').hostname or '').lower()
+    for d in IN_DOMAINS:
+        if h==d or h.endswith('.'+d): return d
+    return None
+def parse_gnews(xml_text):
+    """Google News RSS -> items from allow-listed publishers (publisher = the <source url>), ' - Publisher' cut from the title."""
+    out=[]
+    for i in ET.fromstring(xml_text).iter('item'):
+        s=i.find('source'); src=source_in(s.get('url') if s is not None else '')
+        title=(i.findtext('title') or '').strip(); url=(i.findtext('link') or '').strip()
+        if not src or not title: continue
+        pub_name=(s.text or '').strip() if s is not None else ''
+        if pub_name and title.endswith(' - '+pub_name): title=title[:-len(pub_name)-3].strip()
+        try: pub=parsedate_to_datetime(i.findtext('pubDate')).astimezone(dt.timezone.utc)
+        except Exception: continue
+        out.append({'title':title,'url':url,'source':src,'published':pub})
+    return out
+def in_query_name(name):
+    n=(name or '').strip()
+    while True:
+        m=SUFFIX.sub('',n).strip()
+        if m==n: break
+        n=m
+    return n
+def fetch_ticker_in(ticker,name,days=14,get=None):
+    """Headlines for one NSE stock (Google News RSS search for the company name, last `days` days). Returns (items, sources_ok)."""
+    import requests
+    from urllib.parse import quote
+    get=get or requests.get; q=in_query_name(name) or ticker
+    url=f"https://news.google.com/rss/search?q={quote(chr(34)+q+chr(34))}+when:{int(days)}d&hl=en-IN&gl=IN&ceid=IN:en"
+    for k in range(2):   # one retry: Google answers bursts with an occasional error
+        try:
+            r=get(url,headers=UA_WEB,timeout=10)
+            if r.status_code==200: return parse_gnews(r.text),['Google News (allow-listed Indian publishers)']
+        except Exception: pass
+        if k==0: time.sleep(2)
+    return [],[]
 def _ser(items): return [dict(i,published=i['published'].isoformat()) for i in items]
 def _de(items): return [dict(i,published=dt.datetime.fromisoformat(i['published'])) for i in items]
 CACHE_MAX_AGE_S=3*3600   # the premarket and intraday runs are ~4 h apart: each run sees fresh headlines, a re-run soon after reuses them
-def cached_fetch(tickers,cache_file,today,cik=None,workers=6,get=None,now=None,max_age_s=CACHE_MAX_AGE_S):
-    """Fetch each ticker at most once per max_age_s (cache in data/, replaced each new day), a few tickers in parallel."""
+def cached_fetch(tickers,cache_file,today,cik=None,workers=6,get=None,now=None,max_age_s=CACHE_MAX_AGE_S,fetch=None):
+    """Fetch each ticker at most once per max_age_s (cache in data/, replaced each new day), a few tickers in parallel.
+    fetch: optional one-ticker fetcher (India: lambda t: fetch_ticker_in(t, name)); default = the US sources."""
     from concurrent.futures import ThreadPoolExecutor
     now=time.time() if now is None else now; c={}
     if os.path.exists(cache_file):
@@ -223,7 +267,8 @@ def cached_fetch(tickers,cache_file,today,cik=None,workers=6,get=None,now=None,m
     if c.get('date')!=today: c={'date':today,'tickers':{}}
     need=[t for t in dict.fromkeys(tickers) if t not in c['tickers'] or now-c['tickers'][t].get('at',0)>max_age_s]
     with ThreadPoolExecutor(workers) as ex:
-        for t,(it,ok) in zip(need,ex.map(lambda t:fetch_ticker(t,(cik or {}).get(t.replace('-','.')) or (cik or {}).get(t),get),need)):
+        one=fetch or (lambda t:fetch_ticker(t,(cik or {}).get(t.replace('-','.')) or (cik or {}).get(t),get))
+        for t,(it,ok) in zip(need,ex.map(one,need)):
             c['tickers'][t]={'items':_ser(it),'sources':ok,'at':now}
     out={t:(_de(c['tickers'][t]['items']),c['tickers'][t]['sources']) for t in tickers}
     json.dump(c,open(cache_file,'w'))

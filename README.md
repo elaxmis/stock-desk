@@ -14,6 +14,12 @@ General guidance only. It never places orders; nothing here trades.
   sizing, holdings, alerts.json, `s_edgar.py` SEC filings (best-effort), `s3_dashboard.py` dashboard.
 - Dashboard tabs: Swing (setups, sector heat map, top names per sector, holdings with stop/trail/next profit level),
   Long-term (NVDA's 200-day rule, owner only), Backtest, Market. Shows the last run and warns when a run is missed.
+- **India (RULES.md 10, watch only):** a US | India switch at the top of the dashboard. `in_universe.py` (Nifty 50 +
+  Next 50 + Midcap 150 lists from niftyindices.com, copies in `india/`, Yahoo `.NS` prices in `data/in/`), `in_analyze.py`,
+  `recovery.py --market IN`, `india_view.py`. Backtest: `python backtest/bt_data_in.py && python backtest/india_bt.py`.
+  India crons (UTC, Mon-Fri; Helsinki winter time = UTC+2): 04:41 and 05:17 (in-open, 06:41 / 07:17), 07:43 and 08:19
+  (in-mid, 09:43 / 10:19), 10:23 and 11:07 (in-close, 12:23 / 13:07). India slots run only the India part (`MARKETS=IN`;
+  the US part of the page is restored from `data/results_us.json`); US slots, manual runs and the Refresh button run both.
 - `functions/_middleware.js`: HTTP Basic Auth on every Pages deployment: laxmi (DASHBOARD_PASSWORD) full site, guest
   (GUEST_PASSWORD) only /guest/, which never shows holdings, share counts, cost basis, P&L or sizes (`s3_dashboard.py` leak check).
 - `gate.py` + `.github/workflows/stock-desk.yml`: pre-market ~15:30 and intraday ~19:30 Helsinki on NYSE trading days.
