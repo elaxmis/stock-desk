@@ -419,3 +419,40 @@ Entry D, baseline exits, break-even 7, time stop 30, same data, costs and period
 
 **Result:** 2 combos beat the live rules in both periods (2 of them with the worst drop at most 15% in each). Winner: **rep=on order=rank red=strong**; its weaker-period CAGR/DD margin over the live rules is 0.16.
 Caveat: 14 combos were compared on the same history, so the best one is partly luck; the survivorship caveats above still apply.
+
+## India market (8 Dec 2026)
+
+The live rules, unchanged (entry D, baseline exits -7.5% / break-even +7% / half at +15% / trail 10% / 30-day time stop,
+ranking order, REPEAT filter, RED = STRONG only within the 50% cap), on **today's Nifty 500 set: Nifty 50 + Nifty Next 50 +
+Nifty Midcap 150 + Nifty Smallcap 250 (499 stocks with prices)** (india/ lists), next to the first 250-stock version without
+the smallcaps. Market light from the **Nifty 50 index (^NSEI)** in both roles of the US light; India VIX.
+Fixed EUR 10,000 converted at the ECB EUR/INR rate, **whole shares** (no fractions on NSE), liquidity: close above
+INR 50 and 20-day average traded value above INR 25 crore. Same
+simulator, costs (0.2% per order + 0.1% FX) and calendar periods as the US test. Earnings dates: Yahoo earnings history.
+Run with `python backtest/bt_data_in.py && python backtest/india_bt.py`.
+
+| Period | Universe | CAGR % | max DD % | CAGR / DD | trades | win % | expectancy %/trade |
+|---|---|---|---|---|---|---|---|
+| First 7 years (2016-12-05 to 2023-12-04) | India, Nifty 500 set (499 stocks, live view) | 6.77 | -11.73 | 0.58 | 290 | 47.9 | 2.41 |
+| | India, first version: Nifty 50 + Next 50 + Midcap 150 (250 stocks) | 5.01 | -15.37 | 0.33 | 283 | 47.0 | 1.41 |
+| | US (published live rules) | 4.70 | -11.34 | 0.41 | 317 | 47.3 | 1.13 |
+| | Nifty 50 index in EUR (price only, dividends of ~1-1.5% a year not included) | 10.80 | -41.05 | 0.26 | – | – | – |
+| Last 3 years (2023-12-05 to 2026-12-04) | India, Nifty 500 set (499 stocks, live view) | 4.75 | -16.23 | 0.29 | 175 | 44.6 | 1.03 |
+| | India, first version: Nifty 50 + Next 50 + Midcap 150 (250 stocks) | 3.89 | -13.72 | 0.28 | 145 | 46.9 | 1.19 |
+| | US (published live rules) | 4.71 | -13.57 | 0.35 | 139 | 43.9 | 0.59 |
+| | Nifty 50 index in EUR (price only, dividends of ~1-1.5% a year not included) | 3.44 | -26.93 | 0.13 | – | – | – |
+| Full 10 years (2016-12-05 to 2026-12-04) | India, Nifty 500 set (499 stocks, live view) | 5.41 | -12.21 | 0.44 | 451 | 45.9 | 2.12 |
+| | India, first version: Nifty 50 + Next 50 + Midcap 150 (250 stocks) | 4.56 | -15.37 | 0.30 | 428 | 46.0 | 1.38 |
+| | US (published live rules) | 3.88 | -15.33 | 0.25 | 453 | 44.4 | 0.95 |
+| | Nifty 50 index in EUR (price only, dividends of ~1-1.5% a year not included) | 8.67 | -41.05 | 0.21 | – | – | – |
+
+**Verdict: India stays WATCH ONLY** (owner's decision, 8 Dec 2026: watch only whatever the result; no India alerts).
+Nifty 500 set: first 7 years: CAGR/DD 0.58, worst drop -11.73%; last 3 years: CAGR/DD 0.29, worst drop -16.23%. 250-stock version: first 7 years: CAGR/DD 0.33, worst drop -15.37%; last 3 years: CAGR/DD 0.28, worst drop -13.72%. The Nifty 500 set does not beat the US live rules on CAGR/DD in both test periods.
+
+**Caveats:** survivorship bias is larger than in the US test: only TODAY's index members are used (no free point-in-time
+Nifty membership), so stocks that fell out of the indices since 2016 are missing and the result is flattering; the
+smallcap list is the most affected (today's smallcaps include past winners promoted from below the index). News check
+not backtested (no free historical headlines). Whole shares mean very high-priced stocks (e.g. above INR 1 lakh) can be
+skipped at half size. 13 of the 500 price histories have one-day drops over 40% (checked 8 Dec 2026): some are real
+(Yes Bank, March 2020), most look like splits or bonuses Yahoo left unadjusted (e.g. Motilal Oswal, GPIL, Capri Global on
+1 Jan 2024); a held position is stopped out at the fake gap, and the 35%-from-high trend filter blocks new entries after it, so these mostly hurt the result.

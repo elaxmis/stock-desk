@@ -4,10 +4,12 @@ import json, html, os, shutil
 from common import log, ROOT, label, name
 import guest_view as GV
 import recovery as RC
+import india_view as IV
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
 DL=json.load(open(f"{ROOT}/data/download.json")) if os.path.exists(f"{ROOT}/data/download.json") else {'ok':0,'fail':[]}
 RCV=json.load(open(f"{ROOT}/data/recovery.json")) if os.path.exists(f"{ROOT}/data/recovery.json") else None   # recovery.py (watch only)
+RI,RCI,BTI=IV.load(ROOT)   # India (RULES.md 10): in_analyze.py, recovery.py --market IN, backtest/india_bt.py
 hb=R.get('heartbeat') or json.load(open(f"{ROOT}/data/heartbeat.json"))
 e=html.escape; L=R['light']; col={'GREEN':'#1a7f37','YELLOW':'#b8860b','RED':'#c62828'}[L['today']]; FINAL=R.get('bar_final',True)
 SZ=R['sizing']; fx=R['fx']
@@ -87,7 +89,15 @@ b.onclick=function(){b.disabled=true;fetch('/api/refresh',{method:'POST',headers
  if(c===202)track(j.id);else if(c===409&&j.run)track(j.run.id,Date.parse(j.run.created_at));
  else{b.disabled=false;say(j.message||('Error '+c),true)}}).catch(function(){b.disabled=false;say('Could not reach the refresh service.',true)})};})();</script>"""
 
+TABIN_CSS=("input[name=tabin]{display:none} input[name=tabin]+label{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;"
+           "border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600} input[name=tabin]:checked+label{background:#fff} ")
 def build(guest):
+    """The page with the US | India switch at the top: US (default) = every existing tab unchanged; India = india_view.py."""
+    p=_build(guest); i,j=p.index('<!--US-START-->'),p.index('<!--US-END-->')
+    india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"))
+    p=p[:i]+IV.market_switch(p[i+len('<!--US-START-->'):j],india)+p[j+len('<!--US-END-->'):]
+    return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+'</style></head>',1)
+def _build(guest):
     HOLD=set(R['holdings'])|set(R.get('long_term',{})) if guest else set()
     setups=GV.ranked([dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD])   # guest: renumbered after removing held names
     if guest: setups=[dict(r,status=GUEST_STATUS(r['status'])) for r in setups]
@@ -181,19 +191,20 @@ details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:
 input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:1px solid #ccc;padding-top:6px}} {css_show}
 </style></head><body>
 <a class=lo href=/logout onclick="try{{var x=new XMLHttpRequest();x.open('GET','/logout',true,'logout','logout');x.onloadend=function(){{location.href='/logout'}};x.send();return false}}catch(_){{return true}}">Log out</a><h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>{"" if guest else REFRESH}
-<div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
+<!--US-START--><div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
 <div class=miss id=miss><b>Run missed.</b> The scheduled run due <span id=due></span> has not updated this page. Start one from GitHub Actions (stock-desk, Run workflow) or check the Actions log.</div>
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};
 document.getElementById('nr').textContent=f(t);if(Date.now()>t+90*60000){{document.getElementById('due').textContent=f(t);document.getElementById('miss').style.display='block'}}}})();</script>
-{radios}{panes}
+{radios}{panes}<!--US-END-->
 </body></html>"""
 open(f"{ROOT}/dashboard/index.html","w").write(build(False))
 if os.path.exists(f"{ROOT}/results/equity.png"): shutil.copy(f"{ROOT}/results/equity.png",f"{ROOT}/dashboard/backtest.png")
 G=f"{ROOT}/dashboard/guest"; shutil.rmtree(G,ignore_errors=True); os.makedirs(G)
-for f in ("market.png","backtest.png","seasonality.png"):
+for f in ("market.png","backtest.png","seasonality.png","market_in.png"):
     if os.path.exists(f"{ROOT}/dashboard/{f}"): shutil.copy(f"{ROOT}/dashboard/{f}",f"{G}/{f}")
 if os.path.exists(f"{ROOT}/dashboard/longterm.png"): shutil.copy(f"{ROOT}/dashboard/longterm.png",f"{G}/{GV.CHART}")
 gp=build(True)
-leaks=GV.leak_check(gp,R['holdings'],R.get('long_term',{}),name)
+_IH={IV.IN.nse(t):h for t,h in ((RI or {}).get('holdings') or {}).items()}; _INN={IV.IN.nse(t):h.get('name') for t,h in ((RI or {}).get('holdings') or {}).items()}
+leaks=GV.leak_check(gp,{**R['holdings'],**_IH},R.get('long_term',{}),lambda t:name(t) or _INN.get(t))
 if leaks: raise SystemExit(f"guest page leak check failed: {leaks}")
 open(f"{G}/index.html","w").write(gp); log("dashboard written (full + guest), guest leak check passed"+(f"; recovery tab rows: {len(RCV['full'])} pass all 7, {len(RCV['near'])} near misses" if RCV else "; recovery tab: no data"))

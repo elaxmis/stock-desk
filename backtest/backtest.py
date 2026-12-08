@@ -9,15 +9,26 @@ import numpy as np, pandas as pd
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,ROOT)
 import rules as RL
 from common import replace_section
-B=f"{ROOT}/bt_cache"; PX=f"{B}/prices"; OUT=f"{ROOT}/results"; os.makedirs(OUT,exist_ok=True)
+MKT=os.environ.get('BT_MARKET','US')   # 'IN': the India market (india.py; data from backtest/bt_data_in.py, today's Nifty members only)
+B=f"{ROOT}/bt_cache"+("/in" if MKT=='IN' else ""); PX=f"{B}/prices"; OUT=f"{ROOT}/results"; os.makedirs(OUT,exist_ok=True)
 COST=0.002; FXC=0.001; ACCT=10000.0
 def log(m): print(time.strftime('%H:%M:%S'),m,flush=True)
 # ------------------------------------------------------------ load
-M=json.load(open(f"{B}/members.json")); EARN=json.load(open(f"{B}/earnings.json")) if os.path.exists(f"{B}/earnings.json") else {}; EARN_SRC=EARN.pop('_source',{})
+ICFG={}; SIMKW={}   # India: liquidity in INR and whole shares (RULES.md 10); empty for the US = unchanged defaults
+if MKT=='IN':
+    import yaml as _y, india as INM
+    _ic=INM.cfg(_y.safe_load(open(f"{ROOT}/portfolio.yml"))); _u=pd.read_csv(f"{B}/universe.csv")
+    if os.environ.get('BT_IN_INDICES'):   # subset of the cached universe, e.g. the 250-stock large+midcap version (india_bt.py)
+        _lab={INM.INDEX_FILES[k][1] for k in os.environ['BT_IN_INDICES'].split(',')}
+        _u=_u[_u.Index.astype(str).str.split('/').map(lambda x:bool(_lab&set(x)))]
+    M={'intervals':{'IN':[{'ticker':t,'start':'1900-01-01','end':None} for t in _u.Symbol]},'sectors':dict(zip(_u.Symbol,_u.Sector))}
+    ICFG=dict(min_price=float(_ic['min_price_inr']),min_dollar_volume=float(_ic['min_traded_value_inr'])); SIMKW=dict(share_decimals=int(_ic['share_decimals']))
+else: M=json.load(open(f"{B}/members.json"))
+EARN=json.load(open(f"{B}/earnings.json")) if os.path.exists(f"{B}/earnings.json") else {}; EARN_SRC=EARN.pop('_source',{})
 def rd(s):
     f=f"{PX}/{s.replace('^','_')}.parquet"
     return pd.read_parquet(f) if os.path.exists(f) else None
-spy=rd('SPY'); dates=spy.index[spy.index>='2014-01-01']
+spy=rd('^NSEI' if MKT=='IN' else 'SPY'); dates=spy.index[spy.index>='2014-01-01']
 UNIV=os.environ.get('BT_UNIVERSE','pit')   # pit: point-in-time S&P 500 + S&P 400 (+ current NDX); sp500: point-in-time S&P 500 only; current: today's members only
 iv={}
 for idx,lst in M['intervals'].items():
@@ -42,14 +53,19 @@ allm=set(iv)
 miss=[t for t in allm if t not in tick and any((en is None or en>='2016-01-01') for _,_,en in iv[t])]
 log(f"{len(tick)} tickers with prices; {len(miss)} past/present members since 2016 without Yahoo data (survivorship gap)")
 sector={t:(M['sectors'].get(t) or f'n/a:{t}') for t in tick}
-I=RL.indicators(O,H,L,C.ffill(limit=5),V,member)
+I=RL.indicators(O,H,L,C.ffill(limit=5),V,member,cfg=RL.Cfg(**ICFG))
 I['C']=C   # raw closes for signals (no forward fill)
 S,_=RL.entry_signals(I)
 _SN,_PN=RL.entry_signals(I,RL.Cfg(trend_max_below_high_pct=None))   # trend filter without the 52-week-high condition (RULES.md 4, trend_high.py)
 D_NOHI=_SN['D'].fillna(False).to_numpy(dtype=bool); TREND_NOHI=(I['univ']&_PN['relaxed trend']).fillna(False).to_numpy(dtype=bool); del _SN,_PN
-light=RL.market_light(rd('QQQ').Close.reindex(dates).ffill(),spy.Close.reindex(dates).ffill())
-vix=rd('^VIX').Close.reindex(dates).ffill()
-_fx=pd.read_csv(f"{B}/ecb_usd.csv",index_col=0,parse_dates=True)['USD']; fx=_fx.reindex(dates.union(_fx.index)).ffill().reindex(dates)  # USD per EUR
+if MKT=='IN':   # Nifty 50 in both roles of the light (RULES.md 10); INR per EUR
+    _n=spy.Close.reindex(dates).ffill(); light=RL.market_light(_n,_n); vix=rd('^INDIAVIX').Close.reindex(dates).ffill()
+    _fx=pd.read_csv(f"{B}/ecb_inr.csv",index_col=0,parse_dates=True)['INR']
+else:
+    light=RL.market_light(rd('QQQ').Close.reindex(dates).ffill(),spy.Close.reindex(dates).ffill())
+    vix=rd('^VIX').Close.reindex(dates).ffill()
+    _fx=pd.read_csv(f"{B}/ecb_usd.csv",index_col=0,parse_dates=True)['USD']
+fx=_fx.reindex(dates.union(_fx.index)).ffill().reindex(dates)  # USD (India: INR) per EUR
 # earnings: trading days until the next 8-K item 2.02 filing (0 = today)
 nd=len(dates); earn_soon=np.zeros((nd,len(tick)),dtype=bool); has_earn=0
 for j,t in enumerate(tick):
@@ -103,6 +119,9 @@ for k,s in SIG.items():
 log("signals ready: "+", ".join(f"{k}={int(v.sum())}" for k,v in SIG.items()))
 end=dates[-1]; start10=dates[dates>=end-pd.DateOffset(years=10)][0]; split=dates[dates>=start10+pd.DateOffset(years=7)][0]
 PERIODS={'in_sample':(start10,dates[dates<split][-1]),'out_of_sample':(split,end),'full':(start10,end)}
+if MKT=='IN':   # the same calendar periods as the US test (results/grid_meta.json), snapped to NSE trading days
+    _pm=json.load(open(f"{OUT}/grid_meta.json"))['periods']
+    PERIODS={k:(dates[dates>=a][0],dates[dates<=b][-1]) for k,(a,b) in _pm.items()}
 # ------------------------------------------------------------ simulator
 def day_cands(entry,t,rep,nh,order,npx=None):
     """Candidate indices on day t, best first. order='rank': the ranking score (RULES.md 4.2); 'factor': factor score (old order)."""
@@ -117,7 +136,7 @@ def day_cands(entry,t,rep,nh,order,npx=None):
 def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,order='factor',npx=None):
     """red='slots': the old RED rule (2 dip trades, unrounded fractional shares). red='funds': RED invests up to 50% of
     equity, STRONG setups first (entry rule + factor top 20% + rule A or RSI oversold + no earnings block), shares rounded down to 3 decimals."""
-    cfg=RL.Cfg(entry=entry,exit_style=style,breakeven_pct=be,time_stop_days=tstop,red_mode={'slots':'slots','funds':'funds','funds_strong':'strong'}[red])
+    cfg=RL.Cfg(entry=entry,exit_style=style,breakeven_pct=be,time_stop_days=tstop,red_mode={'slots':'slots','funds':'funds','funds_strong':'strong'}[red],**SIMKW)
     q=10**cfg.share_decimals if red!='slots' else None   # red='funds_strong' = the live 'strong' mode: RED allows STRONG setups only
     i0=dates.get_loc(PERIODS[period][0]); i1=dates.get_loc(PERIODS[period][1])
     cash=ACCT; pos={}; buys=[]; sells=[]; eq=[]; trades=[]; inv=[]; dip=entry in RL.DIP_ENTRIES; RANK={}; NRANK={}
@@ -210,6 +229,10 @@ def signals_per_week(entry,i0,i1,rep=False,nh=False,npx=None):
 def bench(period):
     a,b=PERIODS[period]; out={}
     fxp=fx.loc[a:b]
+    if MKT=='IN':   # the Nifty 50 price index in EUR (Yahoo's NIFTYBEES ETF history has an unadjusted 2019 split)
+        for k in ('^NSEI',):
+            x=rd(k); out[k]=metrics((x.Close.reindex(dates).ffill().loc[a:b]/fxp),None) if x is not None else None
+        return out
     for k in ('SPY','QQQ'): out[k]=metrics((rd(k).Close.reindex(dates).ffill().loc[a:b]/fxp),None)
     vt=rd('VT').Close.reindex(dates).ffill()/fx; vw=rd('VWCE.DE'); vw=vw.Close.reindex(dates).ffill() if vw is not None else None
     if vw is not None:
