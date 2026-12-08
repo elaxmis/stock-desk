@@ -7,11 +7,11 @@ U=lambda s: pd.Timestamp(s,tz='UTC')
 CSV="Company Name,Industry,Symbol,Series,ISIN Code\n"+"".join(f"Co {i} Ltd.,Sector {i%3},SYM{i},EQ,INE{i:09d}\n" for i in range(50))
 
 # ---------------------------------------------------------------- universe loader
-def test_seed_lists_give_the_250_stock_default_universe():
+def test_seed_lists_give_the_nifty500_default_universe():
     keys=list(IN.DEFAULT_INDICES); u=IN.build(IN.read_seed(ROOT,keys))
-    assert len(u)==250 and u.Symbol.is_unique
+    assert len(u)==500 and u.Symbol.is_unique
     assert u.Symbol.str.endswith('.NS').all()
-    assert set(u.Index)=={'Nifty 50','Nifty Next 50','Nifty Midcap 150'}
+    assert set(u.Index)=={'Nifty 50','Nifty Next 50','Nifty Midcap 150','Nifty Smallcap 250'}
     assert 'RELIANCE.NS' in set(u.Symbol) and u.Sector.notna().all()
 
 def test_portfolio_uses_the_default_indices():
@@ -41,11 +41,11 @@ def test_loader_falls_back_to_committed_lists_then_uses_cache(tmp_path):
     def down(*a,**k): raise ConnectionError('blocked')
     logs=[]
     u=IN.load_universe(ROOT,list(IN.DEFAULT_INDICES),str(tmp_path),today='2026-12-08',get=down,log=logs.append)
-    assert len(u)==250 and 'committed copy' in json.load(open(tmp_path/'universe_meta.json'))['source']
+    assert len(u)==500 and 'committed copy' in json.load(open(tmp_path/'universe_meta.json'))['source']
     calls=[]
     def counted(*a,**k): calls.append(1); raise ConnectionError
     u2=IN.load_universe(ROOT,list(IN.DEFAULT_INDICES),str(tmp_path),today='2026-12-10',get=counted,log=logs.append)
-    assert len(u2)==250 and not calls                      # fresh cache (2 days old): no download
+    assert len(u2)==500 and not calls                      # fresh cache (2 days old): no download
     IN.load_universe(ROOT,list(IN.DEFAULT_INDICES),str(tmp_path),today='2026-12-20',get=counted,log=logs.append)
     assert calls                                            # a week later it tries to refresh
 
@@ -90,7 +90,7 @@ def _ri():
     row={'ticker':'TCS.NS','name':'Tata Consultancy Services Ltd.','sector':'Information Technology','rule':'D','entry':2673.8,'stop':2473.27,'stop_pct':-7.5,'first_profit':2860.97,
          'shares':50.0,'inr':133690,'eur':1327,'risk_eur':99,'factor':80.0,'earnings':None,'agree':['B'],'rank':1,'score':150,'repeats':'3/4','flag':None,'hi52':3000,'lo52':2000,
          'below_hi_pct':10.9,'above_lo_pct':33.7,'news_tag':'neutral','status':'WATCH ONLY · BLOCKED: position limit 5 (GREEN) incl. 0 held'}
-    return {'market':'IN','data_date':'2026-12-08','bar_final':True,'bar_note':'','watch_only':True,'universe':'Nifty 50 + Nifty Next 50 + Nifty Midcap 150 (250 stocks)',
+    return {'market':'IN','data_date':'2026-12-08','bar_final':True,'bar_note':'','watch_only':True,'universe':'Nifty 50 + Nifty Next 50 + Nifty Midcap 150 + Nifty Smallcap 250 (500 stocks)',
             'light':{'today':'GREEN','NIFTY':26000.0,'NIFTY_sma50':24000.0,'NIFTY_sma20':25500.0,'INDIAVIX':14.0,'pending':False},
             'sizing':{'account_eur':10000,'account_inr':1007500,'max_positions':5,'red_rule_text':'RED: only STRONG','share_decimals':0,'exits_text':'x','min_price_inr':50,'min_traded_value_inr':25e7,'formula':'f','repeat_text':'r'},
             'fx':{'ecb_date':'2026-12-07','EUR_INR':100.75},'news':{'enabled':True,'lookback_tdays':3,'market':{'warning':False}},'setups':[row],'holdings':{},'sectors':[],'heartbeat':{'last_run':'x','slot':'in-close'}}
@@ -125,3 +125,8 @@ def test_google_news_keeps_allow_listed_publishers_only():
 def test_inr_money_format_and_us_unchanged():
     assert RC.money(2.5e9,'INR')=='₹250 Cr' and RC.money(-1e8,'INR')=='-₹10 Cr'
     assert RC.money(2.5e9)=='$2.5B'
+
+
+def test_first_250_stock_version_is_a_subset_kept_for_the_backtest_comparison():
+    lm=IN.build(IN.read_seed(ROOT,list(IN.LARGEMID_INDICES))); full=IN.build(IN.read_seed(ROOT,list(IN.DEFAULT_INDICES)))
+    assert len(lm)==250 and set(lm.Symbol)<=set(full.Symbol)

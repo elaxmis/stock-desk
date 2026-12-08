@@ -52,7 +52,7 @@ recovery:                   # Recovery WATCH table (RULES.md 9): no allocation, 
 india:                      # India market (RULES.md 10): the same swing rules on NSE stocks, own dashboard view (US | India switch)
   enabled: true
   watch_only: true          # WATCH ONLY: the India backtest missed the adoption bar (results/backtest.md, India market); no India alerts
-  indices: [nifty50, niftynext50, niftymidcap150]   # official Nifty lists (india/ + weekly refresh); add niftysmallcap250 for the Nifty 500 set
+  indices: [nifty50, niftynext50, niftymidcap150, niftysmallcap250]   # the Nifty 500 set (500 stocks): official Nifty lists, weekly refresh + india/ copies
   min_price_inr: 50         # liquidity: close above INR 50 ...
   min_traded_value_inr: 250000000   #   ... and 20-day average traded value above INR 25 crore
   share_decimals: 0         # whole shares (NSE has no fractional shares)

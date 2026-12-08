@@ -31,11 +31,13 @@ if REFRESH or not os.path.exists(fx):
     z=requests.get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",timeout=60).content
     pd.read_csv(zipfile.ZipFile(io.BytesIO(z)).open('eurofxref-hist.csv'),parse_dates=['Date']).set_index('Date').sort_index()[['INR']].dropna().to_csv(fx)
 ef=f"{B}/earnings.json"
-if REFRESH or not os.path.exists(ef):
+E0={} if REFRESH or not os.path.exists(ef) else json.load(open(ef))
+todo=[s for s in u.Symbol if s not in E0]
+if todo:
     def one(s):
         try:
             e=yf.Ticker(s).get_earnings_dates(limit=60)
             return s,sorted({str(pd.Timestamp(t).tz_convert(IN.TZ).date()) for t in e.index}) if e is not None and len(e) else []
         except Exception: return s,[]
-    with ThreadPoolExecutor(6) as ex: E=dict(ex.map(one,u.Symbol))
-    json.dump(E,open(ef,'w')); log(f"earnings dates for {sum(bool(v) for v in E.values())}/{len(E)}")
+    with ThreadPoolExecutor(4) as ex: E0.update(ex.map(one,todo))
+    json.dump(E0,open(ef,'w')); log(f"earnings dates for {sum(bool(E0.get(s)) for s in u.Symbol)}/{len(u)}")

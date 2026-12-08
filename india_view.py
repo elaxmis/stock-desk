@@ -38,7 +38,7 @@ def render(RI,RCI,BTI,guest,table,has_chart=True):
     rows=GV.ranked(rows)
     cols=['rank_label','flag','ticker','name','sector','rule','repeats','entry','stop','stop_pct']+([] if guest else ['inr','eur','shares','risk_eur'])+['first_profit','agree','hi52','lo52','below_hi_pct','above_lo_pct','earnings','news','status']
     hdr=['rank','','ticker','company','sector','rule','repeats worked/counted (6 months)','entry ₹','stop ₹','stop %']+([] if guest else ['size ₹','size €','shares (whole)','risk €'])+['first profit ₹','rules agreeing','52-wk high','52-wk low','% below high','% above low','earnings','news (last %d trading days)'%RI['news'].get('lookback_tdays',3),'status']
-    watch=("<div class=pend><b>India is WATCH ONLY.</b> The India backtest did not clear the adoption bar (results/backtest.md, India market), so these setups are ranked and "
+    watch=("<div class=pend><b>India is WATCH ONLY.</b> India stays watch only by the owner's decision (backtest: results/backtest.md, India market), so these setups are ranked and "
            "sized for reference only: no alerts, and they never count against the US book. "+("" if guest else "Check that your broker offers NSE stocks before acting on any of them. ")+"</div>") if RI.get('watch_only') else ''
     pend="" if RI['bar_final'] else f"<div class=pend><b>Intraday run.</b> {e(RI['bar_note'])}</div>"
     verdict={'RED':e(S['red_rule_text']),'YELLOW':f"Up to {S['max_positions']} positions at half size",'GREEN':f"Up to {S['max_positions']} positions"}[L['today']]
@@ -65,12 +65,14 @@ def render(RI,RCI,BTI,guest,table,has_chart=True):
         br=[]
         for p in ('in_sample','out_of_sample','full'):
             a,b=BTI['periods'][p]; r=BTI['live'][p]; br.append({'what':f"India live rules, {PN[p]} ({a} to {b})",**{k:round(r[k],2) for k in ('cagr','max_dd','ret_dd','win_rate')},'trades':r['trades']})
+            lm=((BTI.get('largemid250') or {}).get('live') or {}).get(p)
+            if lm: br.append({'what':f"India, first 250-stock version (no smallcaps), {PN[p]}",**{k:round(lm[k],2) for k in ('cagr','max_dd','ret_dd','win_rate')},'trades':lm['trades']})
             u=(BTI.get('us_live') or {}).get(p)
             if u: br.append({'what':f"US live rules, {PN[p]}",**{k:round(u[k],2) for k in ('cagr','max_dd','ret_dd','win_rate')},'trades':u['trades']})
             nb=(BTI.get('bench') or {}).get(p,{}).get('^NSEI')
             if nb: br.append({'what':f"Nifty 50 in EUR (price only), {PN[p]}",**{k:round(nb[k],2) for k in ('cagr','max_dd','ret_dd')}})
         bt=(f"<h2>India backtest</h2><div class=note>The live rules, unchanged, on today's {e(RI.get('universe',''))}; fixed €10,000 in ₹ at the ECB rate, whole shares, costs 0.2% per order + 0.1% FX, the same periods as the US test. "
-            f"Verdict: <b>{'live allowed (owner decides)' if BTI.get('live_ok') else 'WATCH ONLY'}</b>. Survivorship bias: only today's index members (no free point-in-time Nifty membership), so this flatters India.</div>"
+            f"Verdict: <b>WATCH ONLY</b> (owner's decision, whatever the backtest says){'; it beats the US live rules in both test periods' if BTI.get('beats_us_both') else ''}. Survivorship bias: only today's index members (no free point-in-time Nifty membership), so this flatters India.</div>"
             +table(br,['what','cagr','max_dd','ret_dd','trades','win_rate'],['','CAGR %','max DD %','CAGR / DD','trades','win %'])+"<div class=note>Full table and caveats: results/backtest.md (India market).</div>")
     else: bt="<p class=note>No India backtest results yet (python backtest/bt_data_in.py && python backtest/india_bt.py).</p>"
     tabs.append(('bt','Backtest',bt))

@@ -14,7 +14,8 @@ CURRENCY='INR'
 # index key -> (file name on niftyindices.com / NSE archives, label)
 INDEX_FILES={'nifty50':('ind_nifty50list.csv','Nifty 50'),'niftynext50':('ind_niftynext50list.csv','Nifty Next 50'),
              'niftymidcap150':('ind_niftymidcap150list.csv','Nifty Midcap 150'),'niftysmallcap250':('ind_niftysmallcap250list.csv','Nifty Smallcap 250')}
-DEFAULT_INDICES=('nifty50','niftynext50','niftymidcap150')
+DEFAULT_INDICES=('nifty50','niftynext50','niftymidcap150','niftysmallcap250')   # = the Nifty 500 set (owner's choice, 8 Dec 2026)
+LARGEMID_INDICES=('nifty50','niftynext50','niftymidcap150')                      # the first 250-stock version, kept for the backtest comparison
 SOURCES=('https://www.niftyindices.com/IndexConstituent/','https://nsearchives.nseindia.com/content/indices/')
 REFRESH_DAYS=7
 DEFAULTS=dict(enabled=True,watch_only=True,indices=list(DEFAULT_INDICES),min_price_inr=50.0,min_traded_value_inr=25e7,share_decimals=0,holdings=[])

@@ -18,6 +18,9 @@ ICFG={}; SIMKW={}   # India: liquidity in INR and whole shares (RULES.md 10); em
 if MKT=='IN':
     import yaml as _y, india as INM
     _ic=INM.cfg(_y.safe_load(open(f"{ROOT}/portfolio.yml"))); _u=pd.read_csv(f"{B}/universe.csv")
+    if os.environ.get('BT_IN_INDICES'):   # subset of the cached universe, e.g. the 250-stock large+midcap version (india_bt.py)
+        _lab={INM.INDEX_FILES[k][1] for k in os.environ['BT_IN_INDICES'].split(',')}
+        _u=_u[_u.Index.astype(str).str.split('/').map(lambda x:bool(_lab&set(x)))]
     M={'intervals':{'IN':[{'ticker':t,'start':'1900-01-01','end':None} for t in _u.Symbol]},'sectors':dict(zip(_u.Symbol,_u.Sector))}
     ICFG=dict(min_price=float(_ic['min_price_inr']),min_dollar_volume=float(_ic['min_traded_value_inr'])); SIMKW=dict(share_decimals=int(_ic['share_decimals']))
 else: M=json.load(open(f"{B}/members.json"))

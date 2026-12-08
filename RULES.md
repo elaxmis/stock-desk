@@ -44,10 +44,11 @@ backtested (no free historical headlines); a price/volume proxy for news-driven 
 no variant raised return/drawdown in both periods on top of the live rules (results/backtest.md, "News check and the news proxy").
 
 **India market (8 Dec 2026): WATCH ONLY.** A US | India switch at the top of the dashboard shows the same rules on
-Nifty 50 + Nifty Next 50 + Nifty Midcap 150 (250 NSE stocks), with a Nifty 50 market light, sizes in INR and whole shares
-(10). In the same 10-year test India made 5.01% a year (max drawdown -15.37%, CAGR/DD 0.33) in the first 7 years and 3.89%
-(-13.72%, 0.28) in the last 3, below the US live rules (0.41 and 0.35) and with the first-period drop over 15%, on a
-universe that flatters it (today's members only). So India setups are shown and sized for reference but never alerted.
+the Nifty 500 set (Nifty 50 + Next 50 + Midcap 150 + Smallcap 250, 500 NSE stocks), with a Nifty 50 market light, sizes in
+INR and whole shares (10). In the same 10-year test India made 6.77% a year (max drawdown -11.73%, CAGR/DD 0.58) in the
+first 7 years and 4.75% (-16.23%, 0.29) in the last 3: ahead of the US live rules (0.41) in the first period, behind them
+(0.35) in the last 3 years, with a drop over 15% there, on a universe that flatters it (today's members only). India setups
+are shown and sized for reference but never alerted; the owner keeps India watch only whatever the backtest says.
 
 **Recovery watch table (6 Dec 2026):** a separate Recovery tab lists stocks at least 50% below their 52-week high that
 are turning up with clean news, a healthy P/E, no results collapse, a cash cushion and growth ahead (9). Watch only: it
@@ -273,16 +274,17 @@ the **US | India switch** at the top of the dashboard (US is the default): Swing
 Backtest and Market tabs, prices in ₹. Code: `india.py` (settings, universe), `in_universe.py` (prices),
 `in_analyze.py` (signals), `recovery.py --market IN`, `india_view.py` (dashboard), `backtest/india_bt.py` (test).
 
-- **Status: WATCH ONLY** (`india.watch_only: true`). The adoption bar, set before the test, is positive return per
-  drawdown **and** a worst drop within 15% in **both** test periods (the US pass rule's drawdown limit). India missed it
-  (first 7 years 5.01% a year, max drawdown -15.37%, CAGR/DD 0.33; last 3 years 3.89%, -13.72%, 0.28; full 10 years
-  4.56%, -15.37%, 0.30) and trails the US live rules (0.41 / 0.35) while its universe is flattered by survivorship bias.
+- **Status: WATCH ONLY** (`india.watch_only: true`), the owner's decision (8 Dec 2026) whatever the backtest says.
+  Nifty 500 set: first 7 years 6.77% a year, max drawdown -11.73%, CAGR/DD 0.58; last 3 years 4.75%, -16.23%, 0.29; full
+  10 years 5.41%, -12.21%, 0.44. It beats the US live rules (0.41) in the first 7 years but not in the last 3 (0.35), and
+  the last-3-year drop is over 15%. The first 250-stock version (no smallcaps) made 0.33 / 0.28. Survivorship bias
+  (today's members only) flatters India, the smallcaps most.
   India setups are ranked and sized for reference only: no ntfy alerts, nothing counted against the US book. Going live
   needs the owner's decision and a follow-up change (alerts). Check that your broker offers NSE stocks before acting.
-- **Universe:** today's official lists of **Nifty 50 + Nifty Next 50 + Nifty Midcap 150 = 250 stocks** (the Nifty
-  LargeMidcap 250 set), from the niftyindices.com constituent CSVs (NSE archive as fallback), refreshed weekly into
-  `data/in/`; the copies in `india/` are used if both downloads fail. `india.indices` can add `niftysmallcap250`
-  (Nifty 500 set, 500 stocks; not backtested). Yahoo `.NS` prices, free, no keys.
+- **Universe:** today's official lists of **Nifty 50 + Nifty Next 50 + Nifty Midcap 150 + Nifty Smallcap 250 = 500
+  stocks** (the Nifty 500 set; `india.indices`), from the niftyindices.com constituent CSVs (NSE archive as fallback),
+  refreshed weekly into `data/in/`; the copies in `india/` are used if both downloads fail. Yahoo `.NS` prices, free, no
+  keys, fetched in batches of 50 with a pause and backoff retries (20s, 60s) if Yahoo rate-limits.
 - **Liquidity:** close above ₹50 and 20-day average traded value above ₹25 crore (the US $10 / $20M would drop most
   Indian midcaps).
 - **Market light:** the US light with the **Nifty 50 index (^NSEI)** in both roles: RED when it closes below its
