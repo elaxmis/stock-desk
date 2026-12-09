@@ -24,7 +24,7 @@ SWITCH_CSS=("input[name=mkt]{display:none} input[name=mkt]+label{display:inline-
             "cursor:pointer;font-weight:700;background:#fff} input[name=mkt]:checked+label{background:#222;color:#fff} .mkt{display:none} "
             "#m_us:checked~#mk_us,#m_in:checked~#mk_in{display:block} ")
 def lab(t,names): n=names.get(t); return f"{IN.nse(t)} ({n})" if n else IN.nse(t)
-def render(RI,RCI,BTI,guest,table,has_chart=True,an=None):
+def render(RI,RCI,BTI,guest,table,has_chart=True,an=None,screens=()):
     """RI: data/in/results.json; RCI: data/in/recovery.json; BTI: results/india_backtest.json (any may be None)."""
     if not RI: return "<h2>India</h2><p class=note>No India run yet. The next run fills this view.</p>"
     names={}; nsym=lambda t:IN.nse(t)
@@ -64,6 +64,7 @@ def render(RI,RCI,BTI,guest,table,has_chart=True,an=None):
                      ['ticker','shares','cost ₹','close ₹','P&L %','value ₹','value €','stop ₹','to stop %','next profit booking','analysts','days held','earnings','status'],market='IN') if hr else
                      "<p class=note>No India holdings. Add them in portfolio.yml under india > holdings (ticker as the NSE symbol, shares, cost in ₹, purchase_date) to get the same stops and exits as the US book.</p>")))
     tabs.append(('rc','Recovery',RC.render(RCI,guest,set(RI.get('holdings',{})),an=an)))
+    tabs+=list(screens or ())   # Most traded / Analyst upside / Breakout watch (screens_view.py)
     if BTI:
         PN={'in_sample':'First 7 years','out_of_sample':'Last 3 years','full':'Full 10 years'}
         br=[]

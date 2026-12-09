@@ -1,16 +1,19 @@
 """Static mobile dashboard: dashboard/index.html (owner) and dashboard/guest/index.html (no holdings, share counts,
-cost basis, P&L or sizes). Tabs: Swing, Long-term (owner only; the guest page shows no holding at all), Recovery (watch only, recovery.py; guest without held names), Backtest, Market. Guest page is leak-checked before writing."""
+cost basis, P&L or sizes). Tabs: Swing, Long-term (owner only; the guest page shows no holding at all), Recovery (watch only, recovery.py; guest without held names), Most traded / Analyst upside / Breakout watch (screens_view.py, guest without held names), Backtest, Market. Guest page is leak-checked before writing."""
 import json, html, os, shutil
 from common import log, ROOT, label, name, tlink, to_end, after, sector_code, sector_legend
 import guest_view as GV
 import recovery as RC
 import india_view as IV
 import analysts as AN
+import screens_view as SV
+import india as INM
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
 DL=json.load(open(f"{ROOT}/data/download.json")) if os.path.exists(f"{ROOT}/data/download.json") else {'ok':0,'fail':[]}
 RCV=json.load(open(f"{ROOT}/data/recovery.json")) if os.path.exists(f"{ROOT}/data/recovery.json") else None   # recovery.py (watch only)
 AV=AN.load(ROOT)   # analyst consensus, display only (analysts.py)
+SCR=json.load(open(f"{ROOT}/data/screens.json")) if os.path.exists(f"{ROOT}/data/screens.json") else {}   # screens.py (display only)
 RI,RCI,BTI=IV.load(ROOT)   # India (RULES.md 10): in_analyze.py, recovery.py --market IN, backtest/india_bt.py
 hb=R.get('heartbeat') or json.load(open(f"{ROOT}/data/heartbeat.json"))
 e=html.escape; L=R['light']; col={'GREEN':'#1a7f37','YELLOW':'#b8860b','RED':'#c62828'}[L['today']]; FINAL=R.get('bar_final',True)
@@ -107,7 +110,9 @@ TABIN_CSS=("input[name=tabin]{display:none} input[name=tabin]+label{display:inli
 def build(guest):
     """The page with the US | India switch at the top: US (default) = every existing tab unchanged; India = india_view.py."""
     p=_build(guest); i,j=p.index('<!--US-START-->'),p.index('<!--US-END-->')
-    india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"),an=AV)
+    in_held={INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})}
+    india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"),an=AV,
+                    screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse))
     p=p[:i]+IV.market_switch(p[i+len('<!--US-START-->'):j],india)+p[j+len('<!--US-END-->'):]
     return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+'</style></head>',1)
 def _build(guest):
@@ -159,6 +164,7 @@ def _build(guest):
 <h2>Candidates per rule</h2>{table(rc,['rule','today','last_5_sessions','per_week_last_20'],['rule','today','last 5 sessions','per week (last 20 sessions)'])}<div class=note>A = baseline strict rules; B mild dip; C medium dip; D = B or C; _rsi2 / _rsi14 = with the oversold filter. Live: {e(SZ['entry_rule'])}.</div>
 {hold_html}
 <h2>Watchlist</h2>{table(watch,wcol,[{'hi52':'52-wk high','lo52':'52-wk low','below_hi_pct':'% below high','above_lo_pct':'% above low'}.get(c,c) for c in wcol])}{alerts_html}"""
+    swing+=SV.summary(SCR,AV,guest,{'US':HOLD,'IN':{INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})}},table,{'IN':INM.nse})   # top 5 per screen, near the bottom
     lt=""   # guest: no Long-term tab at all (owner, 9 Dec 2026)
     if not guest:
         lr=[dict(h,analysts=AN.cell(AV,h['ticker'])) for h in R.get('long_term',{}).values()]
@@ -189,7 +195,7 @@ def _build(guest):
 <h2>Run stats</h2><div class=note>Slot {e(R.get('slot',''))}. Prices updated for {DL['ok']} tickers, failed: {e(', '.join(DL['fail'][:30])) or 'none'}. Analysis {R['runtime_s']}s.</div>"""
     held=set(R['holdings'])|set(R.get('long_term',{}))
     rcv=RC.render(RCV,guest,held,lambda h:GV.safe_text(h,R['holdings'],R.get('long_term',{}),name),an=AV)
-    tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv),('bt','Backtest',btab),('mk','Market',market)]
+    tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv)]+SV.tabs(SCR.get('US'),AV,'US',guest,held,table)+[('bt','Backtest',btab),('mk','Market',market)]
     radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}><label for=t_{k}>{n}</label>" for i,(k,n,_) in enumerate(tabs))
     panes="".join(f"<section class=pane id=p_{k}>{c}</section>" for k,_,c in tabs)
     css_show=" ".join(f"#t_{k}:checked~#p_{k}{{display:block}}" for k,_,_ in tabs)
