@@ -93,4 +93,4 @@ def market_banner(m,guest,holdings,long_term,name):
     if h and guest and not safe_text(h,holdings,long_term,name): h=None
     why='; '.join(m.get('reasons') or [])
     link=(f" <a href='{e_(m['url'])}'>{e_(h)}</a> <span class=src>{e_(m.get('source') or '')} · {e_(m.get('published') or '')}</span>") if h else ''
-    return f"<div class=pend><b>Market news warning.</b> {e_(why)}{link} Big macro news can drag every dip lower: consider waiting a day or using smaller size. Signal only.</div>"
+    return f"<div class=pend><b>Market news warning.</b> {e_(why)}{link} Headline from the last 24 hours. Big macro news can drag every dip lower: consider waiting a day or using smaller size. Signal only.</div>"
