@@ -18,3 +18,14 @@ def test_rule_and_repeats_move_to_the_end_in_that_order():
     from common import to_end
     c,h=to_end(['rank','ticker','rule','repeats','entry','status'],['#','t','rule','rep','e','s'])
     assert c==['rank','ticker','entry','status','rule','repeats'] and h==['#','t','e','s','rule','rep']
+
+def test_sector_codes_are_two_letters_and_unique_per_meaning():
+    from common import SECTOR_CODES, sector_code, sector_legend, after
+    assert all(len(c)==2 for c in SECTOR_CODES.values())
+    by={}
+    for n,c in SECTOR_CODES.items(): by.setdefault(c,set()).add(n)
+    assert all(len(v)==1 or v<= {'Health Care','Healthcare'} or v<={'Real Estate','Realty'} or v=={'Information Technology'} for v in by.values())
+    assert sector_code('Health Care')=='HC' and sector_code('Information Technology')=='IT' and sector_code('Brand New Sector')=='BN'
+    assert sector_legend(['Utilities','Energy','Energy'])=='EN Energy · UT Utilities'
+    c,h=after(['rank','ticker','sector','entry','analysts','news','status'],list('rtseanS'),'sector',('analysts','news'))
+    assert c==['rank','ticker','sector','analysts','news','entry','status'] and h==list('rtsaneS')
