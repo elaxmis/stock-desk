@@ -1,7 +1,7 @@
 """Static mobile dashboard: dashboard/index.html (owner) and dashboard/guest/index.html (no holdings, share counts,
 cost basis, P&L or sizes). Tabs: Swing, Long-term (guest: public 200-day rule facts only, see guest_view.py), Recovery (watch only, recovery.py; guest without held names), Backtest, Market. Guest page is leak-checked before writing."""
 import json, html, os, shutil
-from common import log, ROOT, label, name
+from common import log, ROOT, label, name, tlink
 import guest_view as GV
 import recovery as RC
 import india_view as IV
@@ -21,13 +21,13 @@ def fmt(v):
     if isinstance(v,list): return ', '.join(map(str,v))
     if isinstance(v,dict): return v.get('name','') and f"{v['name']} @ {v['price']}"
     return str(v)
-def table(rows,cols,hdr=None,cellstyle=None):
+def table(rows,cols,hdr=None,cellstyle=None,market=None):
     if not rows: return "<p class=note>None.</p>"
     h="".join(f"<th>{e(hdr[i] if hdr else c)}</th>" for i,c in enumerate(cols))
     def td(c,r):
         v=r.get(c); st=cellstyle(c,v) if cellstyle else ''
         txt='–' if v is None else (label(v) if c=='ticker' else (f"{v:g}" if c=='shares' and isinstance(v,(int,float)) else fmt(v)))
-        return f"<td{st}>{e(txt)}</td>"
+        return f"<td{st}>{tlink(v,txt,market) if c=='ticker' and v is not None else e(txt)}</td>"
     b="".join("<tr>"+"".join(td(c,r) for c in cols)+"</tr>" for r in rows)
     return f"<div class=tw><table><tr>{h}</tr>{b}</table></div>"
 def heat(c,v):
@@ -104,12 +104,13 @@ def _build(guest):
     setups=[dict(r,news=GV.news_cell(r)) for r in setups]
     scol=["ticker","sector","rule","entry","stop","stop_pct","first_profit","agree","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop_pct","eur","shares","risk_eur","first_profit","agree","earnings","status"]
     shdr=["ticker","sector","rule","entry","stop","stop %","first profit","rules agreeing","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop %","size €","shares","risk €","first profit","rules agreeing","earnings","status"]
-    scol=['rank_label','flag']+scol[:3]+['repeats']+scol[3:-1]+['hi52','lo52','below_hi_pct','above_lo_pct','news','status']; shdr=['rank','']+shdr[:3]+['repeats worked/counted (6 months)']+shdr[3:-1]+['52-wk high','52-wk low','% below high','% above low','news (last %d trading days)'%R.get('news',{}).get('lookback_tdays',3),'status']
+    scol=['rank_label','flag']+scol[:3]+['repeats']+scol[3:-1]+['news','status']; shdr=['rank','']+shdr[:3]+['repeats worked/counted (6 months)']+shdr[3:-1]+['news (last %d trading days)'%R.get('news',{}).get('lookback_tdays',3),'status']
+    i=scol.index('first_profit')+1; scol[i:i]=['hi52','lo52','below_hi_pct','above_lo_pct']; shdr[i:i]=['52-wk high','52-wk low','% below high','% above low']   # 52-week range beside the first profit target
     NWS=R.get('news',{}); HOLDS=(R['holdings'],R.get('long_term',{}))
     news_html=(f"<h3>News on the ranked setups</h3><div class=note>Sources: {e(NWS.get('sources',''))}; opinion and promo headlines ignored. "
                f"Bad news (guidance cut, downgrade, probe, restatement, CEO/CFO exit, share offering, FDA rejection, recall, bankruptcy, customer loss, hack, delisting) blocks the setup and the capital goes to the next rank; "
                f"negative news -{NWS.get('penalty',30):g} points, positive +{NWS.get('bonus',10):g}. Window since {e(str(NWS.get('since_utc')))}. Keyword rules, so read the headline yourself.</div>"
-               +GV.news_list(setups,guest,*HOLDS,name,label)) if NWS.get('enabled') else ''
+               +GV.news_list(setups,guest,*HOLDS,name,label,link=lambda t:tlink(t,label(t)))) if NWS.get('enabled') else ''
     mkt_banner=GV.market_banner(NWS.get('market'),guest,*HOLDS,name)
     rank_note=f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} {e(R.get('ranking',{}).get('repeat_text',''))}</div>"
     watch=[w for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
@@ -127,8 +128,8 @@ def _build(guest):
     hold_html=""
     if not guest:
         hr=[{**h,'next_profit':fmt(h.get('next_profit')) if h.get('next_profit') else None,'time':f"{h['days_held']}/{h['time_stop_day']}" if h.get('days_held') is not None else '?'} for h in R['holdings'].values()]
-        hold_html=f"""<h2>Your swing holdings</h2>{table(hr,['ticker','shares','cost_usd','close','hi52','lo52','below_hi_pct','above_lo_pct','pnl_pct','pnl_eur','value_eur','stop','to_stop_pct','trail','next_profit','to_target_pct','time','earnings','status'],
-          ['ticker','shares','cost $','close','52-wk high','52-wk low','% below high','% above low','P&L %','P&L €','value €','stop','to stop %','trail','next profit booking','to it %','days / time stop','earnings','status'])}
+        hold_html=f"""<h2>Your swing holdings</h2>{table(hr,['ticker','shares','cost_usd','close','pnl_pct','pnl_eur','value_eur','stop','to_stop_pct','trail','next_profit','to_target_pct','hi52','lo52','below_hi_pct','above_lo_pct','time','earnings','status'],
+          ['ticker','shares','cost $','close','P&L %','P&L €','value €','stop','to stop %','trail','next profit booking','to it %','52-wk high','52-wk low','% below high','% above low','days / time stop','earnings','status'])}
 <div class=note>{e(SZ.get('exits_text',''))} {e(' '.join(h['fx_note'] for h in R['holdings'].values() if h.get('fx_note')))}</div>
 {"".join(card(t,False) for t in R['holdings'])}<img src=holdings.png alt="holdings chart">"""
         T=R.get('tracker',{})
@@ -137,7 +138,7 @@ def _build(guest):
     ali="".join(f"<li>{e(a['msg'])} <span class=src>({e(a['priority'])})</span></li>" for a in A['items'])
     alerts_html="" if guest else f"<h2>Alerts this run</h2><div class=note>Merged message: {e(A.get('merged_message') or 'nothing to send')} · quiet hours: {A['quiet_hours_now']} · sent only by CI when NTFY_TOPIC is set</div><ul>{ali}</ul>"
     swing=f"""{banner}<div class=light><b>{L['today']}</b>{' (pending close)' if not FINAL else ''} — {e(label('QQQ'))} {L['QQQ']} vs 50-day {L['QQQ_sma50']} (20-day {L['QQQ_sma20']}); {e(label('SPY'))} {L['SPY']} vs 50-day {L['SPY_sma50']}; VIX {L['VIX']}.<br>Verdict: {verdict}</div>
-{mkt_banner}{GV.strong_banner(setups,L['today'],guest,label,SZ.get('red_rule_text'))}<h2>Setups today, ranked</h2>{rank_note}{acct}{book}{table(setups,scol,shdr)}{news_html}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
+{mkt_banner}{GV.strong_banner(setups,L['today'],guest,label,SZ.get('red_rule_text'),link=lambda t:tlink(t,label(t)))}<h2>Setups today, ranked</h2>{rank_note}{acct}{book}{table(setups,scol,shdr)}{news_html}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
 <h2>Sector heat map</h2>{table(R.get('sectors',[]),['sector','names','w1_pct','m1_pct','above_50d_pct','in_uptrend_pct','setups_today','setups_5d'],['sector','liquid names','1-week median %','1-month median %','% above 50-day','% in uptrend','setups today','setups last 5 days'],heat)}
 <h2>Top names per sector (in uptrend, by factor score)</h2>{table(secw,['sector','ticker','close','factor','rsi','m6_pct','w1_pct','setup'],['sector','ticker','close','factor','RSI','6-month %','1-week %','setup today'])}
 <h2>Candidates per rule</h2>{table(rc,['rule','today','last_5_sessions','per_week_last_20'],['rule','today','last 5 sessions','per week (last 20 sessions)'])}<div class=note>A = baseline strict rules; B mild dip; C medium dip; D = B or C; _rsi2 / _rsi14 = with the oversold filter. Live: {e(SZ['entry_rule'])}.</div>
@@ -180,6 +181,7 @@ def _build(guest):
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <meta name=apple-mobile-web-app-capable content=yes><title>Stock desk{" (guest)" if guest else ""}</title><style>
 body{{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0;padding:12px;max-width:960px;margin:auto;color:#222;background:#fafafa}}
+a.tk{{color:#0b57d0;font-weight:600;text-decoration:none;white-space:nowrap}}a.tk:hover{{text-decoration:underline}}
 .light{{background:{col};color:#fff;border-radius:12px;padding:14px;margin:8px 0}} .light b{{font-size:22px}} .pend{{background:#fff4ce;border:1px solid #e0c060;border-radius:10px;padding:10px;margin:8px 0}}
 .strong{{background:#fff8e1;border:3px solid #f9a825;border-radius:12px;padding:12px;margin:10px 0;font-size:16px}} .strong>b{{font-size:20px;color:#e65100}}
 .miss{{display:none;background:#fde2e1;border:1px solid #c62828;border-radius:10px;padding:10px;margin:8px 0}}

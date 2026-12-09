@@ -1,4 +1,4 @@
-import datetime as dt, json, os, zoneinfo
+import datetime as dt, html, json, os, urllib.parse, zoneinfo
 HEL=zoneinfo.ZoneInfo("Europe/Helsinki")
 ROOT=os.path.dirname(os.path.abspath(__file__))
 def now(): return dt.datetime.now(HEL).strftime("%Y-%m-%d %H:%M:%S %Z")
@@ -17,6 +17,13 @@ def name(t):
     n=re.sub(r'\s*\(The\)$','',n).strip()
     m=re.match(r'^([A-Z][\w.&-]*) \(([A-Z][a-z.]+)\)$',n)   # 'Lilly (Eli)' -> 'Eli Lilly'
     return f"{m.group(2)} {m.group(1)}" if m else n
+def gurl(t,market=None):
+    """Clean Google search URL for a ticker's price and history (no tracking params). India (market='IN' or '.NS'): NSE:<SYMBOL> share price."""
+    t=str(t); q=f"NSE:{t.removesuffix('.NS')} share price" if market=='IN' or t.endswith('.NS') else f"{t} stock price"
+    return "https://www.google.com/search?q="+urllib.parse.quote_plus(q)
+def tlink(t,text=None,market=None):
+    """HTML link for a ticker (text defaults to the ticker), opening Google in a new tab."""
+    return f'<a class=tk href="{html.escape(gurl(t,market))}" target=_blank rel=noopener>{html.escape(str(t if text is None else text))}</a>'
 def label(t):
     n=name(t); return f"{t} ({n})" if n and n!=t else str(t)
 
