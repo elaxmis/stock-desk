@@ -118,9 +118,9 @@ jobs:
 
       # ---------------- Cloudflare Pages deploy (Basic Auth protected) ----------------
       # Secrets: CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit), CLOUDFLARE_ACCOUNT_ID.
-      # functions/_middleware.js (deployed from the repo root) puts HTTP Basic Auth on every route of
-      # production AND preview deployments: laxmi (DASHBOARD_PASSWORD) sees everything, guest (GUEST_PASSWORD)
-      # only /guest/ (no holdings). Fails closed if either Pages secret is unset.
+      # functions/_middleware.js (deployed from the repo root): /guest/ (the leak-checked guest page, no holdings) and
+      # /logout are public; "/" without the owner login goes to /guest/; every other path (owner page, its charts,
+      # /api/refresh) needs HTTP Basic Auth as laxmi (Pages secret DASHBOARD_PASSWORD). Fails closed if it is unset.
       # Fail-closed guard: real data is published only when the auth middleware is present in the bundle and the
       # guest page exists without holdings wording; otherwise the job fails and nothing is deployed.
       - name: Check auth middleware
@@ -128,7 +128,7 @@ jobs:
         if: steps.go.outputs.go == 'true'
         run: |
           if [ -f functions/_middleware.js ] && grep -q 'DASHBOARD_PASSWORD' functions/_middleware.js \
-             && grep -q 'GUEST_PASSWORD' functions/_middleware.js && grep -q 'WWW-Authenticate' functions/_middleware.js \
+             && grep -q 'Owner login required' functions/_middleware.js && grep -q 'WWW-Authenticate' functions/_middleware.js \
              && grep -q 'timingSafeEqual\|safeEqual' functions/_middleware.js \
              && [ -f dashboard/guest/index.html ] && ! grep -qiE 'your holdings|holdings\.png' dashboard/guest/index.html; then
             echo "dir=dashboard" >> "$GITHUB_OUTPUT"; echo "auth middleware present: publishing dashboard"

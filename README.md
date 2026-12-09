@@ -21,13 +21,15 @@ General guidance only. It never places orders; nothing here trades.
   India crons (UTC, Mon-Fri; Helsinki winter time = UTC+2): 04:41 and 05:17 (in-open, 06:41 / 07:17), 07:43 and 08:19
   (in-mid, 09:43 / 10:19), 10:23 and 11:07 (in-close, 12:23 / 13:07). India slots run only the India part (`MARKETS=IN`;
   the US part of the page is restored from `data/results_us.json`); US slots, manual runs and the Refresh button run both.
-- `functions/_middleware.js`: HTTP Basic Auth on every Pages deployment: laxmi (DASHBOARD_PASSWORD) full site, guest
-  (GUEST_PASSWORD) only /guest/, which never shows holdings, share counts, cost basis, P&L or sizes (`s3_dashboard.py` leak check).
+- `functions/_middleware.js`: the guest page is **public** (no login): `/` redirects to `/guest/`, which never shows
+  holdings (swing or long-term), share counts, cost basis, P&L or sizes (`s3_dashboard.py` leak check on the whole page).
+  Everything else (owner page, its charts, `/api/refresh`) needs HTTP Basic Auth as laxmi (DASHBOARD_PASSWORD); the
+  public page has an **Owner login** button (`/login`), the owner page keeps **Log out**.
 - `gate.py` + `.github/workflows/stock-desk.yml`: pre-market ~15:30 and intraday ~19:30 Helsinki on NYSE trading days.
   Crons use odd minutes with backups and late catch-ups, because GitHub often starts scheduled runs late; the gate runs
   the slot still due today (New York date) and a cache marker stops duplicates. The 19:30 run marks signals PENDING
   until the real close.
 - `tests/`: `python -m pytest -q tests` (also runs in the `tests` workflow on pull requests).
 
-Secrets (never in the repo): `NTFY_TOPIC`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (GitHub), `DASHBOARD_PASSWORD`, `GUEST_PASSWORD` (Pages).
+Secrets (never in the repo): `NTFY_TOPIC`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (GitHub), `DASHBOARD_PASSWORD` (Pages).
 Local run: `pip install -r requirements.txt && ./run_all.sh`, then open `dashboard/index.html`.

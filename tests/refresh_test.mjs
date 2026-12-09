@@ -14,12 +14,13 @@ async function call(env, method, user, pw, headers = {}, path = "/api/refresh") 
   const request = new Request("https://x.test" + path, { method, headers: h });
   return mw({ request, env, next: () => api({ request, env }) });
 }
-const base = { DASHBOARD_PASSWORD: "o", GUEST_PASSWORD: "g" }, env = { ...base, GH_DISPATCH_TOKEN: "t" };
+const base = { DASHBOARD_PASSWORD: "o" }, env = { ...base, GH_DISPATCH_TOKEN: "t" };
 const own = { "X-Refresh": "1", Origin: "https://x.test", "Sec-Fetch-Site": "same-origin" };
 const old = new Date(Date.now() - 3600e3).toISOString();
 const checks = [];
-checks.push(["guest 404", (await call(env, "POST", "guest", "g", own)).status === 404]);
-checks.push(["no login 401", (await call(env, "POST", null, null, own)).status === 401]);
+checks.push(["old guest login 401", (await call(env, "POST", "guest", "g", own)).status === 401 && dispatched === 0]);
+checks.push(["no login 401", (await call(env, "POST", null, null, own)).status === 401 && dispatched === 0]);
+checks.push(["no login GET 401", (await call(env, "GET", null, null)).status === 401]);
 checks.push(["not configured 503", (await call(base, "GET", "laxmi", "o")).status === 503]);
 checks.push(["cross-site 403", (await call(env, "POST", "laxmi", "o", { ...own, Origin: "https://evil.test" })).status === 403]);
 checks.push(["no header 403", (await call(env, "POST", "laxmi", "o", { Origin: "https://x.test" })).status === 403]);

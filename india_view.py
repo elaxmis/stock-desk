@@ -5,7 +5,7 @@ import html, json, os
 import guest_view as GV
 import india as IN
 import recovery as RC
-from common import tlink, to_end
+from common import tlink, to_end, after
 import analysts as AN
 e=html.escape
 GUEST_OK=('PENDING','BLOCKED: earnings','BLOCKED: RED light','BLOCKED: repeat filter','BLOCKED: within','BLOCKED: bad news','BLOCKED: news-driven')
@@ -41,6 +41,7 @@ def render(RI,RCI,BTI,guest,table,has_chart=True,an=None):
     cols=['rank_label','flag','ticker','name','sector','rule','repeats','entry','stop','stop_pct']+([] if guest else ['inr','eur','shares','risk_eur'])+['first_profit','hi52','lo52','below_hi_pct','above_lo_pct','analysts','agree','earnings','news','status']
     hdr=['rank','','ticker','company','sector','rule','repeats worked/counted (6 months)','entry ₹','stop ₹','stop %']+([] if guest else ['size ₹','size €','shares (whole)','risk €'])+['first profit ₹','52-wk high','52-wk low','% below high','% above low','analysts','rules agreeing','earnings','news (last %d trading days)'%RI['news'].get('lookback_tdays',3),'status']
     cols,hdr=to_end(cols,hdr)   # rule, then repeats, last
+    cols,hdr=after(cols,hdr,'sector',('analysts','news'))   # analysts and news next to the sector
     watch=("<div class=pend><b>India is WATCH ONLY.</b> India stays watch only by the owner's decision (backtest: results/backtest.md, India market), so these setups are ranked and "
            "sized for reference only: no alerts, and they never count against the US book. "+("" if guest else "Check that your broker offers NSE stocks before acting on any of them. ")+"</div>") if RI.get('watch_only') else ''
     pend="" if RI['bar_final'] else f"<div class=pend><b>Intraday run.</b> {e(RI['bar_note'])}</div>"

@@ -1,5 +1,5 @@
 // /api/refresh: owner-only "Refresh now" for the dashboard. functions/_middleware.js runs first, so only the laxmi login
-// reaches this (guest gets 404 on every path outside /guest/, no login gets 401).
+// reaches this (no login or a wrong one gets 401; only /guest/ is public).
 //  GET  -> latest stock-desk run (or ?id=<run id>): status, conclusion, times. Never returns secrets.
 //  POST -> workflow_dispatch of stock-desk.yml on main (alerts on), refused while a run is queued/running or one
 //          started in the last 3 minutes. Needs Pages secret GH_DISPATCH_TOKEN (fine-grained PAT, Actions read+write
