@@ -26,7 +26,8 @@ def fmt(v):
     if isinstance(v,list): return ', '.join(map(str,v))
     if isinstance(v,dict): return v.get('name','') and f"{v['name']} @ {v['price']}"
     return str(v)
-def table(rows,cols,hdr=None,cellstyle=None,market=None):
+def table(rows,cols,hdr=None,cellstyle=None,market=None,minf=None):
+    """HTML table (class dt: sortable headers and a filter bar from dashboard_js/tables.js). minf=(column, label) adds a numeric minimum box."""
     if not rows: return "<p class=note>None.</p>"
     h="".join(f"<th{' class=stk' if c=='ticker' else ''}>{e(hdr[i] if hdr else c)}</th>" for i,c in enumerate(cols))   # stk: sticky ticker column
     def td(c,r):
@@ -37,7 +38,8 @@ def table(rows,cols,hdr=None,cellstyle=None,market=None):
         return f"<td{st}>{e(txt)}</td>"
     b="".join("<tr>"+"".join(td(c,r) for c in cols)+"</tr>" for r in rows)
     lg=f"<div class=note>Sectors: {e(sector_legend(r.get('sector') for r in rows))}</div>" if 'sector' in cols else ''
-    return f"<div class=tw><table><tr>{h}</tr>{b}</table></div>{lg}"
+    mn=f" data-min={cols.index(minf[0])} data-min-label='{e(minf[1])}'" if minf and minf[0] in cols else ''
+    return f"<div class=tw><table class=dt{mn}><tr>{h}</tr>{b}</table></div>{lg}"
 def heat(c,v):
     if c not in ('w1_pct','m1_pct','above_50d_pct','in_uptrend_pct') or v is None: return ''
     x=(v-50)/50 if c in ('above_50d_pct','in_uptrend_pct') else v/(4 if c=='w1_pct' else 10)
@@ -107,6 +109,9 @@ b.onclick=function(){b.disabled=true;say('Starting...');fetch('/api/refresh',{me
  else{b.disabled=false;say(j.message||('Error '+c),c!==409)}}).catch(function(){b.disabled=false;say('Could not reach the refresh service.',true)})};})();</script>"""   # public page: POST only, 15-minute shared cooldown (functions/api/refresh.js)
 TABIN_CSS=("input[name=tabin]{display:none} input[name=tabin]+label{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;"
            "border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600} input[name=tabin]:checked+label{background:#fff} ")
+TABLES_JS=open(f"{ROOT}/dashboard_js/tables.js").read()
+FILTER_CSS=(".fb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0} .fb select,.fb input{font:13px system-ui,sans-serif;padding:3px 6px;border:1px solid #ccc;border-radius:6px;background:#fff} "
+            "th .sa{color:#888;font-size:11px} ")
 def build(guest):
     """The page with the US | India switch at the top: US (default) = every existing tab unchanged; India = india_view.py."""
     p=_build(guest); i,j=p.index('<!--US-START-->'),p.index('<!--US-END-->')
@@ -114,7 +119,8 @@ def build(guest):
     india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"),an=AV,
                     screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse))
     p=p[:i]+IV.market_switch(p[i+len('<!--US-START-->'):j],india)+p[j+len('<!--US-END-->'):]
-    return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+'</style></head>',1)
+    p=p.replace('</body>',"<script>"+TABLES_JS+"</script></body>",1)   # sort + filter for every data table
+    return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+FILTER_CSS+'</style></head>',1)
 def _build(guest):
     HOLD=set(R['holdings'])|set(R.get('long_term',{})) if guest else set()
     setups=GV.ranked([dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD])   # guest: renumbered after removing held names

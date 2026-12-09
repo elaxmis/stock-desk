@@ -45,7 +45,7 @@ def test_build_ranks_traded_by_volume_and_caps_breakout():
     r=SC.build(U,data.get,'US')
     assert [x['ticker'] for x in r['traded']]==['Y','X'] and r['missing']==['Z'] and r['n']==3
 
-def tbl(rows,cols,hdr=None,market=None): return "<table>"+"".join("<tr>"+"".join(f"<td>{r.get(c)}</td>" for c in cols)+"</tr>" for r in rows)+"</table>"
+def tbl(rows,cols,hdr=None,market=None,**kw): return "<table>"+"".join("<tr>"+"".join(f"<td>{r.get(c)}</td>" for c in cols)+"</tr>" for r in rows)+"</table>"
 S={'n':3,'traded':[{'ticker':'NVDA','avg_vol':900,'last_vol':1,'avg_value':1e9,'close':1.0,'sector':'Information Technology'},
                    {'ticker':'MSFT','avg_vol':500,'last_vol':1,'avg_value':1e9,'close':1.0,'sector':'Information Technology'}],
    'breakout':[{'ticker':'KO','below_hi_pct':2.0,'score':50,'years':6.0,'range_hi':70,'range_lo':40}],'breakout_qualified':1}

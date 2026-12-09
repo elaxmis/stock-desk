@@ -55,14 +55,14 @@ def tabs(S,A,market,guest,held,table,disp=lambda t:t,id_prefix=''):
     tr=[show(r) for r in RW['mt']]
     mt=(f"<h2>Most traded: {e(uni)}</h2><div class=note>Ranked by average daily share volume over the last {SC.VOL_DAYS} sessions (Yahoo prices in the run's cache). "
         f"Traded value = average of close × volume over the same days. All {len(tr)} names; scroll inside the table. Market data only, not a signal.</div>"
-        +table(tr,['rank','ticker']+nm+['sector','avg_vol_s','last_vol_s','value_s','close'],['#','ticker']+nh+['sector',f'avg volume ({SC.VOL_DAYS}d)','latest volume',f'avg traded value/day',f'price {px}'],market=market))
+        +table(tr,['rank','ticker']+nm+['sector','avg_vol_s','last_vol_s','value_s','close'],['#','ticker']+nh+['sector',f'avg volume ({SC.VOL_DAYS}d)','latest volume',f'avg traded value/day',f'price {px}'],market=market,minf=('avg_vol_s','min avg volume, e.g. 5M')))
     # 2. Analyst upside
     cov=sum(1 for r in S['traded'] if (A or {}).get(r['ticker']) and A[r['ticker']].get('target'))
     ur=[show(r) for r in RW['au']]
     au=(f"<h2>Analyst upside: {e(uni)}</h2><div class=note>Ranked by % upside from the last close to the Yahoo mean analyst price target, best first. "
         f"Only names with at least {SC.MIN_ANALYSTS} analysts (so one-analyst outliers do not top the list): {len(ur)} names; {cov} of {S['n']} have a Yahoo target today. "
         f"Targets are opinions, often stale after big moves. {e(AN.NOTE)}</div>"
-        +table(ur,['rank','ticker']+nm+['sector','upside_pct','analysts','close'],['#','ticker']+nh+['sector','upside to mean target %','analysts','price '+px],market=market))
+        +table(ur,['rank','ticker']+nm+['sector','upside_pct','analysts','close'],['#','ticker']+nh+['sector','upside to mean target %','analysts','price '+px],market=market,minf=('upside_pct','min upside %')))
     # 3. Breakout watch
     br=[show(r) for r in RW['bo']]
     bo=(f"<h2>Breakout watch: {e(uni)}</h2><div class=pend><b>Watchlist, not a signal.</b> Stocks that have moved sideways in a long flat range for more than 5 years and now trade near the top of it. "
@@ -72,5 +72,5 @@ def tabs(S,A,market,guest,held,table,disp=lambda t:t,id_prefix=''):
         "Score (0-100) = closeness to the range high (40) + narrow range (25) + base length, full at 10 years (15) + volume pickup, 50-day vs 1-year average volume (20). "
         f"{S.get('breakout_qualified',len(br))} qualify today; the top {SC.TOP_N} are shown (RULES.md 11.3).</div>"
         +table(br,['rank','ticker']+nm+['sector','score','years','range_lo','range_hi','width_pct','vs_hi','close','drift_pct_yr','vol_ratio'],
-               ['#','ticker']+nh+['sector','score','years in range',f'range low {px}',f'range high {px}','range width %','% vs range high','price '+px,'base trend %/yr','volume 50d/1y'],market=market))
+               ['#','ticker']+nh+['sector','score','years in range',f'range low {px}',f'range high {px}','range width %','% vs range high','price '+px,'base trend %/yr','volume 50d/1y'],market=market,minf=('score','min score')))
     return [(id_prefix+'mt','Most traded',mt),(id_prefix+'au','Analyst upside',au),(id_prefix+'bo','Breakout watch',bo)]
