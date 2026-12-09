@@ -24,3 +24,9 @@ def test_fetch_uses_cache_retries_with_backoff_and_never_raises():
     got,failed=AN.fetch(['OLD','NEW','BAD'],cache,get_info=get,now=now,log=lambda m:None,sleep=slept.append)
     assert 'OLD' not in calls and got['OLD']['data']['key']=='hold'
     assert got['NEW']['data']['key']=='buy' and failed==['BAD'] and slept==list(AN.BACKOFF) and calls.count('BAD')==1+len(AN.BACKOFF)
+
+def test_dashboard_tickers_include_top_names_per_sector(tmp_path):
+    import json
+    (tmp_path/'data').mkdir()
+    json.dump({'setups':[{'ticker':'A'}],'holdings':{},'watchlist':{},'long_term':{},'sector_watch':{'Tech':[{'ticker':'MSFT'},{'ticker':'A'}]}},open(tmp_path/'results.json','w'))
+    assert AN.dashboard_tickers(str(tmp_path))==['A','MSFT']

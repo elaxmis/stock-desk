@@ -1,7 +1,7 @@
 """Analyst consensus for the tickers shown on the dashboard (display only; never used by the rules or the ranking).
 Source: Yahoo Finance consensus via yfinance Ticker.info (free, no key): recommendationKey, recommendationMean,
 numberOfAnalystOpinions, targetMeanPrice; upside = mean target vs the last close in data/ (or Yahoo's previous close).
-Only the dashboard tickers are fetched (US setups, holdings, watchlist, long-term, recovery; India setups, holdings,
+Only the dashboard tickers are fetched (US setups, holdings, watchlist, long-term, top names per sector, recovery; India setups, holdings,
 recovery), a few at a time with backoff; good results are reused for CACHE_HOURS. Writes data/analysts.json.
 A failed fetch shows '–' and never stops the run. Run after the analysis steps, before s3_dashboard.py."""
 import datetime as dt, json, os, time
@@ -41,6 +41,7 @@ def dashboard_tickers(root=ROOT):
     out=[]
     R=j(f"{root}/results.json") or j(f"{root}/data/results_us.json")
     out+=[r['ticker'] for r in R.get('setups',[])]+list(R.get('holdings',{}))+list(R.get('watchlist',{}))+list(R.get('long_term',{}))
+    out+=[x['ticker'] for lst in (R.get('sector_watch') or {}).values() for x in lst]   # top names per sector
     I=j(f"{root}/data/in/results.json"); out+=[r['ticker'] for r in I.get('setups',[])]+list(I.get('holdings',{}))
     for f in (f"{root}/data/recovery.json",f"{root}/data/in/recovery.json"):
         rc=j(f); out+=[r['ticker'] for k in ('full','near') for r in (rc.get(k) or []) if isinstance(r,dict)]
