@@ -118,7 +118,7 @@ def _build(guest):
     rank_note=f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} {e(R.get('ranking',{}).get('repeat_text',''))}</div>"
     watch=[dict(w,analysts=AN.cell(AV,w['ticker'])) for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
     wcol=["ticker","close","hi52","lo52","below_hi_pct","above_lo_pct","analysts","in_uptrend","valid_entry","blocked_by","stop","factor","rsi","earnings","phase"]+([] if guest else ["eur","shares"])
-    secw=[{'sector':s,**x} for s,lst in R.get('sector_watch',{}).items() for x in lst if x['ticker'] not in HOLD]
+    secw=[{'sector':s,**x,'analysts':AN.cell(AV,x['ticker'])} for s,lst in R.get('sector_watch',{}).items() for x in lst if x['ticker'] not in HOLD]
     rc=[{'rule':k,**v} for k,v in R.get('rule_counts',{}).items()]
     sw_cards="".join(card(r['ticker'],guest) for r in setups)+"".join(card(w['ticker'],guest) for w in watch)
     banner="" if FINAL else f"<div class=pend><b>Intraday run.</b> {e(R['bar_note'])} Entries and exits below are marked PENDING and are confirmed by the next run after the US close.</div>"
@@ -143,7 +143,7 @@ def _build(guest):
     swing=f"""{banner}<div class=light><b>{L['today']}</b>{' (pending close)' if not FINAL else ''} — {e(label('QQQ'))} {L['QQQ']} vs 50-day {L['QQQ_sma50']} (20-day {L['QQQ_sma20']}); {e(label('SPY'))} {L['SPY']} vs 50-day {L['SPY_sma50']}; VIX {L['VIX']}.<br>Verdict: {verdict}</div>
 {mkt_banner}{GV.strong_banner(setups,L['today'],guest,label,SZ.get('red_rule_text'),link=lambda t:tlink(t,label(t)))}<h2>Setups today, ranked</h2>{rank_note}{acct}{book}{table(setups,scol,shdr)}<div class=note>{e(AN.NOTE)}</div>{news_html}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
 <h2>Sector heat map</h2>{table(R.get('sectors',[]),['sector','names','w1_pct','m1_pct','above_50d_pct','in_uptrend_pct','setups_today','setups_5d'],['sector','liquid names','1-week median %','1-month median %','% above 50-day','% in uptrend','setups today','setups last 5 days'],heat)}
-<h2>Top names per sector (in uptrend, by factor score)</h2>{table(secw,['sector','ticker','close','factor','rsi','m6_pct','w1_pct','setup'],['sector','ticker','close','factor','RSI','6-month %','1-week %','setup today'])}
+<h2>Top names per sector (in uptrend, by factor score)</h2>{table(secw,['sector','ticker','close','analysts','factor','rsi','m6_pct','w1_pct','setup'],['sector','ticker','close','analysts','factor','RSI','6-month %','1-week %','setup today'])}<div class=note>{e(AN.NOTE)}</div>
 <h2>Candidates per rule</h2>{table(rc,['rule','today','last_5_sessions','per_week_last_20'],['rule','today','last 5 sessions','per week (last 20 sessions)'])}<div class=note>A = baseline strict rules; B mild dip; C medium dip; D = B or C; _rsi2 / _rsi14 = with the oversold filter. Live: {e(SZ['entry_rule'])}.</div>
 {hold_html}
 <h2>Watchlist</h2>{table(watch,wcol,[{'hi52':'52-wk high','lo52':'52-wk low','below_hi_pct':'% below high','above_lo_pct':'% above low'}.get(c,c) for c in wcol])}{alerts_html}"""
