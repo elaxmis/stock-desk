@@ -25,12 +25,13 @@ def fmt(v):
     return str(v)
 def table(rows,cols,hdr=None,cellstyle=None,market=None):
     if not rows: return "<p class=note>None.</p>"
-    h="".join(f"<th>{e(hdr[i] if hdr else c)}</th>" for i,c in enumerate(cols))
+    h="".join(f"<th{' class=stk' if c=='ticker' else ''}>{e(hdr[i] if hdr else c)}</th>" for i,c in enumerate(cols))   # stk: sticky ticker column
     def td(c,r):
         v=r.get(c); st=cellstyle(c,v) if cellstyle else ''
         txt='–' if v is None else (label(v) if c=='ticker' else (f"{v:g}" if c=='shares' and isinstance(v,(int,float)) else fmt(v)))
         if c=='sector' and v: return f"<td{st} title='{e(str(v))}'>{e(sector_code(v))}</td>"   # 2-letter code, full name on hover
-        return f"<td{st}>{tlink(v,txt,market) if c=='ticker' and v is not None else e(txt)}</td>"
+        if c=='ticker': return f"<td class=stk{st}>{tlink(v,txt,market) if v is not None else e(txt)}</td>"
+        return f"<td{st}>{e(txt)}</td>"
     b="".join("<tr>"+"".join(td(c,r) for c in cols)+"</tr>" for r in rows)
     lg=f"<div class=note>Sectors: {e(sector_legend(r.get('sector') for r in rows))}</div>" if 'sector' in cols else ''
     return f"<div class=tw><table><tr>{h}</tr>{b}</table></div>{lg}"
@@ -200,7 +201,7 @@ a.tk{{color:#0b57d0;font-weight:600;text-decoration:none;white-space:nowrap}}a.t
 .strong{{background:#fff8e1;border:3px solid #f9a825;border-radius:12px;padding:12px;margin:10px 0;font-size:16px}} .strong>b{{font-size:20px;color:#e65100}}
 .miss{{display:none;background:#fde2e1;border:1px solid #c62828;border-radius:10px;padding:10px;margin:8px 0}}
 h2{{margin:22px 0 6px;font-size:18px;border-bottom:1px solid #ddd}} img{{width:100%;height:auto;border:1px solid #eee;border-radius:8px;background:#fff}}
-.tw{{overflow-x:auto}} table{{border-collapse:collapse;font-size:13px;width:100%;background:#fff}} td,th{{border:1px solid #e3e3e3;padding:4px 6px;white-space:nowrap;text-align:left}} th{{background:#f0f0f0}}
+.tw{{overflow:auto;max-height:80vh}} th{{position:sticky;top:0;z-index:2}} td.stk,th.stk{{position:sticky;left:0;z-index:1;background:#fff;box-shadow:inset -1px 0 #ccc}} th.stk{{z-index:3;background:#f0f0f0}} table{{border-collapse:collapse;font-size:13px;width:100%;background:#fff}} td,th{{border:1px solid #e3e3e3;padding:4px 6px;white-space:nowrap;text-align:left}} th{{background:#f0f0f0}}
 .src{{color:#777;font-size:12px}} .tag{{font-size:11px;padding:1px 5px;border-radius:6px}} .ok{{background:#d7f5dd}} .no{{background:#fde2e1}} .note{{color:#555;font-size:13px}}
 details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:6px 0;padding:6px 10px}} details.why summary{{cursor:pointer;font-weight:600;padding:4px 0}} details.why h4{{margin:10px 0 4px;font-size:14px}} td.ok{{background:#d7f5dd}} td.no{{background:#fde2e1}} td.nt,.nt{{background:#eee}} details.why ul{{padding-left:18px;margin:4px 0}}
 .lo{{float:right;margin-top:4px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;text-decoration:none;font-weight:600}} input[name=tab]{{display:none}} input[name=tab]+label{{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600}}
