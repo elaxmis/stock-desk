@@ -5,10 +5,12 @@ from common import log, ROOT, label, name, tlink
 import guest_view as GV
 import recovery as RC
 import india_view as IV
+import analysts as AN
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
 DL=json.load(open(f"{ROOT}/data/download.json")) if os.path.exists(f"{ROOT}/data/download.json") else {'ok':0,'fail':[]}
 RCV=json.load(open(f"{ROOT}/data/recovery.json")) if os.path.exists(f"{ROOT}/data/recovery.json") else None   # recovery.py (watch only)
+AV=AN.load(ROOT)   # analyst consensus, display only (analysts.py)
 RI,RCI,BTI=IV.load(ROOT)   # India (RULES.md 10): in_analyze.py, recovery.py --market IN, backtest/india_bt.py
 hb=R.get('heartbeat') or json.load(open(f"{ROOT}/data/heartbeat.json"))
 e=html.escape; L=R['light']; col={'GREEN':'#1a7f37','YELLOW':'#b8860b','RED':'#c62828'}[L['today']]; FINAL=R.get('bar_final',True)
@@ -94,18 +96,18 @@ TABIN_CSS=("input[name=tabin]{display:none} input[name=tabin]+label{display:inli
 def build(guest):
     """The page with the US | India switch at the top: US (default) = every existing tab unchanged; India = india_view.py."""
     p=_build(guest); i,j=p.index('<!--US-START-->'),p.index('<!--US-END-->')
-    india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"))
+    india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"),an=AV)
     p=p[:i]+IV.market_switch(p[i+len('<!--US-START-->'):j],india)+p[j+len('<!--US-END-->'):]
     return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+'</style></head>',1)
 def _build(guest):
     HOLD=set(R['holdings'])|set(R.get('long_term',{})) if guest else set()
     setups=GV.ranked([dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD])   # guest: renumbered after removing held names
     if guest: setups=[dict(r,status=GUEST_STATUS(r['status'])) for r in setups]
-    setups=[dict(r,news=GV.news_cell(r)) for r in setups]
+    setups=[dict(r,news=GV.news_cell(r),analysts=AN.cell(AV,r['ticker'])) for r in setups]
     scol=["ticker","sector","rule","entry","stop","stop_pct","first_profit","agree","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop_pct","eur","shares","risk_eur","first_profit","agree","earnings","status"]
     shdr=["ticker","sector","rule","entry","stop","stop %","first profit","rules agreeing","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop %","size €","shares","risk €","first profit","rules agreeing","earnings","status"]
     scol=['rank_label','flag']+scol[:3]+['repeats']+scol[3:-1]+['news','status']; shdr=['rank','']+shdr[:3]+['repeats worked/counted (6 months)']+shdr[3:-1]+['news (last %d trading days)'%R.get('news',{}).get('lookback_tdays',3),'status']
-    i=scol.index('first_profit')+1; scol[i:i]=['hi52','lo52','below_hi_pct','above_lo_pct']; shdr[i:i]=['52-wk high','52-wk low','% below high','% above low']   # 52-week range beside the first profit target
+    i=scol.index('first_profit')+1; scol[i:i]=['hi52','lo52','below_hi_pct','above_lo_pct','analysts']; shdr[i:i]=['52-wk high','52-wk low','% below high','% above low','analysts']   # 52-week range beside the first profit target
     NWS=R.get('news',{}); HOLDS=(R['holdings'],R.get('long_term',{}))
     news_html=(f"<h3>News on the ranked setups</h3><div class=note>Sources: {e(NWS.get('sources',''))}; opinion and promo headlines ignored. "
                f"Bad news (guidance cut, downgrade, probe, restatement, CEO/CFO exit, share offering, FDA rejection, recall, bankruptcy, customer loss, hack, delisting) blocks the setup and the capital goes to the next rank; "
@@ -113,8 +115,8 @@ def _build(guest):
                +GV.news_list(setups,guest,*HOLDS,name,label,link=lambda t:tlink(t,label(t)))) if NWS.get('enabled') else ''
     mkt_banner=GV.market_banner(NWS.get('market'),guest,*HOLDS,name)
     rank_note=f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} {e(R.get('ranking',{}).get('repeat_text',''))}</div>"
-    watch=[w for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
-    wcol=["ticker","close","hi52","lo52","below_hi_pct","above_lo_pct","in_uptrend","valid_entry","blocked_by","stop","factor","rsi","earnings","phase"]+([] if guest else ["eur","shares"])
+    watch=[dict(w,analysts=AN.cell(AV,w['ticker'])) for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
+    wcol=["ticker","close","hi52","lo52","below_hi_pct","above_lo_pct","analysts","in_uptrend","valid_entry","blocked_by","stop","factor","rsi","earnings","phase"]+([] if guest else ["eur","shares"])
     secw=[{'sector':s,**x} for s,lst in R.get('sector_watch',{}).items() for x in lst if x['ticker'] not in HOLD]
     rc=[{'rule':k,**v} for k,v in R.get('rule_counts',{}).items()]
     sw_cards="".join(card(r['ticker'],guest) for r in setups)+"".join(card(w['ticker'],guest) for w in watch)
@@ -127,9 +129,9 @@ def _build(guest):
         book=f"<div class=note>Swing book now: {b['positions']}{'/'+str(b['max_positions']) if b.get('max_positions') else ''} positions (cap now {b.get('invest_cap_pct',70):g}% invested), €{b['invested_eur']:,} invested ({b['invested_pct']}%), €{b['open_risk_eur']} open risk ({b['open_risk_pct']}%); room €{b['cash_room_eur']:,} and €{b['risk_room_eur']} risk. Caps count these holdings.</div>"
     hold_html=""
     if not guest:
-        hr=[{**h,'next_profit':fmt(h.get('next_profit')) if h.get('next_profit') else None,'time':f"{h['days_held']}/{h['time_stop_day']}" if h.get('days_held') is not None else '?'} for h in R['holdings'].values()]
-        hold_html=f"""<h2>Your swing holdings</h2>{table(hr,['ticker','shares','cost_usd','close','pnl_pct','pnl_eur','value_eur','stop','to_stop_pct','trail','next_profit','to_target_pct','hi52','lo52','below_hi_pct','above_lo_pct','time','earnings','status'],
-          ['ticker','shares','cost $','close','P&L %','P&L €','value €','stop','to stop %','trail','next profit booking','to it %','52-wk high','52-wk low','% below high','% above low','days / time stop','earnings','status'])}
+        hr=[{**h,'next_profit':fmt(h.get('next_profit')) if h.get('next_profit') else None,'time':f"{h['days_held']}/{h['time_stop_day']}" if h.get('days_held') is not None else '?','analysts':AN.cell(AV,h['ticker'])} for h in R['holdings'].values()]
+        hold_html=f"""<h2>Your swing holdings</h2>{table(hr,['ticker','shares','cost_usd','close','pnl_pct','pnl_eur','value_eur','stop','to_stop_pct','trail','next_profit','to_target_pct','hi52','lo52','below_hi_pct','above_lo_pct','analysts','time','earnings','status'],
+          ['ticker','shares','cost $','close','P&L %','P&L €','value €','stop','to stop %','trail','next profit booking','to it %','52-wk high','52-wk low','% below high','% above low','analysts','days / time stop','earnings','status'])}
 <div class=note>{e(SZ.get('exits_text',''))} {e(' '.join(h['fx_note'] for h in R['holdings'].values() if h.get('fx_note')))}</div>
 {"".join(card(t,False) for t in R['holdings'])}<img src=holdings.png alt="holdings chart">"""
         T=R.get('tracker',{})
@@ -138,7 +140,7 @@ def _build(guest):
     ali="".join(f"<li>{e(a['msg'])} <span class=src>({e(a['priority'])})</span></li>" for a in A['items'])
     alerts_html="" if guest else f"<h2>Alerts this run</h2><div class=note>Merged message: {e(A.get('merged_message') or 'nothing to send')} · quiet hours: {A['quiet_hours_now']} · sent only by CI when NTFY_TOPIC is set</div><ul>{ali}</ul>"
     swing=f"""{banner}<div class=light><b>{L['today']}</b>{' (pending close)' if not FINAL else ''} — {e(label('QQQ'))} {L['QQQ']} vs 50-day {L['QQQ_sma50']} (20-day {L['QQQ_sma20']}); {e(label('SPY'))} {L['SPY']} vs 50-day {L['SPY_sma50']}; VIX {L['VIX']}.<br>Verdict: {verdict}</div>
-{mkt_banner}{GV.strong_banner(setups,L['today'],guest,label,SZ.get('red_rule_text'),link=lambda t:tlink(t,label(t)))}<h2>Setups today, ranked</h2>{rank_note}{acct}{book}{table(setups,scol,shdr)}{news_html}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
+{mkt_banner}{GV.strong_banner(setups,L['today'],guest,label,SZ.get('red_rule_text'),link=lambda t:tlink(t,label(t)))}<h2>Setups today, ranked</h2>{rank_note}{acct}{book}{table(setups,scol,shdr)}<div class=note>{e(AN.NOTE)}</div>{news_html}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
 <h2>Sector heat map</h2>{table(R.get('sectors',[]),['sector','names','w1_pct','m1_pct','above_50d_pct','in_uptrend_pct','setups_today','setups_5d'],['sector','liquid names','1-week median %','1-month median %','% above 50-day','% in uptrend','setups today','setups last 5 days'],heat)}
 <h2>Top names per sector (in uptrend, by factor score)</h2>{table(secw,['sector','ticker','close','factor','rsi','m6_pct','w1_pct','setup'],['sector','ticker','close','factor','RSI','6-month %','1-week %','setup today'])}
 <h2>Candidates per rule</h2>{table(rc,['rule','today','last_5_sessions','per_week_last_20'],['rule','today','last 5 sessions','per week (last 20 sessions)'])}<div class=note>A = baseline strict rules; B mild dip; C medium dip; D = B or C; _rsi2 / _rsi14 = with the oversold filter. Live: {e(SZ['entry_rule'])}.</div>
@@ -146,9 +148,9 @@ def _build(guest):
 <h2>Watchlist</h2>{table(watch,wcol,[{'hi52':'52-wk high','lo52':'52-wk low','below_hi_pct':'% below high','above_lo_pct':'% above low'}.get(c,c) for c in wcol])}{alerts_html}"""
     lt=GV.guest_lt(R.get('long_term',{}),table,os.path.exists(f"{ROOT}/dashboard/longterm.png")) if guest else ""
     if not guest:
-        lr=list(R.get('long_term',{}).values())
+        lr=[dict(h,analysts=AN.cell(AV,h['ticker'])) for h in R.get('long_term',{}).values()]
         lt=f"""<h2>Long-term holdings</h2><div class=note>Separate from swing: no stops, targets or caps. Alert once on a close below the 200-day average (info once when back above). Judged on finished closes only.</div>
-{table(lr,['ticker','shares','cost_usd','close','sma200','vs_200d_pct','value_eur','pnl_pct','pnl_eur_pct','earnings','status'],['ticker','shares','cost $','close','200-day','vs 200-day %','value €','P&L % (USD)','P&L % (EUR)','earnings','status'])}
+{table(lr,['ticker','shares','cost_usd','close','sma200','vs_200d_pct','analysts','value_eur','pnl_pct','pnl_eur_pct','earnings','status'],['ticker','shares','cost $','close','200-day','vs 200-day %','analysts','value €','P&L % (USD)','P&L % (EUR)','earnings','status'])}
 {"".join(card(t,False) for t in R.get('long_term',{}))}<img src=longterm.png alt="long-term chart"><div class=note>{e(' '.join(h['fx_note'] for h in lr if h.get('fx_note')))}</div>"""
     bt=R.get('backtest') or {}
     if bt:
@@ -173,7 +175,7 @@ def _build(guest):
 {table(cyc,['ticker','phase','days','median_regime_days','fft_days','history_since'],['ticker','phase','days in phase','median phase length','FFT cycle (trading days)','history since'])}
 <h2>Run stats</h2><div class=note>Slot {e(R.get('slot',''))}. Prices updated for {DL['ok']} tickers, failed: {e(', '.join(DL['fail'][:30])) or 'none'}. Analysis {R['runtime_s']}s.</div>"""
     held=set(R['holdings'])|set(R.get('long_term',{}))
-    rcv=RC.render(RCV,guest,held,lambda h:GV.safe_text(h,R['holdings'],R.get('long_term',{}),name))
+    rcv=RC.render(RCV,guest,held,lambda h:GV.safe_text(h,R['holdings'],R.get('long_term',{}),name),an=AV)
     tabs=[('swing','Swing',swing)]+[('lt','Long-term',lt)]+[('rc','Recovery',rcv),('bt','Backtest',btab),('mk','Market',market)]
     radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}><label for=t_{k}>{n}</label>" for i,(k,n,_) in enumerate(tabs))
     panes="".join(f"<section class=pane id=p_{k}>{c}</section>" for k,_,c in tabs)
