@@ -29,3 +29,9 @@ def test_sector_codes_are_two_letters_and_unique_per_meaning():
     assert sector_legend(['Utilities','Energy','Energy'])=='EN Energy · UT Utilities'
     c,h=after(['rank','ticker','sector','entry','analysts','news','status'],list('rtseanS'),'sector',('analysts','news'))
     assert c==['rank','ticker','sector','analysts','news','entry','status'] and h==list('rtsaneS')
+
+def test_ticker_column_is_sticky():
+    import os, re
+    src=open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'s3_dashboard.py')).read()
+    assert re.search(r"td\.stk,th\.stk\{\{position:sticky;left:0;z-index:1;background:#fff",src) and "th{{position:sticky;top:0" in src
+    assert "<td class=stk{st}>" in src and "' class=stk' if c=='ticker'" in src

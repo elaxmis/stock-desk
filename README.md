@@ -25,6 +25,9 @@ General guidance only. It never places orders; nothing here trades.
   holdings (swing or long-term), share counts, cost basis, P&L or sizes (`s3_dashboard.py` leak check on the whole page).
   Everything else (owner page, its charts, `/api/refresh`) needs HTTP Basic Auth as laxmi (DASHBOARD_PASSWORD); the
   public page has an **Owner login** button (`/login`), the owner page keeps **Log out**.
+- **Refresh now** (`functions/api/refresh.js`): on the owner page (3-minute cooldown, run status shown) and on the public
+  page (POST only from this site, at most one run per 15 minutes: refused while a stock-desk.yml run is queued/running or
+  one started in the last 15 minutes, checked on GitHub). Both only start stock-desk.yml on main with alerts=true.
 - `gate.py` + `.github/workflows/stock-desk.yml`: pre-market ~15:30 and intraday ~19:30 Helsinki on NYSE trading days.
   Crons use odd minutes with backups and late catch-ups, because GitHub often starts scheduled runs late; the gate runs
   the slot still due today (New York date) and a cache marker stops duplicates. The 19:30 run marks signals PENDING

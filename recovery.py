@@ -230,10 +230,10 @@ def render(rec,guest,held,safe_text=lambda s:s,an=None):
     def tbl(rows):
         rows=[r for r in rows if not (guest and r['ticker'] in held)]
         if not rows: return "<p class=note>None today.</p>"
-        h="".join(f"<th>{e(n)}</th>" for _,n in COLS); b=""
+        h="".join(f"<th{' class=stk' if k=='ticker' else ''}>{e(n)}</th>" for k,n in COLS); b=""
         for r in rows:
             r={**r,**cells(r,rec.get('currency','USD')),'analysts':AN.cell(an,r['ticker'],rec.get('currency','USD'))}
-            b+="<tr>"+"".join(f"<td title='{e(str(r[k]))}'>{e(sector_code(r[k]))}</td>" if k=='sector' and r.get(k) else f"<td>{tlink(r[k]) if k=='ticker' else e('n/a' if r.get(k) is None else (f'{r[k]:,.2f}' if isinstance(r[k],float) else str(r[k])))}</td>" for k,_ in COLS)+"</tr>"
+            b+="<tr>"+"".join(f"<td title='{e(str(r[k]))}'>{e(sector_code(r[k]))}</td>" if k=='sector' and r.get(k) else f"<td{' class=stk' if k=='ticker' else ''}>{tlink(r[k]) if k=='ticker' else e('n/a' if r.get(k) is None else (f'{r[k]:,.2f}' if isinstance(r[k],float) else str(r[k])))}</td>" for k,_ in COLS)+"</tr>"
         li=""
         for r in rows:
             hd=r['news'].get('headline'); url=r['news'].get('url')
