@@ -1,7 +1,7 @@
 """Static mobile dashboard: dashboard/index.html (owner) and dashboard/guest/index.html (no holdings, share counts,
 cost basis, P&L or sizes). Tabs: Swing, Long-term (guest: public 200-day rule facts only, see guest_view.py), Recovery (watch only, recovery.py; guest without held names), Backtest, Market. Guest page is leak-checked before writing."""
 import json, html, os, shutil
-from common import log, ROOT, label, name, tlink
+from common import log, ROOT, label, name, tlink, to_end
 import guest_view as GV
 import recovery as RC
 import india_view as IV
@@ -108,6 +108,7 @@ def _build(guest):
     shdr=["ticker","sector","rule","entry","stop","stop %","first profit","rules agreeing","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop %","size €","shares","risk €","first profit","rules agreeing","earnings","status"]
     scol=['rank_label','flag']+scol[:3]+['repeats']+scol[3:-1]+['news','status']; shdr=['rank','']+shdr[:3]+['repeats worked/counted (6 months)']+shdr[3:-1]+['news (last %d trading days)'%R.get('news',{}).get('lookback_tdays',3),'status']
     i=scol.index('first_profit')+1; scol[i:i]=['hi52','lo52','below_hi_pct','above_lo_pct','analysts']; shdr[i:i]=['52-wk high','52-wk low','% below high','% above low','analysts']   # 52-week range beside the first profit target
+    scol,shdr=to_end(scol,shdr)   # rule, then repeats, last (owner, 9 Dec 2026)
     NWS=R.get('news',{}); HOLDS=(R['holdings'],R.get('long_term',{}))
     news_html=(f"<h3>News on the ranked setups</h3><div class=note>Sources: {e(NWS.get('sources',''))}; opinion and promo headlines ignored. "
                f"Bad news (guidance cut, downgrade, probe, restatement, CEO/CFO exit, share offering, FDA rejection, recall, bankruptcy, customer loss, hack, delisting) blocks the setup and the capital goes to the next rank; "

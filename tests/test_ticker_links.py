@@ -13,3 +13,8 @@ def test_india_ticker_drops_ns_and_uses_the_nse_prefix():
 def test_link_opens_in_a_new_tab_and_escapes_text():
     h=tlink('M&M','M&M (Mahindra)',market='IN')
     assert 'target=_blank rel=noopener' in h and '&amp;' in h and 'M&M (' not in h and '%26M' in h
+
+def test_rule_and_repeats_move_to_the_end_in_that_order():
+    from common import to_end
+    c,h=to_end(['rank','ticker','rule','repeats','entry','status'],['#','t','rule','rep','e','s'])
+    assert c==['rank','ticker','entry','status','rule','repeats'] and h==['#','t','e','s','rule','rep']

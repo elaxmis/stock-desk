@@ -24,6 +24,10 @@ def gurl(t,market=None):
 def tlink(t,text=None,market=None):
     """HTML link for a ticker (text defaults to the ticker), opening Google in a new tab."""
     return f'<a class=tk href="{html.escape(gurl(t,market))}" target=_blank rel=noopener>{html.escape(str(t if text is None else text))}</a>'
+def to_end(cols,hdr,keys=('rule','repeats')):
+    """Move the columns in keys (with their headers) to the end, in that order; every other column keeps its order."""
+    idx=[i for i,c in enumerate(cols) if c not in keys]+[cols.index(k) for k in keys if k in cols]
+    return [cols[i] for i in idx],[hdr[i] for i in idx]
 def label(t):
     n=name(t); return f"{t} ({n})" if n and n!=t else str(t)
 
