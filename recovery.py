@@ -7,6 +7,7 @@ Fundamentals are cached weekly in data/recovery_fund.json (data/ is in the Actio
 fails its criterion: nothing is guessed. Run after s2_analyze.py: writes data/recovery.json for s3_dashboard.py."""
 import json, os, re, time, datetime as dt, html
 import numpy as np
+from common import tlink
 
 CRITERIA=('below_high','trend_up','news','pe','results','cash','growth')
 LABEL={'below_high':'≥50% below high','trend_up':'trending up','news':'news ok','pe':'healthy P/E','results':'results ok',
@@ -231,14 +232,14 @@ def render(rec,guest,held,safe_text=lambda s:s):
         h="".join(f"<th>{e(n)}</th>" for _,n in COLS); b=""
         for r in rows:
             r={**r,**cells(r,rec.get('currency','USD'))}
-            b+="<tr>"+"".join(f"<td>{e('n/a' if r.get(k) is None else (f'{r[k]:,.2f}' if isinstance(r[k],float) else str(r[k])))}</td>" for k,_ in COLS)+"</tr>"
+            b+="<tr>"+"".join(f"<td>{tlink(r[k]) if k=='ticker' else e('n/a' if r.get(k) is None else (f'{r[k]:,.2f}' if isinstance(r[k],float) else str(r[k])))}</td>" for k,_ in COLS)+"</tr>"
         li=""
         for r in rows:
             hd=r['news'].get('headline'); url=r['news'].get('url')
             if not hd: continue
             if guest and not safe_text(hd): hd,url='(headline hidden on the guest page)',None
             a=f"<a href='{e(url)}'>{e(hd)}</a>" if url else e(hd)
-            li+=f"<li><b>{e(r['ticker'])}</b> {e(r['news'].get('tag',''))}: {a} <span class=src>{e(r['news'].get('source') or '')} · {e(r['news'].get('published') or '')}</span></li>"
+            li+=f"<li><b>{tlink(r['ticker'])}</b> {e(r['news'].get('tag',''))}: {a} <span class=src>{e(r['news'].get('source') or '')} · {e(r['news'].get('published') or '')}</span></li>"
         return f"<div class=tw><table><tr>{h}</tr>{b}</table></div>"+(f"<ul>{li}</ul>" if li else '')
     c=rec['config']
     rules=(f"Index stocks at least {c['min_below_high_pct']:g}% below their 52-week closing high that pass: trending up (close above the 20- and 50-day, "

@@ -49,14 +49,14 @@ def ranked(setups):
     """Number setups #1, #2, ... in the order given (already best first by the ranking score, RULES.md 4.2).
     Used after the guest view removes held names, so the guest numbering has no gaps that would hint at a holding."""
     return [dict(r,rank=i+1,rank_label=f"#{i+1}") for i,r in enumerate(sorted(setups,key=lambda r:r.get('rank',10**6)))]
-def strong_banner(setups,light,guest,label=lambda t:t,red_text=None):
+def strong_banner(setups,light,guest,label=lambda t:t,red_text=None,link=None):
     """Prominent STRONG-opportunity box (RULES.md 5.1). setups: rows already filtered for the viewer (guest: held tickers removed).
     Guest form shows only public signal facts (ticker, rule, entry, stop, agreeing signals): never size, shares, risk or status."""
     st=[r for r in setups if r.get('flag')=='STRONG']
     if not st: return ''
     def one(r):
         ag=r['agree'] if isinstance(r['agree'],str) else ', '.join(r['agree'])
-        base=f"<li>{'#'+str(r['rank'])+' ' if r.get('rank') else ''}<b>{e(label(r['ticker']))}</b> · rule {e(str(r['rule']))} · entry ~{r['entry']} · stop {r['stop']} · {e(ag)}"+(f" · news {e(news_cell(r))}" if r.get('news_tag') else '')
+        base=f"<li>{'#'+str(r['rank'])+' ' if r.get('rank') else ''}<b>{link(r['ticker']) if link else e(label(r['ticker']))}</b> · rule {e(str(r['rule']))} · entry ~{r['entry']} · stop {r['stop']} · {e(ag)}"+(f" · news {e(news_cell(r))}" if r.get('news_tag') else '')
         if guest: return base+"</li>"
         return base+f" · <b>€{r['eur']:,} = {r['shares']:g} sh</b> · {e(r['status'])}</li>"
     head=(f"STRONG opportunity under a {e(light)} light" if light!='GREEN' else "STRONG opportunity")
@@ -75,7 +75,7 @@ def news_cell(r):
     """Short news column text: tag plus the block/penalty reason (the headline itself is listed with its link below the table)."""
     t=r.get('news_tag') or 'unchecked'
     return NEWS_TAG.get(t,t)+(f": {r['news_reason']}" if r.get('news_reason') and t!='neutral' else '')
-def news_list(setups,guest,holdings,long_term,name,label=lambda t:t):
+def news_list(setups,guest,holdings,long_term,name,label=lambda t:t,link=None):
     """One headline per ranked setup with its source link (guest: headlines naming a holding are hidden)."""
     e_=html.escape; li=[]
     for r in setups:
@@ -84,7 +84,7 @@ def news_list(setups,guest,holdings,long_term,name,label=lambda t:t):
         if guest and not safe_text(h,holdings,long_term,name): h='(headline hidden on the guest page)'; url=None
         else: url=r.get('news_url')
         a=f"<a href='{e_(url)}'>{e_(h)}</a>" if url else e_(h)
-        li.append(f"<li>{e_(r.get('rank_label') or '')} <b>{e_(label(r['ticker']))}</b> <span class='tag nt'>{e_(news_cell(r))}</span> {a} <span class=src>{e_(r.get('news_source') or '')} · {e_(r.get('news_published') or '')}</span></li>")
+        li.append(f"<li>{e_(r.get('rank_label') or '')} <b>{link(r['ticker']) if link else e_(label(r['ticker']))}</b> <span class='tag nt'>{e_(news_cell(r))}</span> {a} <span class=src>{e_(r.get('news_source') or '')} · {e_(r.get('news_published') or '')}</span></li>")
     return "<ul>"+"".join(li)+"</ul>" if li else "<p class=note>No company headlines from the allowed sources in the window.</p>"
 def market_banner(m,guest,holdings,long_term,name):
     """Market-wide news warning (RULES.md 4.3): shown on both pages; never blocks a trade by itself."""
