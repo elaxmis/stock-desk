@@ -77,6 +77,8 @@ def card(t,guest):
 <p><b>{e(w['summary'])}</b> Guidance only, not advice.</p></details>"""
 GUEST_STATUS=lambda s: s if s.startswith(('PENDING','BLOCKED: earnings','BLOCKED: RED light','BLOCKED: repeat filter','BLOCKED: within','BLOCKED: bad news','BLOCKED: news-driven')) else 'signal'   # caps and limits depend on holdings: hidden
 # Owner page only: "Refresh now" starts a stock-desk run through functions/api/refresh.js and reloads when it is deployed.
+LOGOUT="""<a class=lo href=/logout onclick="try{var x=new XMLHttpRequest();x.open('GET','/logout',true,'logout','logout');x.onloadend=function(){location.href='/logout'};x.send();return false}catch(_){return true}">Log out</a>"""
+GUEST_LOGIN="""<a class=lo href=/login rel=nofollow>Owner login</a>"""   # public guest page (no login); /login asks for the owner password
 REFRESH="""<button id=rf class=lo style="margin-right:6px;cursor:pointer">Refresh now</button><div class=note id=rfs style="display:none;float:right;clear:right;margin:4px 0"></div>
 <script>(function(){var b=document.getElementById('rf'),s=document.getElementById('rfs'),t0=0,id=null,tm=null;
 function say(m,err){s.style.display='block';s.style.color=err?'#c62828':'#555';s.innerHTML=m}
@@ -198,7 +200,7 @@ details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:
 .lo{{float:right;margin-top:4px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;text-decoration:none;font-weight:600}} input[name=tab]{{display:none}} input[name=tab]+label{{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600}}
 input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:1px solid #ccc;padding-top:6px}} {css_show}
 </style></head><body>
-<a class=lo href=/logout onclick="try{{var x=new XMLHttpRequest();x.open('GET','/logout',true,'logout','logout');x.onloadend=function(){{location.href='/logout'}};x.send();return false}}catch(_){{return true}}">Log out</a><h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>{"" if guest else REFRESH}
+{GUEST_LOGIN if guest else LOGOUT}<h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>{"" if guest else REFRESH}
 <!--US-START--><div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
 <div class=miss id=miss><b>Run missed.</b> The scheduled run due <span id=due></span> has not updated this page. Start one from GitHub Actions (stock-desk, Run workflow) or check the Actions log.</div>
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};

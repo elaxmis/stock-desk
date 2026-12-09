@@ -13,7 +13,9 @@ def leak_check(page,holdings,long_term,name):
     a link), no company name, no holdings wording. Returns the hits ([] = clean)."""
     held=list(holdings)+list(long_term)
     leaks=_hits(page,held,[name(t) for t in held])
-    low=page.lower(); return leaks+[w for w in PAGE_WORDS if w in low]
+    low=page.lower(); leaks+=[w for w in PAGE_WORDS if w in low]
+    if re.search(r'€\s?[\d,.]+\s*=\s*[\d.]+\s*sh\b',page): leaks.append('position size')   # owner sizing ('€667 = 22.359 sh')
+    return leaks
 STRONG_PUBLIC=('rank','ticker','rule','entry','stop','agree')
 def ranked(setups):
     """Number setups #1, #2, ... in the order given (already best first by the ranking score, RULES.md 4.2).

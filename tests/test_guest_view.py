@@ -35,3 +35,13 @@ def test_guest_ranks_renumbered_without_gaps():
     assert [(r['ticker'],r['rank_label']) for r in g]==[('RGA','#1'),('AIZ','#2')]
     b=GV.strong_banner([dict(SETUPS[0],rank=1)],'RED',True)
     assert '#1 ' in b and GV.leak_check(page(b),HOLD,LT,name)==[]
+
+def test_position_sizes_are_a_leak():
+    assert 'position size' in GV.leak_check(page('<li>#1 LLY · €667 = 0.507 sh</li>'),HOLD,LT,name)
+
+def test_public_guest_folder_only_gets_market_charts():
+    import os, re
+    src=open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'s3_dashboard.py')).read()
+    m=re.search(r'for f in \(([^)]*)\):\n\s+if os.path.exists\(f"\{ROOT\}/dashboard/\{f\}"\): shutil.copy\(f"\{ROOT\}/dashboard/\{f\}",f"\{G\}/\{f\}"\)',src)
+    assert m and set(re.findall(r'"([^"]+)"',m.group(1)))=={'market.png','backtest.png','seasonality.png','market_in.png'}
+    assert 'longterm.png",f"{G}' not in src and 'holdings.png",f"{G}' not in src
