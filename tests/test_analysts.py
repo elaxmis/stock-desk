@@ -25,6 +25,18 @@ def test_fetch_uses_cache_retries_with_backoff_and_never_raises():
     assert 'OLD' not in calls and got['OLD']['data']['key']=='hold'
     assert got['NEW']['data']['key']=='buy' and failed==['BAD'] and slept==list(AN.BACKOFF) and calls.count('BAD')==1+len(AN.BACKOFF)
 
+def test_failed_refresh_keeps_last_good_value_for_a_week():
+    now=dt.datetime(2026,12,9,15,0,tzinfo=U)
+    def get(t): raise RuntimeError('rate limited')
+    cache={'S':{'at':(now-dt.timedelta(days=2)).isoformat(),'data':{'key':'buy'}},'X':{'at':(now-dt.timedelta(days=9)).isoformat(),'data':{'key':'buy'}}}
+    got,failed=AN.fetch(['S','X'],cache,get_info=get,now=now,log=lambda m:None,sleep=lambda s:None)
+    assert got['S']['data']['key']=='buy' and 'X' not in got and sorted(failed)==['S','X']
+
+def test_fetch_pauses_between_chunks():
+    slept=[]
+    AN.fetch([f'T{i}' for i in range(AN.CHUNK*2+1)],{},get_info=lambda t:INFO,log=lambda m:None,sleep=slept.append)
+    assert slept==[AN.PAUSE,AN.PAUSE]
+
 def test_dashboard_tickers_include_top_names_per_sector(tmp_path):
     import json
     (tmp_path/'data').mkdir()

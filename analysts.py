@@ -1,13 +1,14 @@
 """Analyst consensus for the tickers shown on the dashboard (display only; never used by the rules or the ranking).
 Source: Yahoo Finance consensus via yfinance Ticker.info (free, no key): recommendationKey, recommendationMean,
 numberOfAnalystOpinions, targetMeanPrice; upside = mean target vs the last close in data/ (or Yahoo's previous close).
-Only the dashboard tickers are fetched (US setups, holdings, watchlist, long-term, top names per sector, recovery; India setups, holdings,
-recovery), a few at a time with backoff; good results are reused for CACHE_HOURS. Writes data/analysts.json.
+The dashboard tickers (US setups, holdings, watchlist, long-term, top names per sector, recovery; India setups, holdings,
+recovery) come first, then the screen universes for the Analyst upside tab (S&P 500 + Nasdaq-100, Nifty 500; screens.py),
+a few at a time in chunks with a pause and backoff; good results are reused for CACHE_HOURS (about one full pass a day). Writes data/analysts.json.
 A failed fetch shows '–' and never stops the run. Run after the analysis steps, before s3_dashboard.py."""
 import datetime as dt, json, os, time
 from concurrent.futures import ThreadPoolExecutor
 ROOT=os.path.dirname(os.path.abspath(__file__)); D=f"{ROOT}/data"; OUT=f"{D}/analysts.json"
-CACHE_HOURS=20; WORKERS=4; BACKOFF=(10,30)
+CACHE_HOURS=20; WORKERS=4; BACKOFF=(20,60); STALE_DAYS=7; CHUNK=100; PAUSE=2   # polite to Yahoo: ~1,100 tickers take about 2 minutes once a day
 SOURCE="Yahoo Finance analyst consensus (recommendation mean: 1 = strong buy … 5 = sell; number of analysts; mean price target vs the last close)"
 
 def ysym(t): return t if str(t).endswith('.NS') else str(t).replace('.','-')   # BRK.B -> BRK-B for Yahoo
@@ -64,12 +65,21 @@ def fetch(tickers,cache=None,get_info=None,now=None,log=print,sleep=time.sleep):
     def one(t):
         try: return t,{'at':now.isoformat(),'data':parse(get_info(t),last_close(t))},None
         except Exception as ex: return t,None,type(ex).__name__
+    def run(lst):
+        res=[]
+        with ThreadPoolExecutor(WORKERS) as ex:
+            for i in range(0,len(lst),CHUNK):
+                if i: sleep(PAUSE)
+                res+=list(ex.map(one,lst[i:i+CHUNK]))
+        return res
     for k in range(len(BACKOFF)+1):
         if not todo: break
-        with ThreadPoolExecutor(WORKERS) as ex: res=list(ex.map(one,todo))
+        res=run(todo)
         out.update({t:v for t,v,_ in res if v}); err=[t for t,v,_ in res if not v]
         if err and k<len(BACKOFF): log(f"analysts: {len(err)} failed ({res[[r[0] for r in res].index(err[0])][2]}), retry after {BACKOFF[k]}s"); sleep(BACKOFF[k])
         todo=err
+    keep=lambda c: c and c.get('at') and (now-dt.datetime.fromisoformat(c['at'])).days<STALE_DAYS
+    out.update({t:cache[t] for t in todo if keep(cache.get(t))})   # a failed refresh keeps the last good value (up to STALE_DAYS); retried next run
     return out,todo
 
 if __name__=='__main__':
@@ -77,6 +87,10 @@ if __name__=='__main__':
     t0=time.time()
     try:
         T=dashboard_tickers()
+        try:
+            import screens as SC   # screen universes (Analyst upside tab), after the dashboard tickers
+            T=list(dict.fromkeys(T+[u['Symbol'] for u in SC.us_universe()+SC.in_universe()]))
+        except Exception as ex: log(f"analysts: screen universe unavailable ({type(ex).__name__})")
         try: old=json.load(open(OUT)).get('cache',{})
         except Exception: old={}
         got,failed=fetch(T,old,log=log)
