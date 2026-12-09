@@ -95,6 +95,12 @@ b.onclick=function(){b.disabled=true;fetch('/api/refresh',{method:'POST',headers
  if(c===202)track(j.id);else if(c===409&&j.run)track(j.run.id,Date.parse(j.run.created_at));
  else{b.disabled=false;say(j.message||('Error '+c),true)}}).catch(function(){b.disabled=false;say('Could not reach the refresh service.',true)})};})();</script>"""
 
+GUEST_REFRESH="""<button id=rf class=lo style="margin-right:6px;cursor:pointer">Refresh now</button><div class=note id=rfs style="display:none;float:right;clear:right;margin:4px 0"></div>
+<script>(function(){var b=document.getElementById('rf'),s=document.getElementById('rfs');
+function say(m,err){s.style.display='block';s.style.color=err?'#c62828':'#555';s.textContent=m}
+b.onclick=function(){b.disabled=true;say('Starting...');fetch('/api/refresh',{method:'POST',headers:{'X-Refresh':'1'},credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return[r.status,j]})}).then(function(a){var c=a[0],j=a[1];
+ if(c===202){b.textContent='Started';say(j.message||'Started, the page updates in about 4 minutes.');setTimeout(function(){location.href='/guest/?r='+Date.now()},270000)}
+ else{b.disabled=false;say(j.message||('Error '+c),c!==409)}}).catch(function(){b.disabled=false;say('Could not reach the refresh service.',true)})};})();</script>"""   # public page: POST only, 15-minute shared cooldown (functions/api/refresh.js)
 TABIN_CSS=("input[name=tabin]{display:none} input[name=tabin]+label{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;"
            "border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600} input[name=tabin]:checked+label{background:#fff} ")
 def build(guest):
@@ -200,7 +206,7 @@ details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:
 .lo{{float:right;margin-top:4px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;text-decoration:none;font-weight:600}} input[name=tab]{{display:none}} input[name=tab]+label{{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600}}
 input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:1px solid #ccc;padding-top:6px}} {css_show}
 </style></head><body>
-{GUEST_LOGIN if guest else LOGOUT}<h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>{"" if guest else REFRESH}
+{GUEST_LOGIN if guest else LOGOUT}<h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>{GUEST_REFRESH if guest else REFRESH}
 <!--US-START--><div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
 <div class=miss id=miss><b>Run missed.</b> The scheduled run due <span id=due></span> has not updated this page. Start one from GitHub Actions (stock-desk, Run workflow) or check the Actions log.</div>
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};

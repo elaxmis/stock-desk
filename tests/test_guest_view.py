@@ -45,3 +45,10 @@ def test_public_guest_folder_only_gets_market_charts():
     m=re.search(r'for f in \(([^)]*)\):\n\s+if os.path.exists\(f"\{ROOT\}/dashboard/\{f\}"\): shutil.copy\(f"\{ROOT\}/dashboard/\{f\}",f"\{G\}/\{f\}"\)',src)
     assert m and set(re.findall(r'"([^"]+)"',m.group(1)))=={'market.png','backtest.png','seasonality.png','market_in.png'}
     assert 'longterm.png",f"{G}' not in src and 'holdings.png",f"{G}' not in src
+
+def test_public_page_has_a_post_only_refresh_button():
+    import os
+    src=open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'s3_dashboard.py')).read()
+    g=src[src.index('GUEST_REFRESH="""'):src.index('TABIN_CSS=(')]
+    assert "method:'POST'" in g and "'X-Refresh':'1'" in g and "fetch('/api/refresh'," in g and '{GUEST_REFRESH if guest else REFRESH}' in src
+    assert "fetch('/api/refresh'+" not in g   # no status polling from the public page (GET needs the owner login)

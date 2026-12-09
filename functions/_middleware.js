@@ -4,6 +4,9 @@
 //  - OWNER (HTTP Basic Auth, user laxmi, Pages secret DASHBOARD_PASSWORD): every other path, i.e. the owner page
 //    (/index.html, also "/" when the browser sends the owner login), its charts (holdings.png, longterm.png, ...),
 //    heartbeat.json and /api/refresh. Without valid owner credentials they answer 401 (browser login prompt).
+//  - /api/refresh: owner (any method) as before; WITHOUT login only POST is let through, marked ctx.data.owner=false, and
+//    functions/api/refresh.js then applies the public rules (same-origin only, fixed dispatch, 15-minute global cooldown).
+//    A public GET (status polling) is 401.
 //  - /login: the "Owner login" button. 401 until the owner logs in, then 302 to "/" (the owner page).
 //  - Fails closed: without DASHBOARD_PASSWORD only the public guest paths work; owner paths answer 500.
 //  - /logout: always 401 with a static "logged out" page, before any credential check. It never calls ctx.next(),
@@ -62,7 +65,12 @@ export async function onRequest(ctx) {
     if (!full) return deny(500, "Locked: server not configured.");
     return owner ? deny(302, "", { Location: "/" }) : deny(401, "Owner login required.");
   }
+  if (path === "/api/refresh" && ctx.request.method === "POST") {                                 // public Refresh button
+    ctx.data = ctx.data || {}; ctx.data.owner = owner;
+    return secure(await ctx.next());
+  }
   if (!full) return deny(500, "Locked: server not configured.");
   if (!owner) return deny(401, "Owner login required.");
+  ctx.data = ctx.data || {}; ctx.data.owner = true;
   return secure(await ctx.next());
 }
