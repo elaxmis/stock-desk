@@ -18,13 +18,18 @@ CHG=['d1','w1','m1','y1']; CHH=['1 day %','1 week %','1 month %','1 year %']
 def _rows(T,f,updated):
     out=[]
     for r in (T or {}).get('rows') or []:
-        x=f(r); x.update({k:pct(r.get(k)) for k in CHG})
-        if r.get('at') and updated and r['at']!=updated: x['ticker']=x['ticker']+' *'; x['stale']=hel(r['at'])
+        x=f(r) if r.get('price') is not None else {'ticker':r['item']}; x.update({k:pct(r.get(k)) for k in CHG})
+        if (r.get('at') and updated and r['at']!=updated) or r.get('warn'): x['ticker']=x['ticker']+' *'; x['stale']=hel(r.get('at'))
         out.append(x)
     return out
 def stamp(T,name):
-    u=(T or {}).get('updated'); st=[r for r in (T or {}).get('rows') or [] if r.get('at') and r['at']!=u]
-    s=f"<div class=note>{e(name)} updated {e(hel(u) or 'never')}"
+    u=(T or {}).get('updated'); st=[r for r in (T or {}).get('rows') or [] if r.get('at') and r['at']!=u and not r.get('warn')]
+    W=(T or {}).get('warnings') or {}
+    badge=("<span class='tag no'>⚠ warning</span> " if W else ("<span class='tag ok'>✓ checked</span> " if (T or {}).get('status')=='checked' else ''))
+    s=f"<div class=note>{badge}{e(name)} updated {e(hel(u) or 'never')}"
+    if (T or {}).get('cross_checked'): s+=f" · {T['cross_checked']} cross-checked with a second source"
+    for r in (T or {}).get('rows') or []:
+        if r.get('warn'): s+=f" · <b>{e(r['item'])}</b> not updated: {e(r['warn'])}"+(f"; showing the last good value from {e(hel(r.get('at')) or '?')} (*)" if r.get('at') else '; no good value yet (–)')
     if st: s+=" · * = last good value, fetch failed this run: "+e(', '.join(f"{r['item']} ({hel(r['at'])})" for r in st))
     return s+"</div>"
 def render(M,table):
@@ -32,9 +37,9 @@ def render(M,table):
     mt=M.get('metals'); fx=M.get('fx'); eu=M.get('eur'); cr=M.get('crypto')
     mr=_rows(mt,lambda r:{'ticker':r['item'],'unit':r['unit'],'usd':money(r['price'],'$'),'inr':money(r.get('inr'),'₹'),
             'inr_local':(money(r['inr_local'],'₹')+' / '+r['local_unit']) if r.get('inr_local') else None,
-            'hi52':money(r['hi52'],'$'),'lo52':money(r['lo52'],'$'),'below_hi':pct(-r['below_hi']) if r.get('below_hi') is not None else None},mt and mt.get('updated'))
-    fr=_rows(fx,lambda r:{'ticker':r['item'],'inr':money(r['price'],'₹'),'hi52':money(r['hi52'],'₹'),'lo52':money(r['lo52'],'₹'),'below_hi':pct(-r['below_hi'])},fx and fx.get('updated'))
-    er=_rows(eu,lambda r:{'ticker':r['item'],'inr':money(r['price'],'₹' if 'INR' in r['item'] else '$'),'hi52':money(r['hi52']),'lo52':money(r['lo52']),'below_hi':pct(-r['below_hi'])},eu and eu.get('updated'))
+            'hi52':money(r.get('hi52'),'$'),'lo52':money(r.get('lo52'),'$'),'below_hi':pct(-r['below_hi']) if r.get('below_hi') is not None else None if r.get('below_hi') is not None else None},mt and mt.get('updated'))
+    fr=_rows(fx,lambda r:{'ticker':r['item'],'inr':money(r['price'],'₹'),'hi52':money(r.get('hi52'),'₹'),'lo52':money(r.get('lo52'),'₹'),'below_hi':pct(-r['below_hi']) if r.get('below_hi') is not None else None},fx and fx.get('updated'))
+    er=_rows(eu,lambda r:{'ticker':r['item'],'inr':money(r['price'],'₹' if 'INR' in r['item'] else '$'),'hi52':money(r.get('hi52')),'lo52':money(r.get('lo52')),'below_hi':pct(-r['below_hi']) if r.get('below_hi') is not None else None},eu and eu.get('updated'))
     cc=_rows(cr,lambda r:{'ticker':r['item'],'eur':money(r.get('eur'),'€'),'usd':money(r['price'],'$'),'inr':money(r.get('inr'),'₹'),'mcap':big(r.get('mcap'),'USD'),
             'vol24':big(r.get('vol24'),'USD'),'below_ath':pct(-r['below_ath']) if r.get('below_ath') is not None else None},cr and cr.get('updated'))
     H=lambda *a:list(a)

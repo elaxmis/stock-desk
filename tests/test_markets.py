@@ -35,7 +35,7 @@ def test_fetch_with_fakes_and_coingecko_failure_falls_back_to_yahoo():
     def hist(tk,period='13mo'): return {t:hist_df({'USDINR=X':90,'EURUSD=X':1.1,'USDCNY=X':7.2}.get(t,100)) for t in tk if t!='ALI=F'}
     def bad(url,params): raise TimeoutError
     old={'metals':{'updated':'2026-12-08T10:00+00:00','rows':[{'id':'aluminium','item':'Aluminium','unit':'metric ton','price':2800,'at':'2026-12-08T10:00+00:00'}]}}
-    M=MK.fetch(old,'2026-12-09T10:00+00:00',log=lambda m:None,get_json=bad,hist=hist)
+    M=MK.fetch(old,'2026-12-09T10:00+00:00',log=lambda m:None,get_json=bad,hist=hist,get_text=lambda u:(_ for _ in ()).throw(TimeoutError()))
     ids=[r['id'] for r in M['metals']['rows']]
     assert ids==['gold','silver','platinum','palladium','copper','aluminium'] and M['metals']['rows'][-1]['at'].startswith('2026-12-08')
     assert len(M['fx']['rows'])==10 and round(next(r for r in M['fx']['rows'] if r['id']=='CNY')['price'],2)==round(90/7.2,2)
@@ -52,3 +52,35 @@ def test_render_marks_cached_rows_and_summary_line():
     s=MV.summary_line(M,'<button>go</button>')
     assert '$3,800.00 (+1.23%)' in s and '€45,000.00 (+2.00%)' in s and '<b>EUR/INR</b> –' in s and 'go' in s
     assert 'No data yet' in MV.render({},tbl)
+
+ROW={'id':'gold','unit':'troy oz','price':3850.0,'d1':1.0,'date':'2026-12-09'}
+def test_mismatch_rule_against_second_source():
+    assert MK.check(ROW,'metals',3825.0,'spot',today='2026-12-09') is None                 # 0.65%: ok
+    assert 'over 1.5%' in MK.check(ROW,'metals',3750.0,'spot',today='2026-12-09')          # 2.7%: blocked
+    c={'id':'bitcoin','price':50000.0,'d1':5.0}
+    assert MK.check(c,'crypto',48800.0,'Yahoo') is None and 'over 3%' in MK.check(c,'crypto',48000.0,'Yahoo')
+    assert MK.check(dict(ROW,id='copper',unit='lb',price=5.0),'metals',prev={'price':4.0}) and MK.check(dict(ROW,id='copper',unit='lb',price=5.0),'metals',prev={'price':4.9}) is None
+
+def test_bounds_bad_prices_units_and_stale():
+    for p in (0,-1,float('nan'),None): assert 'price' in MK.check(dict(ROW,price=p),'metals')
+    assert '15% bound' in MK.check(dict(ROW,d1=-16.0),'metals') and MK.check(dict(id='EUR',price=100.0,d1=-14.0),'fx') is None
+    assert '40% bound' in MK.check({'id':'x','price':1.0,'d1':41.0},'crypto')
+    assert 'wrong unit' in MK.check({'id':'aluminium','unit':'metric ton','price':2.81,'d1':0},'metals')   # per kg, not per ton
+    assert 'trading days old' in MK.check(dict(ROW,date='2026-12-03'),'metals',today='2026-12-09')
+    assert MK.check(dict(ROW,date='2026-12-04'),'metals',today='2026-12-09') is None                    # Fri -> Wed = 3 trading days
+
+def test_ecb_refs_derive_inr_crosses():
+    xml="<Cube time='2026-12-09'><Cube currency='USD' rate='1.0880'/><Cube currency='JPY' rate='170.0'/><Cube currency='INR' rate='100.6385'/></Cube>"
+    R,d=MK.ecb_refs(xml)
+    assert d=='2026-12-09' and round(R[('fx','USD')],3)==round(100.6385/1.088,3) and round(R[('fx','JPY')],2)==round(100.6385/170*100,2)
+    assert R[('fx','EUR')]==100.6385 and R[('eur','EUR/USD')]==1.088 and round(R[('fx','AED')],3)==round(100.6385/1.088/3.6725,3)
+
+def test_failed_check_keeps_last_good_value_with_warning():
+    def hist(tk,period='13mo'): return {t:hist_df({'USDINR=X':90,'EURUSD=X':1.1,'USDCNY=X':7.2}.get(t,100)) for t in tk}
+    xml="<Cube time='2026-12-09'><Cube currency='USD' rate='1.0'/><Cube currency='INR' rate='50.0'/></Cube>"   # ECB says 50, Yahoo 90: blocked
+    old={'fx':{'updated':'2026-12-08T10:00+00:00','rows':[{'id':'USD','item':'USD/INR','price':89.0,'at':'2026-12-08T10:00+00:00'}]}}
+    M=MK.fetch(old,'2026-12-09T10:00+00:00',log=lambda m:None,get_json=lambda u,p:(_ for _ in ()).throw(TimeoutError()),hist=hist,get_text=lambda u:xml)
+    usd=next(r for r in M['fx']['rows'] if r['id']=='USD'); eur=next(r for r in M['fx']['rows'] if r['id']=='EUR')
+    assert usd['price']==89.0 and usd['at'].startswith('2026-12-08') and 'ECB' in usd['warn'] and M['fx']['status']=='warning'
+    assert 'price' not in eur and eur['warn']                                   # no last good value: shown as '–'
+    h=MV.render(M,tbl); assert 'warning' in h and 'USD/INR *' in h and 'not updated' in h
