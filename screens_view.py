@@ -23,6 +23,9 @@ def rows(S,A,market,guest,held):
             'au':[dict(r,analysts=AN.cell(A,r['ticker'],cur)) for r in _rank(up,hide)],
             'bo':[dict(r,vs_hi=-r['below_hi_pct']) for r in _rank(S['breakout'],hide)]}
 NAMES={'mt':'Most traded','au':'Analyst upside','bo':'Breakout watch'}
+def _go_tab(mkt_id,tab_id,text):
+    return (f"<button class=lo style='float:none;margin:2px 0 8px;padding:3px 10px;font-size:12px;cursor:pointer' "
+            f"onclick=\"document.getElementById('{mkt_id}').checked=true;var x=document.getElementById('{tab_id}');x.checked=true;x.dispatchEvent(new Event('change'));window.scrollTo(0,0)\">{text}</button>")
 def _go(market,key):
     """Button that opens the full tab: picks the market (US | India switch) and the tab, then scrolls to it."""
     m,t=('m_in',f"ti_{key}") if market=='IN' else ('m_us',f"t_{key}")
