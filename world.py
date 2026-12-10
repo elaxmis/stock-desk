@@ -19,13 +19,14 @@ MOVE=15.0; FX_TOL=1.5; Y_MIN,Y_MAX=-1.0,30.0; STALE_D=5; STALE_M=75; X_TOL=0.15 
 FRED="https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
 ECB_IRS="https://data-api.ecb.europa.eu/service/data/IRS/M.{}.L.L40.CI.0000.EUR.N.Z?lastNObservations=3&format=csvdata"
 BBK="https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.{}.R.A.A._Z._Z.A?lastNObservations=5"
+UST="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv"
 MOF="https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv"
 IMF="https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH"
 ECB_FX="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 # country, currency, (2y source, id), (10y source, id), cross-check for 10y
 BONDS=[('Germany','EUR',('bbk','R02XX'),('bbk','R10XX'),('ecb','DE')),('Finland','EUR',None,('ecb','FI'),('fred','IRLTLT01FIM156N')),
  ('France','EUR',None,('ecb','FR'),('fred','IRLTLT01FRM156N')),('Italy','EUR',None,('ecb','IT'),('fred','IRLTLT01ITM156N')),('Spain','EUR',None,('ecb','ES'),('fred','IRLTLT01ESM156N')),
- ('US','USD',('fred','DGS2'),('fred','DGS10'),('yahoo','^TNX')),('UK','GBP',None,('fred','IRLTLT01GBM156N'),None),('Japan','JPY',('mof','2Y'),('mof','10Y'),None),
+ ('US','USD',('ust','2 Yr'),('ust','10 Yr'),('yahoo','^TNX')),('UK','GBP',None,('fred','IRLTLT01GBM156N'),None),('Japan','JPY',('mof','2Y'),('mof','10Y'),None),
  ('India','INR',None,('fred','INDIRLTLT01STM'),None),('China','CNY',None,None,None)]
 MONTHLY={'ecb','fred_m'}
 
@@ -68,18 +69,21 @@ def ecb_irs(c,get):
 def bbk(code,get):
     lines=[l for l in get(BBK.format(code)).splitlines() if l.startswith('BBK:BBSIS')]
     p=lines[-1].split(';'); return float(p[17]),p[16]
+def ust(col,get,year=None):
+    """US Treasury daily par yield curve CSV (newest row first)."""
+    d=_csv(get(UST.format(y=year or dt.date.today().year))); m,dd,y=str(d['Date'].iloc[0]).split('/'); return float(d[col].iloc[0]),f"{y}-{m}-{dd}"
 def mof(tenor,get):
     lines=get(MOF).splitlines(); hdr=lines[1].split(','); last=[l for l in lines[2:] if l[:4].isdigit()][-1].split(',')   # data rows start with the year; footer notes skipped
     y,m,d=last[0].split('/'); return float(last[hdr.index(tenor)]),f"{y}-{int(m):02d}-{int(d):02d}"
 
 def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
     import requests
+    down=set()   # hosts that timed out this run are skipped (FRED often hangs from GitHub runners: 700 s on 10 Dec)
     def _get(u):
-        for k in range(2):
-            try: return requests.get(u,timeout=40,headers={'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}).text
-            except requests.RequestException:
-                if k: raise
-                time.sleep(5)
+        host=u.split('/')[2]
+        if host in down: raise TimeoutError(host+' skipped after a timeout')
+        try: return requests.get(u,timeout=12,headers={'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}).text
+        except requests.RequestException: down.add(host); raise
     get=get or _get
     _unused=(lambda u: requests.get(u,timeout=25,headers={'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}).text)
     if hist is None:
@@ -129,6 +133,7 @@ def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
         k,i=src
         if k=='bbk': return (*bbk(i,get),False)
         if k=='mof': return (*mof(i,get),False)
+        if k=='ust': return (*ust(i,get,today.year),False)
         if k=='ecb': return (*ecb_irs(i,get),True)
         if k=='fred': v,d=fred(i,get); return v,d,not i.startswith('DGS')
         if k=='yahoo': s=H[i].dropna(); return float(s.iloc[-1]),str(s.index[-1].date()),False
