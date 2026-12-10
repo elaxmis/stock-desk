@@ -47,3 +47,8 @@ def test_render_guest_hides_holdings_and_warns():
     assert [r['ticker'] for r in V.rows(D,U,'US',False,{'NVDA'})['div']]==['NVDA','KO']
     s=V.summary_line(D,U,[],True,{'NVDA'},set(),'<button>x</button>'); assert 'KO 3.0%' in s and 'NVDA' not in s
     i=V.tab({'items':{},'india_buybacks':{'status':'limited','offers':[]}},[],'IN',False,set(),tbl); assert 'Limited data' in i
+
+def test_buyback_yield_over_30pct_needs_matching_share_drop():
+    r=DV.row('X',INFO,None,cf_ttm=-400.0,sh_now=99,sh_1y=100,today=T)    # 40% buyback yield, shares -1%: hidden
+    assert r['buyback_yield'] is None and 'without a matching share-count drop' in r['warn'] and r['yield']==3.0
+    assert DV.row('X',INFO,None,cf_ttm=-400.0,sh_now=78,sh_1y=100,today=T)['buyback_yield']==40.0   # shares -22% >= 20%: shown

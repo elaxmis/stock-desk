@@ -6,7 +6,7 @@ import datetime as dt, json, os, re, time
 from concurrent.futures import ThreadPoolExecutor
 ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=f"{ROOT}/data/dividends.json"
 WEEK_DAYS=7; BUDGET=int(os.environ.get('DIV_BUDGET','200')); WORKERS=4; PAUSE=2; CHUNK=60
-MAX_YIELD=25.0; XCHECK=10.0           # checks: yield over 25% or yield vs annual dividend / price off by >10% -> hidden
+MAX_YIELD=25.0; XCHECK=10.0; MAX_BB_YIELD=30.0           # checks: yield over 25% or yield vs annual dividend / price off by >10% -> hidden
 TRAP_YIELD=10.0; TRAP_PAYOUT=100.0    # possible yield trap flags
 
 def growth(divs,today):
@@ -54,6 +54,8 @@ def row(t,info,divs,cf_ttm=None,sh_now=None,sh_1y=None,today=None):
     bb=-cf_ttm if cf_ttm is not None and cf_ttm<0 else (0.0 if cf_ttm is not None else None)
     bby=round(bb/mc*100,2) if bb is not None and mc else None
     shc=round((sh_now/sh_1y-1)*100,2) if sh_now and sh_1y else None
+    if bby is not None and bby>MAX_BB_YIELD and not (shc is not None and -shc>=bby/2):   # implausible unless the share count really fell
+        warn.append(f'buyback yield {bby:.1f}% over {MAX_BB_YIELD:g}% without a matching share-count drop'); bby=None; bb=None
     trap=[]
     if not bad and y is not None:
         if y>TRAP_YIELD: trap.append(f'yield>{TRAP_YIELD:g}%')
