@@ -81,3 +81,12 @@ def test_gdp_falls_back_to_world_bank_with_checks():
     assert next(r for r in R['indexes']['rows'] if r['id']=='nifty')['gdp_y']==6.6
     tbl=lambda rows,cols,hdr=None,**k:"".join(str(r.get(c)) for r in rows for c in cols)
     assert 'World Bank Global Economic Prospects' in V.render(R,tbl)
+
+def test_gdp_fill_oecd_and_emde():
+    eo="REF_AREA,TIME_PERIOD,OBS_VALUE\nDEU,2026,0.96\nDEU,2027,1.03\nKOR,2026,3.78\nKOR,2027,25.0\n"
+    wb=json.dumps([{},[{'date':'2026','value':3.6},{'date':'2027','value':4.2}]])
+    get=lambda u: eo if 'oecd' in u else wb
+    g=W.fill_gdp(get,{'year':2026,'source':'World Bank','v':{'USA':[2.2,2.1]}},{},log=lambda m:None)
+    assert g['v']['DEU']==[1.0,1.0] and g['v']['KOR']==[3.8,None] and g['v']['OEMDC']==[3.6,4.2]   # 25% out of bounds: dropped
+    assert g['src']['DEU']=='OECD Economic Outlook' and 'EMDE' in g['src']['OEMDC'] and 'FIN' not in g['v']
+    n=V.gdp_note(g); assert 'refreshed daily' in n and 'Korea: OECD' in n and 'Hong Kong and Taiwan' in n and 'cached monthly' not in n

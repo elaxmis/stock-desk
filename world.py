@@ -28,7 +28,10 @@ IMF="https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH"
 # World Bank Global Economic Prospects (source 27) real GDP growth forecasts: fallback when IMF is blocked (it is from GitHub runners).
 # No free WB forecast for Hong Kong, Taiwan or an EM aggregate matching the IMF's: those stay '-'. India is its fiscal year (Apr-Mar).
 WB="https://api.worldbank.org/v2/country/{c}/indicator/NYGDPMKTPKDZ?source=27&format=json&date={a}:{b}&per_page=100"
-WB_CODE={'USA':'USA','EURO':'EMU','DEU':'DEU','FIN':'FIN','IND':'IND','JPN':'JPN','CHN':'CHN','KOR':'KOR','BRA':'BRA','VNM':'VNM','IDN':'IDN'}
+WB_CODE={'USA':'USA','EURO':'EMU','IND':'IND','JPN':'JPN','CHN':'CHN','BRA':'BRA','VNM':'VNM','IDN':'IDN','OEMDC':'EMD'}   # EMD = WB emerging market and developing economies
+# GEP has no Germany, Finland or Korea (high-income): those come from the OECD Economic Outlook (free SDMX). Hong Kong and Taiwan: no free forecast found.
+OECD_EO="https://sdmx.oecd.org/public/rest/data/OECD.ECO.MAD,DSD_EO@DF_EO,/{c}.GDPV_ANNPCT.A?startPeriod={a}&endPeriod={b}&format=csvfilewithlabels"
+EO_CODE={'DEU':'DEU','FIN':'FIN','KOR':'KOR'}
 GDP_MIN,GDP_MAX=-15.0,20.0; GDP_X=2.0   # sanity bounds; max gap (pp) to the last IMF value when there is one
 ECB_FX="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 # country, currency, (2y source, id), (10y source, id), cross-check for 10y
@@ -89,11 +92,12 @@ def mof(tenor,get):
     lines=get(MOF).splitlines(); hdr=lines[1].split(','); last=[l for l in lines[2:] if l[:4].isdigit()][-1].split(',')   # data rows start with the year; footer notes skipped
     y,m,d=last[0].split('/'); return float(last[hdr.index(tenor)]),f"{y}-{int(m):02d}-{int(d):02d}"
 
-def worldbank_gdp(get,y,old_gdp,log=print):
+def worldbank_gdp(get,y,old_gdp,log=print,only=None):
     """World Bank GEP forecasts for this year and next, by IMF code. A value is dropped if outside the bounds or more than
     GDP_X pp from the last IMF value for that code. None if nothing usable."""
     v={}
     for imf,wb in WB_CODE.items():
+        if only and imf not in only: continue
         try:
             d=json.loads(get(WB.format(c=wb,a=y,b=y+1)))
             got={r['date']:r['value'] for r in (d[1] if len(d)>1 and d[1] else []) if r.get('value') is not None}
@@ -108,7 +112,40 @@ def worldbank_gdp(get,y,old_gdp,log=print):
         if any(p is not None for p in pair): v[imf]=pair
     return {'year':y,'source':'World Bank','v':v} if v else None
 
-def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
+def oecd_gdp(get,y,old_gdp,codes,log=print):
+    """OECD Economic Outlook real GDP growth (GDPV_ANNPCT) for this year and next, {IMF code: [y, y+1]}; bounds and the 2pp gap
+    to the last IMF value apply as for the World Bank."""
+    want={k:v for k,v in EO_CODE.items() if k in codes}
+    if not want: return {}
+    try: df=pd.read_csv(io.StringIO(get(OECD_EO.format(c='+'.join(want.values()),a=y,b=y+1))))
+    except Exception as ex: log(f"world: OECD Economic Outlook failed ({type(ex).__name__})"); return {}
+    out={}
+    for imf,oc in want.items():
+        ref=(old_gdp.get('v') or {}).get(imf) if old_gdp.get('source','IMF')=='IMF' and old_gdp.get('year')==y else None
+        pair=[]
+        for k,yy in enumerate((y,y+1)):
+            r=df[(df.REF_AREA==oc)&(df.TIME_PERIOD.astype(str)==str(yy))]
+            x=round(float(r.OBS_VALUE.iloc[0]),1) if len(r) and pd.notna(r.OBS_VALUE.iloc[0]) else None
+            if x is not None and not GDP_MIN<=x<=GDP_MAX: log(f"world: OECD {oc} {yy} {x} outside bounds"); x=None
+            if x is not None and ref and ref[k] is not None and abs(x-ref[k])>GDP_X: log(f"world: OECD {oc} {yy} {x} vs IMF {ref[k]}: held back"); x=None
+            pair.append(x)
+        if any(p is not None for p in pair): out[imf]=pair
+    return out
+def fill_gdp(get,gdp,old_gdp,log=print):
+    """Fill codes the main source left empty: OECD Economic Outlook (Germany, Finland, Korea), World Bank EMDE aggregate (EEM).
+    The source of every filled code is kept in gdp['src']."""
+    if not gdp.get('year'): return gdp
+    y=gdp['year']; v=dict(gdp.get('v') or {}); src=dict(gdp.get('src') or {})
+    gap=lambda c: not v.get(c) or all(x is None for x in v[c])
+    eo=oecd_gdp(get,y,old_gdp,{c for c in EO_CODE if gap(c)},log)
+    for c,p in eo.items(): v[c]=p; src[c]='OECD Economic Outlook'
+    if gap('OEMDC'):
+        wb=worldbank_gdp(get,y,old_gdp,log,only={'OEMDC'})
+        if wb and wb['v'].get('OEMDC'): v['OEMDC']=wb['v']['OEMDC']; src['OEMDC']='World Bank (EMDE aggregate)'
+    elif gdp.get('source')=='World Bank' and v.get('OEMDC'): src['OEMDC']='World Bank (EMDE aggregate)'
+    return {**gdp,'v':v,'src':src}
+
+def fetch(old,now,log=print,get=None,hist=None,get_pe=None,getb=None):
     import requests
     down=set()   # hosts that timed out this run are skipped (FRED hung 700 s from GitHub runners on 10 Dec; no FRED calls remain)
     def _get(u):
@@ -136,7 +173,7 @@ def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
             gap=abs(float(H[p].dropna().iloc[-1])/ecb[cur]-1)*100
             if gap>FX_TOL: fxw[cur]=f"Yahoo {p} {gap:.1f}% from ECB"
     gdp=old.get('gdp') or {}
-    if not gdp.get('at') or (now and (dt.datetime.fromisoformat(now)-dt.datetime.fromisoformat(gdp['at'])).days>=(GDP_DAYS if gdp.get('source','IMF')=='IMF' else 1)):   # World Bank fallback: try IMF again daily
+    if not gdp.get('at') or 'src' not in gdp or (now and (dt.datetime.fromisoformat(now)-dt.datetime.fromisoformat(gdp['at'])).days>=(GDP_DAYS if gdp.get('source','IMF')=='IMF' else 1)):   # World Bank fallback: try IMF again daily
         y=today.year; codes={i[4] for i in INDEXES}
         try:
             V=json.loads(get(IMF))['values']['NGDP_RPCH']
@@ -146,6 +183,7 @@ def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
             wb=worldbank_gdp(get,y,(old.get('gdp') or {}),log)
             if wb: gdp=wb; gdp['at']=now
             else: log("world: World Bank failed too; keeping the cached forecast")
+        gdp=fill_gdp(get,gdp,(old.get('gdp') or {}),log)
     if get_pe is None:
         def get_pe(t):
             import yfinance as yf; return yf.Ticker(t).info.get('trailingPE')

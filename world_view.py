@@ -8,6 +8,16 @@ def yv(r,t):
     v=r.get(t)
     if v is None: return None
     return f"{v:.2f}% ({r.get(t+'_freq','?')[0]} {r.get(t+'_date','')})"+(' *' if r.get(t+'_warn') else '')
+def gdp_note(g):
+    """Where each GDP column comes from and how often it is refreshed."""
+    if g.get('source')=='World Bank':
+        main=("GDP: World Bank Global Economic Prospects real GDP growth forecast (IMF unreachable from the build server; India = fiscal year), "
+              "checked against bounds and the last IMF value within 2pp; refreshed daily until the IMF answers again")
+    else: main="GDP: IMF World Economic Outlook real GDP growth forecast (DataMapper NGDP_RPCH), refreshed monthly"
+    src=g.get('src') or {}; nm={'DEU':'Germany','FIN':'Finland','KOR':'Korea','OEMDC':'EEM (emerging and developing economies)'}
+    extra=[f"{nm.get(c,c)}: {s}" for c,s in sorted(src.items())]
+    return (main+(f"{', updated '+e(hel(g.get('at')) or '') if g.get('at') else ''}")+". "+(("Filled where the main source has no forecast: "+e('; '.join(extra))+". ") if extra else '')
+            +"Hong Kong and Taiwan: no free machine-readable forecast found, so '–'. STOXX 600 uses the euro area.")
 def render(W,table):
     if not W: return "<h2>World markets</h2><p class=note>No data yet. The next run fills this tab.</p>"
     I=(W.get('indexes') or {}).get('rows') or []; B=(W.get('bonds') or {}).get('rows') or []; g=W.get('gdp') or {}; y=g.get('year')
@@ -23,7 +33,7 @@ def render(W,table):
     return ("<h2>World markets</h2><div class=note>Global (same view under US and India). Tables only, display only, not a signal.</div>"
             f"<h3>Country indexes</h3><div class=note>{iw} Updated {e(hel((W.get('indexes') or {}).get('updated')) or 'never')} (daily). Total price returns over 1 / 3 months, 1 and 3 years (3 years = total, not per year), "
             "in local currency and in EUR (Yahoo FX, checked against the ECB reference rate within 1.5%). Currency effect = EUR return − local return. P/E: Yahoo trailing P/E for ETFs only; indexes '–'. "
-            +(f"GDP: World Bank Global Economic Prospects real GDP growth forecast (IMF unreachable from the build server; India = fiscal year; no Hong Kong, Taiwan or EM aggregate; checked against bounds and the last IMF value within 2pp)" if g.get('source')=='World Bank' else "GDP: IMF World Economic Outlook real GDP growth forecast (DataMapper NGDP_RPCH)")+f", cached monthly{', updated '+e(hel(g.get('at')) or '') if g.get('at') else ''}; STOXX 600 uses the euro area, EEM the IMF emerging and developing economies group.</div>"
+            +gdp_note(g)+"</div>"
             +table(ir,['ticker','tk','cur','m1','m3','y1','y3','eur_m1','eur_m3','eur_y1','eur_y3','fx_y1','pe','g0','g1'],
                    ['index','Yahoo ticker','ccy','1 m %','3 m %','1 yr %','3 yr %','€ 1 m %','€ 3 m %','€ 1 yr %','€ 3 yr %','currency effect 1 yr','P/E',f'GDP {y or ""} %',f'GDP {(y or 0)+1 if y else ""} %'],nolink=True)
             +f"<h3>Government bonds</h3><div class=note>{bwh} Updated {e(hel((W.get('bonds') or {}).get('updated')) or 'never')} (daily). Each yield shows d = daily or m = monthly and its date. "
