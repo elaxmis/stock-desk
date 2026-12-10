@@ -17,7 +17,7 @@ def gdp_note(g):
     src=g.get('src') or {}; nm={'DEU':'Germany','FIN':'Finland','KOR':'Korea','OEMDC':'EEM (emerging and developing economies)'}
     extra=[f"{nm.get(c,c)}: {s}" for c,s in sorted(src.items())]
     return (main+(f"{', updated '+e(hel(g.get('at')) or '') if g.get('at') else ''}")+". "+(("Filled where the main source has no forecast: "+e('; '.join(extra))+". ") if extra else '')
-            +"Hong Kong and Taiwan: no free machine-readable forecast found, so '–'. STOXX 600 uses the euro area.")
+            +("Hong Kong and Taiwan: no free machine-readable forecast outside the IMF, so '–' while the IMF is unreachable. " if g.get('source')=='World Bank' else '')+"STOXX 600 uses the euro area.")
 def render(W,table):
     if not W: return "<h2>World markets</h2><p class=note>No data yet. The next run fills this tab.</p>"
     I=(W.get('indexes') or {}).get('rows') or []; B=(W.get('bonds') or {}).get('rows') or []; g=W.get('gdp') or {}; y=g.get('year')

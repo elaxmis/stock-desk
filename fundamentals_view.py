@@ -18,11 +18,12 @@ def _check(r):
     return ('⚠ SEC differs: '+', '.join(off)) if off else 'SEC ✓'
 def rows(F,market,guest,held,only=None):
     it=(F or {}).get('items') or {}; hide=set(held or ()) if guest else set()
-    L=[r for t,r in it.items() if r.get('market')==market and t not in hide and (only is None or t in only)]
+    L=[r for t,r in it.items() if r.get('market')==market and t not in hide]
     L.sort(key=lambda r:-(r.get('score') or 0)); cur='INR' if market=='IN' else 'USD'
     out=[]
-    for r in L:
-        x=dict(r,score_s=f"{r['score']:.0f}",rank_s=f"{r['rank']}/{r['of']}",mcap_s=big(r.get('mcap'),cur),nc_s=big(r.get('net_cash'),cur),
+    for i,r in enumerate(L):   # ranks renumbered over the visible rows (the guest page must not show gaps where held names were)
+        if only is not None and r['ticker'] not in only: continue
+        x=dict(r,score_s=f"{r['score']:.0f}",rank_s=f"{i+1}/{len(L)}",mcap_s=big(r.get('mcap'),cur),nc_s=big(r.get('net_cash'),cur),
                prom_s=_v(r,'promoter',1),check=_check(r),parts=' / '.join(f"{round(r['g_'+g]*100)}" for g in ('growth','valuation','balance','quality','sentiment')))
         for k,_,d in F_COLS: x[k+'_s']=_v(r,k,d)
         out.append(x)

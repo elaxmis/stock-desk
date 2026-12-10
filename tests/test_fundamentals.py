@@ -69,6 +69,7 @@ def test_view_guest_hides_held_and_marks_held_values():
     F_={'items':it,'updated':'2026-12-10T10:00+00:00','counts':{'US':2},'universe':{'US':518}}
     r=FV.rows(F_,'US',True,{'BBB'})
     assert [x['ticker'] for x in r]==['AAA'] and r[0]['rev_yoy_s']=='20.0*' and r[0]['check'].startswith('⚠')
+    assert [x['rank_s'] for x in FV.rows(F_,'US',True,{'AAA'})]==['1/1']   # renumbered: no gap or count where a held name was
     tbl=lambda rows,cols,hdr,**k:' '.join(str(x.get('ticker')) for x in rows)
     assert 'BBB' not in FV.tab(F_,'US',True,{'BBB'},tbl) and 'BBB' in FV.tab(F_,'US',False,{'BBB'},tbl)
     assert 'Show / hide' in FV.toggle(F_,['AAA'],'US',False,set(),tbl) and FV.toggle(F_,['ZZZ'],'US',False,set(),tbl)==''

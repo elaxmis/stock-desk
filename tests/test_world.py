@@ -90,6 +90,7 @@ def test_gdp_fill_oecd_and_emde():
     assert g['v']['DEU']==[1.0,1.0] and g['v']['KOR']==[3.8,None] and g['v']['OEMDC']==[3.6,4.2]   # 25% out of bounds: dropped
     assert g['src']['DEU']=='OECD Economic Outlook' and 'EMDE' in g['src']['OEMDC'] and 'FIN' not in g['v']
     n=V.gdp_note(g); assert 'refreshed daily' in n and 'Korea: OECD' in n and 'Hong Kong and Taiwan' in n and 'cached monthly' not in n
+    assert 'Hong Kong' not in V.gdp_note({'source':'IMF','year':2026,'v':{}}) and 'refreshed monthly' in V.gdp_note({'source':'IMF'})
 
 def test_uk_2y_curve_and_chinabond_parsers():
     import io, zipfile
