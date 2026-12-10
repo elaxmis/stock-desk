@@ -37,6 +37,13 @@ else:
     if not os.path.exists(uf): raise
     log(f"universe refresh failed ({e}); using cached list"); u=pd.read_csv(uf)
 log(f"universe unique: {len(u)}")
+# Nasdaq-100 table on Wikipedia has no sector column: fill gaps from sector_overrides.csv (sourced from Yahoo profiles, GICS names)
+try:
+    _ov=pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sector_overrides.csv')).set_index('Symbol')['Sector']
+    if 'Sector' not in u.columns: u['Sector']=None
+    _m=u.Sector.isna()&u.Symbol.isin(_ov.index); u.loc[_m,'Sector']=u.loc[_m,'Symbol'].map(_ov); u.to_csv(uf,index=False)
+    log(f"sectors: {int(_m.sum())} filled from sector_overrides.csv, {int(u.Sector.isna().sum())} still unknown")
+except Exception as e: log(f"sector overrides skipped ({type(e).__name__})")
 # company names (free, from the same Wikipedia tables) -> data/names.json; fallback = ticker
 EXTRA={'QQQ':'Invesco QQQ Trust','SPY':'SPDR S&P 500 ETF','^VIX':'CBOE Volatility Index','NVDA':'NVIDIA','ANT':'Anthropic','ARM':'Arm Holdings','AMD':'Advanced Micro Devices'}
 nf=f"{D}/names.json"; names=json.load(open(nf)) if os.path.exists(nf) else {}

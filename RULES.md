@@ -64,7 +64,7 @@ never sizes, orders or changes the swing rules, and it is not backtested (no fre
 
 ## 2. Universe
 
-- S&P 500 + Nasdaq-100 + S&P 400 midcaps (Wikipedia lists, refreshed at most weekly; prices every run).
+- S&P 500 + Nasdaq-100 + S&P 400 midcaps (Wikipedia lists, refreshed at most weekly; prices every run). Sectors come from the same tables; the Nasdaq-100 table has none, so names without a sector are filled from `sector_overrides.csv` (Yahoo profile sector mapped to the GICS name, with the source per row).
 - Liquid only: price above $10 and 20-day average dollar volume above $20M.
 
 ## 3. Market light (traffic light)
