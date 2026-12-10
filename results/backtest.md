@@ -464,26 +464,26 @@ Live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG 
 | period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades/month |
 |---|---|---|---|---|---|---|---|
 | First 7 years | Current live rules | 4.70 | -11.34 | 0.41 | 47.3 | 1.13 | 3.78 |
-| First 7 years | Live + score ≥ 30 | 3.59 | -13.26 | 0.27 | 44.6 | 0.69 | 3.72 |
-| First 7 years | Live + score ≥ 40 | 3.58 | -13.03 | 0.27 | 46.6 | 1.31 | 3.66 |
-| First 7 years | Live + score ≥ 50 | 2.34 | -18.59 | 0.13 | 45.5 | 0.85 | 3.48 |
-| First 7 years | Live + score ≥ 60 | 2.03 | -15.20 | 0.13 | 45.6 | 0.90 | 3.11 |
+| First 7 years | Live + score ≥ 30 | 3.95 | -13.26 | 0.30 | 45.7 | 0.91 | 3.70 |
+| First 7 years | Live + score ≥ 40 | 5.18 | -12.76 | 0.41 | 45.0 | 1.34 | 3.55 |
+| First 7 years | Live + score ≥ 50 | 4.37 | -18.77 | 0.23 | 47.9 | 1.35 | 3.41 |
+| First 7 years | Live + score ≥ 60 | 2.27 | -18.71 | 0.12 | 44.2 | 0.82 | 3.10 |
 | Last 3 years | Current live rules | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 3.86 |
-| Last 3 years | Live + score ≥ 30 | 2.15 | -17.15 | 0.13 | 41.1 | 0.26 | 3.92 |
-| Last 3 years | Live + score ≥ 40 | 7.15 | -11.96 | 0.60 | 47.0 | 1.46 | 3.72 |
-| Last 3 years | Live + score ≥ 50 | 8.22 | -11.93 | 0.69 | 52.3 | 1.75 | 3.61 |
-| Last 3 years | Live + score ≥ 60 | 3.26 | -17.17 | 0.19 | 47.0 | 0.41 | 3.67 |
+| Last 3 years | Live + score ≥ 30 | 1.64 | -14.61 | 0.11 | 39.9 | 0.35 | 3.97 |
+| Last 3 years | Live + score ≥ 40 | 3.44 | -15.72 | 0.22 | 41.6 | 0.46 | 4.14 |
+| Last 3 years | Live + score ≥ 50 | 4.90 | -14.53 | 0.34 | 50.8 | 1.13 | 3.45 |
+| Last 3 years | Live + score ≥ 60 | -2.31 | -22.16 | -0.10 | 43.6 | -0.35 | 3.70 |
 | Full 10 years | Current live rules | 3.88 | -15.33 | 0.25 | 44.4 | 0.95 | 3.78 |
-| Full 10 years | Live + score ≥ 30 | 4.08 | -13.26 | 0.31 | 45.4 | 0.93 | 3.69 |
-| Full 10 years | Live + score ≥ 40 | 3.82 | -13.16 | 0.29 | 46.0 | 1.40 | 3.64 |
-| Full 10 years | Live + score ≥ 50 | 3.38 | -18.59 | 0.18 | 47.1 | 1.09 | 3.47 |
-| Full 10 years | Live + score ≥ 60 | 3.31 | -15.20 | 0.22 | 45.6 | 1.01 | 3.23 |
+| Full 10 years | Live + score ≥ 30 | 3.64 | -13.26 | 0.27 | 43.2 | 0.86 | 3.74 |
+| Full 10 years | Live + score ≥ 40 | 3.53 | -12.76 | 0.28 | 44.1 | 1.02 | 3.67 |
+| Full 10 years | Live + score ≥ 50 | 3.72 | -18.77 | 0.20 | 46.7 | 1.12 | 3.43 |
+| Full 10 years | Live + score ≥ 60 | 3.19 | -18.71 | 0.17 | 44.2 | 0.89 | 3.21 |
 
 **Adoption rule:** a threshold qualifies (the owner decides) only if CAGR/DD does not drop in BOTH the first 7 years and the last 3 years.
 
-- **Live + score ≥ 30: does not qualify.** CAGR/DD 0.27 vs 0.41 (first 7 years), 0.13 vs 0.35 (last 3 years); skips 5,949 signals.
-- **Live + score ≥ 40: does not qualify.** CAGR/DD 0.27 vs 0.41 (first 7 years), 0.60 vs 0.35 (last 3 years); skips 30,500 signals.
-- **Live + score ≥ 50: does not qualify.** CAGR/DD 0.13 vs 0.41 (first 7 years), 0.69 vs 0.35 (last 3 years); skips 79,883 signals.
-- **Live + score ≥ 60: does not qualify.** CAGR/DD 0.13 vs 0.41 (first 7 years), 0.19 vs 0.35 (last 3 years); skips 127,700 signals.
+- **Live + score ≥ 30: does not qualify.** CAGR/DD 0.30 vs 0.41 (first 7 years), 0.11 vs 0.35 (last 3 years); skips 5,723 signals.
+- **Live + score ≥ 40: does not qualify.** CAGR/DD 0.41 vs 0.41 (first 7 years), 0.22 vs 0.35 (last 3 years); skips 29,455 signals.
+- **Live + score ≥ 50: does not qualify.** CAGR/DD 0.23 vs 0.41 (first 7 years), 0.34 vs 0.35 (last 3 years); skips 78,727 signals.
+- **Live + score ≥ 60: does not qualify.** CAGR/DD 0.12 vs 0.41 (first 7 years), -0.10 vs 0.35 (last 3 years); skips 129,425 signals.
 
 **Decision:** no threshold helps in both periods, so the score stays display-only (not a swing filter).

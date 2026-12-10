@@ -32,6 +32,12 @@ WB_CODE={'USA':'USA','EURO':'EMU','IND':'IND','JPN':'JPN','CHN':'CHN','BRA':'BRA
 # GEP has no Germany, Finland or Korea (high-income): those come from the OECD Economic Outlook (free SDMX). Hong Kong and Taiwan: no free forecast found.
 OECD_EO="https://sdmx.oecd.org/public/rest/data/OECD.ECO.MAD,DSD_EO@DF_EO,/{c}.GDPV_ANNPCT.A?startPeriod={a}&endPeriod={b}&format=csvfilewithlabels"
 EO_CODE={'DEU':'DEU','FIN':'FIN','KOR':'KOR'}
+# Official national forecasts (free, HTML press pages; no API): Taiwan DGBAS (this year and next), Hong Kong Office of the Government
+# Economist (this year only; next year's comes with the February budget). Same bounds; within OFFICIAL_X pp of the last IMF value if any
+# (looser than GDP_X: these are revised more often and more recently than the IMF's April/October rounds).
+DGBAS_LIST="https://eng.dgbas.gov.tw/news.aspx?n=4438&sms=10854"; DGBAS_BASE="https://eng.dgbas.gov.tw/"
+HK_OGE="https://www.hkeconomy.gov.hk/en/situation/development/index.htm"
+OFFICIAL_X=4.0
 GDP_MIN,GDP_MAX=-15.0,20.0; GDP_X=2.0   # sanity bounds; max gap (pp) to the last IMF value when there is one
 ECB_FX="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 # country, currency, (2y source, id), (10y source, id), cross-check for 10y
@@ -148,6 +154,37 @@ def oecd_gdp(get,y,old_gdp,codes,log=print):
             pair.append(x)
         if any(p is not None for p in pair): out[imf]=pair
     return out
+def dgbas_gdp(get,y):
+    """Taiwan: [this year, next year] from the latest DGBAS 'Outlook' press release."""
+    import re, html as H
+    lst=get(DGBAS_LIST); m=re.search(r'<a href="(News_Content\.aspx\?n=4438&(?:amp;)?s=\d+)"\s+title="[^"]*Outlook for',lst)
+    if not m: raise ValueError('no outlook release listed')
+    t=re.sub(r'<[^>]+>',' ',get(DGBAS_BASE+H.unescape(m.group(1))))
+    f=re.search(r'predicted to grow by (-?[\d.]+)% and (-?[\d.]+)% in (\d{4}) and (\d{4})',t)
+    if not f: raise ValueError('forecast sentence not found')
+    v={int(f.group(3)):float(f.group(1)),int(f.group(4)):float(f.group(2))}
+    return [v.get(y),v.get(y+1)]
+def hk_gdp(get,y):
+    """Hong Kong: [this year, None] from the Government Economist's latest forecast (a range is shown as its midpoint)."""
+    import re
+    t=re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',get(HK_OGE)))
+    f=re.search(r'real GDP growth forecast for (\d{4})(?: as a whole)? (?:is|was|has been) (?:revised (?:up|down) to|maintained at|kept (?:unchanged )?at|set at) (-?[\d.]+)%?(?: ?(?:–|-|to) ?(-?[\d.]+)%)?',t)
+    if not f or int(f.group(1))!=y: return [None,None]
+    a=float(f.group(2)); b=float(f.group(3)) if f.group(3) else a
+    return [round((a+b)/2,2),None]
+def official_gdp(get,y,old_gdp,codes,log=print):
+    out={}
+    for code,fn,name in (('TWN',dgbas_gdp,'Taiwan DGBAS'),('HKG',hk_gdp,'Hong Kong Government Economist')):
+        if code not in codes: continue
+        try: pair=fn(get,y)
+        except Exception as ex: log(f"world: {name} forecast failed ({type(ex).__name__}: {str(ex)[:40]})"); continue
+        ref=(old_gdp.get('v') or {}).get(code) if old_gdp.get('source','IMF')=='IMF' and old_gdp.get('year')==y else None
+        for k in (0,1):
+            x=pair[k]
+            if x is not None and not GDP_MIN<=x<=GDP_MAX: log(f"world: {name} {y+k} {x} outside bounds"); pair[k]=None
+            elif x is not None and ref and ref[k] is not None and abs(x-ref[k])>OFFICIAL_X: log(f"world: {name} {y+k} {x} vs IMF {ref[k]}: held back"); pair[k]=None
+        if any(p is not None for p in pair): out[code]=(pair,name)
+    return out
 def fill_gdp(get,gdp,old_gdp,log=print):
     """Fill codes the main source left empty: OECD Economic Outlook (Germany, Finland, Korea), World Bank EMDE aggregate (EEM).
     The source of every filled code is kept in gdp['src']."""
@@ -156,6 +193,7 @@ def fill_gdp(get,gdp,old_gdp,log=print):
     gap=lambda c: not v.get(c) or all(x is None for x in v[c])
     eo=oecd_gdp(get,y,old_gdp,{c for c in EO_CODE if gap(c)},log)
     for c,p in eo.items(): v[c]=p; src[c]='OECD Economic Outlook'
+    for c,(p,name) in official_gdp(get,y,old_gdp,{c for c in ('TWN','HKG') if gap(c)},log).items(): v[c]=p; src[c]=name
     if gap('OEMDC'):
         wb=worldbank_gdp(get,y,old_gdp,log,only={'OEMDC'})
         if wb and wb['v'].get('OEMDC'): v['OEMDC']=wb['v']['OEMDC']; src['OEMDC']='World Bank (EMDE aggregate)'

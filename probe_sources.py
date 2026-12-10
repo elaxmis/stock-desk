@@ -12,7 +12,8 @@ for name,u in (('IMF GDP',W.IMF),('World Bank GDP',W.WB.format(c='USA',a=t.year,
     except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__)
 gb=lambda u: requests.get(u,timeout=20,headers={'User-Agent':'stock-desk (free public data)'}).content
 for name,f in (('UK 2y BoE spot curve',lambda:W.boe_curve(2.0,gb,t)),('China 2y ChinaBond',lambda:W.chinabond('2Yr',g)),('China 10y ChinaBond',lambda:W.chinabond('10Yr',g)),
-               ('OECD EO GDP DEU/FIN/KOR',lambda:W.oecd_gdp(g,t.year,{},{'DEU','FIN','KOR'})),('World Bank EMDE GDP',lambda:(W.worldbank_gdp(g,t.year,{},only={'OEMDC'}) or {}).get('v'))):
+               ('OECD EO GDP DEU/FIN/KOR',lambda:W.oecd_gdp(g,t.year,{},{'DEU','FIN','KOR'})),('World Bank EMDE GDP',lambda:(W.worldbank_gdp(g,t.year,{},only={'OEMDC'}) or {}).get('v')),
+               ('Taiwan DGBAS GDP',lambda:W.dgbas_gdp(g,t.year)),('Hong Kong OGE GDP',lambda:W.hk_gdp(g,t.year))):
     try: print(name,f())   # report only: a failure here shows '–' on the page, it does not fail the probe
     except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__)
 import exdiv as XD, edgar_facts as E

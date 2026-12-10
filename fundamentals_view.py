@@ -8,14 +8,17 @@ F_COLS=[('fpe','fwd P/E',1),('peg','PEG',2),('rev_yoy','revenue YoY %',1),('rev_
         ('op_margin','op. margin %',1),('roe','ROE %',1),('de','D/E x',2),('fcf_yield','FCF yield %',1),('net_cash_mcap','net cash / mcap %',1),('beta','beta',2)]
 def _v(r,k,d):
     v=r.get(k); held=k in (r.get('held') or [])
-    if v is None: return '–⚠' if held else None
-    return f"{v:,.{d}f}"+('*' if held else '')
+    if v is None:
+        if held: return '–⚠'
+        return 'n/m' if r.get('financial') and k in ('net_cash','net_cash_mcap','de') else None
+    return f"{v:,.{d}f}"+('*' if held else '')+('°' if k in (r.get('from_sec') or []) else '')
 def _check(r):
     if r['market']=='IN': return 'bounds only'
     c=r.get('checks') or {}
     if not c: return 'SEC n/a'
-    off=[k.replace('_',' ') for k,v in c.items() if v=='off']
-    return ('⚠ SEC differs: '+', '.join(off)) if off else 'SEC ✓'
+    off=[k.replace('_',' ') for k,v in c.items() if v=='off']; sec=[k.replace('_',' ') for k,v in c.items() if v=='sec']
+    if off: return '⚠ SEC differs, held: '+', '.join(off)
+    return 'SEC ✓'+(' (from SEC: '+', '.join(sec)+')' if sec else '')
 def rows(F,market,guest,held,only=None):
     it=(F or {}).get('items') or {}; hide=set(held or ()) if guest else set()
     L=[r for t,r in it.items() if r.get('market')==market and t not in hide]
@@ -23,7 +26,7 @@ def rows(F,market,guest,held,only=None):
     out=[]
     for i,r in enumerate(L):   # ranks renumbered over the visible rows (the guest page must not show gaps where held names were)
         if only is not None and r['ticker'] not in only: continue
-        x=dict(r,score_s=f"{r['score']:.0f}",rank_s=f"{i+1}/{len(L)}",mcap_s=big(r.get('mcap'),cur),nc_s=big(r.get('net_cash'),cur),
+        x=dict(r,score_s=f"{r['score']:.0f}",rank_s=f"{i+1}/{len(L)}",mcap_s=big(r.get('mcap'),cur),nc_s=(big(r.get('net_cash'),cur) if r.get('net_cash') is not None else ('n/m' if r.get('financial') else None)),
                prom_s=_v(r,'promoter',1),check=_check(r),parts=' / '.join(f"{round(r['g_'+g]*100)}" for g in ('growth','valuation','balance','quality','sentiment')))
         for k,_,d in F_COLS: x[k+'_s']=_v(r,k,d)
         out.append(x)
@@ -36,8 +39,10 @@ def _cols(market):
     return cols,hdr
 def note(F,market):
     uni='S&P 500 + Nasdaq-100' if market=='US' else 'Nifty 500'; n=((F or {}).get('counts') or {}).get(market,0); N=((F or {}).get('universe') or {}).get(market,0)
-    chk=("Cross-check: annual revenue and net income, cash and debt against SEC EDGAR filings (revenue 3%, net income 6%, cash 25%, debt 40% as Yahoo counts leases, "
-         "or under 1% of market cap); a value that disagrees is held back: last good value with *, or –⚠. ") if market=='US' else \
+    chk=("Cross-check against SEC EDGAR filings, like for like: the latest fiscal year's revenue and net income (Yahoo passes if it matches any figure the company filed for "
+         "that year, within 3%), and cash and debt rebuilt from the same balance sheet under each definition (with or without short-term investments, short-term borrowings "
+         "and leases; within 10% or 1% of market cap). When Yahoo's revenue or net income matches none, growth is rebuilt from the filed annual figures (marked °); a cash or debt "
+         "mismatch is held back (last good with *, or –⚠), never replaced, as totals rebuilt from filing tags can be partial. Banks, insurers and other financials: net cash and D/E are n/m, and a revenue mismatch is held back (definitions differ). ") if market=='US' else \
         ("Check: no free second source for Indian fundamentals is reachable, so values are only sanity-bounded (out-of-range values are dropped). "
          "Promoter/insider % = Yahoo's insider holding, which for Indian companies is mostly the promoter group. ")
     return (f"<div class=note>Fundamentals: {e(uni)}, {n} of {N} names so far. Source: Yahoo Finance (forward P/E, PEG, margins, ROE, D/E, cash, debt, FCF, beta; "

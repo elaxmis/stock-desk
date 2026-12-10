@@ -47,14 +47,11 @@ def pit_metrics(fc,asof,adj_close,splits):
     m={'rev_yoy':F.growth(v(rev),v(rev,2)),'ni_yoy':F.growth(v(ni),v(ni,2)),'rev_cagr3':F.cagr(v(rev),v(rev,4),3),'ni_cagr3':F.cagr(v(ni),v(ni,4),3)}
     e=v(eps); m['fpe']=(px/e if e and e>0 else (-1.0 if e is not None else None))   # trailing P/E stands in for forward P/E
     eg=F.growth(v(eps),v(eps,2)); m['peg']=m['fpe']/eg if m['fpe'] and m['fpe']>0 and eg and eg>0 else None
-    inst={k:E.instant(fc.get(k,[]),asof) for k in ('cash','st_inv','debt_lt','debt_cur','debt_st','equity')}
+    inst={'equity':E.instant(fc.get('equity',[]),asof)}
     sh=[r for r in fc.get('shares',[]) if r[3]<=asof]; shares=sh[-1][2] if sh else None
     mcap=px*shares if shares else None
-    debt=None
-    if inst['debt_lt']:
-        e0=inst['debt_lt'][0]; debt=sum(inst[k][1] for k in ('debt_lt','debt_cur','debt_st') if inst[k] and inst[k][0]==e0)
-    cash=None
-    if inst['cash']: cash=inst['cash'][1]+(inst['st_inv'][1] if inst['st_inv'] and inst['st_inv'][0]==inst['cash'][0] else 0)
+    b=E.balance(fc,asof) or {}   # same debt / cash definitions as the live cross-check (main definitions: no operating leases)
+    debt=b.get('debt'); cash=b.get('cash')
     m['net_cash_mcap']=(cash-debt)/mcap*100 if cash is not None and debt is not None and mcap else None
     eq=inst['equity'][1] if inst['equity'] else None
     m['de']=debt/eq if debt is not None and eq and eq>0 else None
@@ -76,6 +73,7 @@ def score_matrix():
         asof=str(bt.dates[i].date()); rows=[]; js=[]
         for j in np.flatnonzero(mem[i]):
             t=bt.tick[j]; m=pit_metrics(facts.get(t),asof,bt.RAWC[i,j] if np.isfinite(bt.RAWC[i,j]) else bt.CL[i,j],spl.get(t))
+            if m and bt.sector.get(t)=='Financials': m['net_cash_mcap']=m['de']=None   # as live: not meaningful for banks and insurers
             if m: rows.append(m); js.append(j)
         F.score_rows(rows); nxt=firsts[k+1] if k+1<len(firsts) else nd
         for r,j in zip(rows,js): S[i:nxt,j]=r['score']

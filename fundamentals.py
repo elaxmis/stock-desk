@@ -18,7 +18,7 @@ COMP={'growth':[('rev_yoy',1),('ni_yoy',1),('rev_cagr3',1),('ni_cagr3',1)],'valu
 BOUNDS={'fpe':(-2000,2000),'peg':(-100,100),'rev_yoy':(-95,2000),'ni_yoy':(-5000,5000),'rev_cagr3':(-90,500),'ni_cagr3':(-90,1000),
         'op_margin':(-1000,100),'roe':(-1000,1000),'de':(0,100),'fcf_yield':(-100,100),'net_cash_mcap':(-1000,100),'beta':(-5,8),
         'promoter':(0,100),'mcap':(1e6,1e14),'upside':(-95,500)}
-TOL={'revenue':0.03,'net_income':0.06,'cash':0.25,'debt':0.40}   # relative tolerance vs SEC (debt is loose: Yahoo includes leases)
+TOL={'revenue':0.03,'net_income':0.03,'cash':0.10,'debt':0.10}   # like-for-like tolerance vs SEC (definitions are matched, so tight)
 SOURCE="Yahoo Finance (yfinance info + annual income statement); US cross-checked with SEC EDGAR companyfacts"
 
 def fnum(x):
@@ -65,42 +65,72 @@ def derive(info,ann,upside=None):
         if m.get(k) is not None and not lo<=m[k]<=hi: m[k]=None   # out of sane range: treat as unknown, never shown
     return {k:(round(v,4) if isinstance(v,float) else v) for k,v in m.items()}
 
-def sec_check(ann,info,facts):
-    """Compare Yahoo with SEC EDGAR (US). Returns ({field: 'ok'|'off'|None}, sec values). Fields: revenue, net_income (latest fiscal
-    year, matched on the fiscal-year end within 10 days), cash (cash + short-term investments) and debt (latest balance sheet)."""
+def sec_series(facts,f,end=None):
+    """Annual SEC values for field f (first-filed per fiscal year), oldest first: [(end, val)]; must reach Yahoo's fiscal year end if given."""
     import edgar_facts as E
-    res={}; sv={}
-    if not facts: return res,sv
+    a=[(x[0],x[1]) for x in E.annual(facts.get(f) or [])]
+    if end and (not a or (dt.date.fromisoformat(a[-1][0])-dt.date.fromisoformat(end)).days<-10): return None
+    return a or None
+def sec_check(ann,info,facts,financial=False):
+    """Like-for-like comparison of Yahoo with SEC EDGAR (US). Returns ({field: 'ok'|'sec'|'off'|'n/m'|None}, sec values, replacements).
+    revenue / net income: latest fiscal year (end within 10 days); Yahoo passes if it matches ANY figure the company filed for that year
+    (revenue: every revenue concept; net income: total or after preferred dividends). cash: Yahoo total cash vs cash, cash + short-term
+    investments, or the combined concept. debt: Yahoo total debt vs every definition rebuilt from the filing (long-term incl. current
+    portion, with/without short-term borrowings, operating and finance leases), same balance-sheet date. Revenue / net income: when
+    Yahoo matches none, the filed annual series is used instead ('sec'); else 'off' (held back). Cash / debt are never replaced
+    (a total rebuilt from tags can be partial), only held. Banks, insurers and other financials: net cash and
+    D/E are not meaningful ('n/m'), and revenue definitions differ, so a revenue mismatch is held back rather than replaced."""
+    import edgar_facts as E
+    res={}; sv={}; rep={}
+    if not facts: return res,sv,rep
     for f in ('revenue','net_income'):
         y=(ann.get(f) or [])[-1:] ; a=E.annual(facts.get(f) or [])
         if not y or not a: res[f]=None; continue
         end=dt.date.fromisoformat(y[0][0]); near=lambda x: abs((dt.date.fromisoformat(x[1] if len(x)>3 else x[0])-end).days)<=10
         m=[x for x in a if near(x)]
         if not m: res[f]=None; continue
-        sv[f]=m[-1][1]
-        alts=[sv[f]]+([r[2] for r in facts.get('revenue_all') or [] if r[0] and 330<=(dt.date.fromisoformat(r[1])-dt.date.fromisoformat(r[0])).days<=400 and near(r)] if f=='revenue' else [])
-        res[f]='ok' if any((rel_diff(y[0][1],v) or 0)<=TOL[f] for v in alts) else 'off'   # Yahoo matches a figure the company filed
-    i=info or {}; floor=0.01*(fnum(i.get('marketCap')) or 0)   # differences under 1% of market cap barely move net cash / market cap
-    ok=lambda d,a,b,tol: None if d is None else ('ok' if d<=tol or abs(a-b)<=floor else 'off')
-    c=[E.instant(facts.get(k) or []) for k in ('cash','st_inv')]
-    if c[0]:
-        sv['cash']=c[0][1]+(c[1][1] if c[1] and c[1][0]==c[0][0] else 0); yc=fnum(i.get('totalCash'))
-        res['cash']=ok(rel_diff(yc,sv['cash']),yc,sv['cash'],TOL['cash'])
-    dd=[E.instant(facts.get(k) or []) for k in ('debt_lt','debt_cur','debt_st')]
-    if dd[0]:   # anchored on long-term debt's latest balance-sheet date; current and short-term debt added only for that same date
-        e=dd[0][0]; sv['debt']=sum(x[1] for x in dd if x and x[0]==e); yd=fnum(i.get('totalDebt'))
-        ls=E.instant(facts.get('leases') or []); alt=sv['debt']+(ls[1] if ls and ls[0]==e else 0)
-        res['debt']=None if yd is None else ('ok' if 'ok' in (ok(rel_diff(yd,sv['debt']),yd,sv['debt'],TOL['debt']),ok(rel_diff(yd,alt),yd,alt,TOL['debt'])) else 'off')
-    return res,sv
+        sv[f]=m[-1][1]; alts=[sv[f]]
+        dur=lambda r: r[0] and 330<=(dt.date.fromisoformat(r[1])-dt.date.fromisoformat(r[0])).days<=400
+        if f=='revenue': alts+=[r[2] for r in facts.get('revenue_all') or [] if dur(r) and near(r)]
+        else: alts+=[r[2] for r in facts.get('ni_common') or [] if dur(r) and near(r)]
+        if any((rel_diff(y[0][1],v) or 0)<=TOL[f] for v in alts): res[f]='ok'; continue
+        ser=None if (f=='revenue' and financial) else sec_series(facts,f,y[0][0])
+        if ser and len(ser)>=2:
+            v=lambda k: ser[-k][1] if len(ser)>=k else None
+            p='rev' if f=='revenue' else 'ni'
+            rep[p+'_yoy']=growth(v(1),v(2)); rep[p+'_cagr3']=cagr(v(1),v(4),3); res[f]='sec'
+        else: res[f]='off'
+    i=info or {}; mc=fnum(i.get('marketCap')) or 0; floor=0.01*mc   # differences under 1% of market cap barely move net cash / market cap
+    if financial: res['cash']=res['debt']='n/m'; return res,sv,rep
+    b=E.balance(facts)
+    if not b: return res,sv,rep
+    match=lambda y,opts,tol: y is not None and any((rel_diff(y,o) or 0)<=tol or abs(y-o)<=floor for o in opts)
+    yc,yd=fnum(i.get('totalCash')),fnum(i.get('totalDebt'))
+    # cash and debt are checked but never replaced: filers tag securities and debt under many concepts (per segment, finance arm,
+    # instrument, custom tags), so a total rebuilt from the filing can be partial; a Yahoo value matching no definition is held
+    if b.get('debt_opts') and yd is not None:
+        sv['debt']=b.get('debt') if b.get('debt') is not None else b['debt_opts'][0]
+        res['debt']='ok' if match(yd,b['debt_opts'],TOL['debt']) else 'off'
+    if b.get('cash_opts') and yc is not None:
+        sv['cash']=b['cash']
+        res['cash']='ok' if match(yc,b['cash_opts'],TOL['cash']) else 'off'
+    return res,sv,rep
 AFFECTS={'revenue':('rev_yoy','rev_cagr3'),'net_income':('ni_yoy','ni_cagr3'),'cash':('net_cash','net_cash_mcap'),'debt':('net_cash','net_cash_mcap','de')}
-def publish(m,checks,good):
-    """Apply the cross-check: fields touched by an 'off' check are replaced with the last good value (flagged) or None."""
-    out=dict(m); held=[]
+def publish(m,checks,good,rep=None,financial=False):
+    """Apply the cross-check: 'sec' fields take the value rebuilt from the SEC filing (listed in 'from SEC'); 'off' fields the last good
+    value (flagged) or None. Financials: net cash and D/E not meaningful (None)."""
+    out=dict(m); held=[]; sec=[]; rep=rep or {}
+    ok=lambda k,v: v is None or k not in BOUNDS or BOUNDS[k][0]<=v<=BOUNDS[k][1]
     for f,st in (checks or {}).items():
-        if st!='off': continue
-        for k in AFFECTS[f]:
-            out[k]=(good or {}).get(k); held.append(k)
-    return out,sorted(set(held))
+        if st=='sec':
+            for k in AFFECTS[f]:
+                if k in rep:
+                    v=rep[k]; out[k]=(round(v,4) if isinstance(v,float) else v) if ok(k,v) else None; sec.append(k)
+        if st=='off':
+            for k in AFFECTS[f]: out[k]=(good or {}).get(k); held.append(k)
+    if financial:
+        for k in ('net_cash','net_cash_mcap','de'): out[k]=None
+    return out,sorted(set(held)),sorted(set(sec)-set(held))
 
 def pct_rank(vals,sign):
     """Percentile rank 0..1 of each value (None stays None); sign -1 = lower is better."""
@@ -180,11 +210,12 @@ def run(log=print,now=None,fetch=fetch_one,edgar=None):
             c=cache.get(t)
             if not c or not c.get('at') or (now-dt.datetime.fromisoformat(c['at'])).days>STALE_DAYS: continue
             m=derive(c.get('info'),c.get('ann') or {},(A.get(t) or {}).get('upside_pct'))
-            checks,sv=sec_check(c.get('ann') or {},c.get('info'),facts.get(t)) if mk=='US' else ({},{})
-            pub,held=publish(m,checks,c.get('good'))
-            good=dict(c.get('good') or {}); good.update({k:v for k,v in m.items() if k not in held}); c['good']=good
+            fin=(names.get(t,(None,None))[1] or '')=='Financials'
+            checks,sv,rep=sec_check(c.get('ann') or {},c.get('info'),facts.get(t),fin) if mk=='US' else ({},{},{})
+            pub,held,secf=publish(m,checks,c.get('good'),rep,fin and mk=='US')
+            good=dict(c.get('good') or {}); good.update({k:v for k,v in pub.items() if k not in held}); c['good']=good
             nheld+=bool(held); nchk+=any(v=='ok' for v in checks.values())
-            rows.append(dict(pub,ticker=t,name=names.get(t,(None,))[0] or (c.get('info') or {}).get('shortName'),sector=(names.get(t,(None,None))[1] or None),market=mk,checks=checks,held=held,
+            rows.append(dict(pub,from_sec=secf,financial=fin and mk=='US',ticker=t,name=names.get(t,(None,))[0] or (c.get('info') or {}).get('shortName'),sector=(names.get(t,(None,None))[1] or None),market=mk,checks=checks,held=held,
                              sec={k:round(v) for k,v in sv.items()},at=c['at'][:10]))
         score_rows(rows)
         for i,r in enumerate(sorted(rows,key=lambda r:-r['score'])): r['rank']=i+1; r['of']=len(rows)

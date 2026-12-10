@@ -65,9 +65,15 @@ def fetch_us(today,get=None,log=print,sleep=time.sleep):
 def fetch_in(today,log=print):
     import requests
     H=dict(UA,Referer='https://www.nseindia.com/companies-listing/corporate-filings-actions')
-    s=requests.Session(); s.get(NSE_HOME,headers=H,timeout=15); r=s.get(NSE_API,headers=H,timeout=15)
-    if r.status_code!=200: raise ValueError(f"HTTP {r.status_code}")
-    return parse_nse(r.json(),today)
+    s=requests.Session(); s.get(NSE_HOME,headers=H,timeout=15)
+    rng=f"&from_date={today:%d-%m-%Y}&to_date={today+dt.timedelta(days=DAYS+15):%d-%m-%Y}"   # ex-date window; the bare call lists only recent announcements
+    out={}; ok=False
+    for u in (NSE_API+rng,NSE_API):
+        r=s.get(u,headers=H,timeout=15)
+        if r.status_code!=200: continue
+        ok=True; out.update({k:v for k,v in parse_nse(r.json(),today).items() if k not in out})
+    if not ok: raise ValueError(f"HTTP {r.status_code}")
+    return out
 
 def run(log=print,now=None):
     now=now or dt.datetime.now(dt.timezone.utc); today=now.date()

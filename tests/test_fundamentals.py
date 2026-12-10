@@ -38,14 +38,31 @@ def test_derive_units_and_bounds():
     assert F.derive(dict(INFO,forwardPE=5000.0),ANN)['fpe'] is None          # out of bounds: never shown
     assert F.derive(dict(INFO,financialCurrency='TWD'),ANN)['net_cash_mcap'] is None   # statement and quote currencies differ
 
-def test_sec_check_and_hold_back():
+def test_balance_definitions():
+    bs={'facts':{'us-gaap':{
+        'LongTermDebtAndCapitalLeaseObligations':{'units':{'USD':[{'end':'2026-09-30','val':170,'filed':'2026-11-01'}]}},
+        'LongTermDebtAndCapitalLeaseObligationsCurrent':{'units':{'USD':[{'end':'2026-09-30','val':7,'filed':'2026-11-01'}]}},
+        'LongTermDebtNoncurrent':{'units':{'USD':[{'end':'2024-12-31','val':30,'filed':'2025-02-01'}]}},   # stale concept: ignored
+        'OperatingLeaseLiability':{'units':{'USD':[{'end':'2026-09-30','val':10,'filed':'2026-11-01'}]}},
+        'CashAndCashEquivalentsAtCarryingValue':{'units':{'USD':[{'end':'2026-09-30','val':50,'filed':'2026-11-01'}]}},
+        'ShortTermInvestments':{'units':{'USD':[{'end':'2026-09-30','val':5,'filed':'2026-11-01'}]}}}}}
+    b=E.balance(E.compact(bs))
+    assert b['date']=='2026-09-30' and b['debt']==177 and 187 in b['debt_opts'] and b['cash']==55 and b['cash_opts']==[50,55]
+    assert E.balance(E.compact(bs),'2025-06-01')['date']=='2024-12-31'   # point in time
+
+def test_sec_check_like_for_like_and_sec_fallback():
     c=E.compact(RAW)
-    ok,sv=F.sec_check({'revenue':[('2024-12-31',120.0)],'net_income':[('2024-12-31',12.0)]},INFO,c)
-    assert ok['revenue']=='ok' and ok['net_income']=='ok' and ok['cash']=='ok' and ok['debt']=='ok' and sv['revenue']==120
-    bad,_=F.sec_check({'revenue':[('2024-12-31',150.0)]},dict(INFO,totalCash=400.0,marketCap=1000.0),c)
-    assert bad['revenue']=='off' and bad['cash']=='off'
-    m=F.derive(INFO,ANN); pub,held=F.publish(dict(m,rev_yoy=99.0),{'revenue':'off'},{'rev_yoy':20.0})
+    ok,sv,rep=F.sec_check({'revenue':[('2024-12-31',120.0)],'net_income':[('2024-12-31',12.0)]},dict(INFO,totalDebt=25.0,totalCash=40.0),c)
+    assert ok['revenue']=='ok' and ok['net_income']=='ok' and rep=={}
+    ok,sv,rep=F.sec_check({'revenue':[('2023-12-31',100.0),('2024-12-31',150.0)]},INFO,c)   # Yahoo off: growth rebuilt from the filings
+    assert ok['revenue']=='sec' and abs(rep['rev_yoy']-20)<1e-9
+    ok,_,rep=F.sec_check({'revenue':[('2024-12-31',150.0)]},INFO,c,financial=True)        # financials: revenue definitions differ -> held
+    assert ok['revenue']=='off' and ok['cash']=='n/m' and ok['debt']=='n/m'
+    m=F.derive(INFO,ANN); pub,held,sec=F.publish(dict(m,rev_yoy=99.0),{'revenue':'off'},{'rev_yoy':20.0})
     assert pub['rev_yoy']==20.0 and 'rev_yoy' in held and 'rev_cagr3' in held and pub['rev_cagr3'] is None   # last good or nothing
+    pub,held,sec=F.publish(m,{'revenue':'sec'},{},{'rev_yoy':20.0,'rev_cagr3':None})
+    assert pub['rev_yoy']==20.0 and pub['rev_cagr3'] is None and held==[] and sec==['rev_cagr3','rev_yoy']
+    pub,_,_=F.publish(m,{'cash':'n/m'},{},{},financial=True); assert pub['net_cash'] is None and pub['de'] is None
 
 def test_score_ranks_within_market():
     rows=[{'rev_yoy':30,'ni_yoy':30,'rev_cagr3':20,'ni_cagr3':20,'fpe':15,'peg':1,'net_cash_mcap':10,'de':0.1,'op_margin':30,'roe':25,'upside':20},
@@ -73,3 +90,15 @@ def test_view_guest_hides_held_and_marks_held_values():
     tbl=lambda rows,cols,hdr,**k:' '.join(str(x.get('ticker')) for x in rows)
     assert 'BBB' not in FV.tab(F_,'US',True,{'BBB'},tbl) and 'BBB' in FV.tab(F_,'US',False,{'BBB'},tbl)
     assert 'Show / hide' in FV.toggle(F_,['AAA'],'US',False,set(),tbl) and FV.toggle(F_,['ZZZ'],'US',False,set(),tbl)==''
+
+
+def test_sec_cash_not_substituted_when_a_component_went_missing():
+    import edgar_facts as E
+    bs={'CashAndCashEquivalentsAtCarryingValue':[['2025-10-26',10,'2025-11-20'],['2026-10-25',29,'2026-12-09']],
+        'MarketableSecuritiesCurrent':[['2025-10-26',49,'2025-11-20']],
+        'LongTermDebt':[['2026-10-25',32,'2026-12-09']]}
+    b=E.balance({'bs':bs})
+    assert b['cash']==29 and not b['cash_complete'] and b['debt_complete']
+    import fundamentals as F
+    res,sv,rep=F.sec_check({},{'totalCash':60,'totalDebt':45,'marketCap':100},{'bs':bs})
+    assert res['cash']=='off' and res['debt']=='off' and 'net_cash' not in rep   # never mix or use the incomplete total
