@@ -28,6 +28,7 @@ if [ "$M" != "US" ]; then
   $PY recovery.py --market IN || true
 fi
 $PY dividends.py || true   # Dividends tab: weekly per-name refresh, at most DIV_BUDGET names per run (RULES.md 13)
+$PY world.py || true   # World markets tab: daily cache, GDP monthly (RULES.md 14)
 $PY markets.py || true   # Metals & FX tab: metals, FX vs INR, EUR, crypto (display only, RULES.md 12), every run
 $PY screens.py || true   # Most traded / Breakout watch screens (display only, RULES.md 11)
 $PY analysts.py || true   # analyst consensus for the dashboard tickers (display only)
