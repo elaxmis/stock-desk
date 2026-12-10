@@ -18,7 +18,8 @@ for name,f in (('UK 2y BoE spot curve',lambda:W.boe_curve(2.0,gb,t)),('China 2y 
     except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__)
 import exdiv as XD, edgar_facts as E
 for name,f in (('Nasdaq dividend calendar',lambda:len(XD.fetch_us(t,sleep=lambda s:None)[0])),('NSE dividends',lambda:len(XD.fetch_in(t))),
-               ('SEC EDGAR companyfacts AAPL',lambda:len(requests.get(E.FACTS.format(320193),headers=E.SEC_UA,timeout=20).json()['facts']['us-gaap']))):
+               ('SEC EDGAR companyfacts AAPL',lambda:len(requests.get(E.FACTS.format(320193),headers=E.SEC_UA,timeout=20).json()['facts']['us-gaap'])),
+               ('SEC ticker map (www.sec.gov)',lambda:(lambda r:(r.status_code,len(r.content)))(requests.get(E.TICKERS,headers=E.SEC_UA,timeout=20)))):
     try: print(name,'ok',f())
     except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__,str(ex)[:40])
 T=EB.fetch({},dt.datetime.now(dt.timezone.utc).isoformat(timespec='minutes'))
