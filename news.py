@@ -282,5 +282,9 @@ def cik_map(root,get=None):
     import requests
     cf=f"{root}/data/sec_tickers.json"
     if os.path.exists(cf) and time.time()-os.path.getmtime(cf)<7*86400: return json.load(open(cf))
-    cik={v['ticker']:str(v['cik_str']).zfill(10) for v in (get or requests.get)("https://www.sec.gov/files/company_tickers.json",headers=UA_SEC,timeout=20).json().values()}
+    try: cik={v['ticker']:str(v['cik_str']).zfill(10) for v in (get or requests.get)("https://www.sec.gov/files/company_tickers.json",headers=UA_SEC,timeout=20).json().values()}
+    except Exception:   # www.sec.gov can answer CI runners with a block page: stale map, then the committed seed (CIKs do not change)
+        if os.path.exists(cf): return json.load(open(cf))
+        seed=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sec_cik_seed.json')))
+        return {k.replace('-','.'):str(v).zfill(10) for k,v in seed.items()} | {k:str(v).zfill(10) for k,v in seed.items()}
     json.dump(cik,open(cf,"w")); return cik

@@ -110,14 +110,28 @@ def ttm(rows):
 
 def cik_map(get_json):
     return {v['ticker'].upper().replace('.','-'):int(v['cik_str']) for v in get_json(TICKERS).values()}
+SEED=os.path.join(os.path.dirname(os.path.abspath(__file__)),'sec_cik_seed.json')   # committed ticker -> CIK for the US universe
+def cik_map_cached(get_json,cache_dir,log=print):
+    """Live SEC ticker map, saved to cache_dir/_cik.json; when www.sec.gov answers with a block page (seen from CI runners),
+    fall back to the last saved map, then the committed seed (CIKs do not change)."""
+    f=f"{cache_dir}/_cik.json"
+    try:
+        m=cik_map(get_json); json.dump(m,open(f,'w')); return m
+    except Exception as ex:
+        for p in (f,SEED):
+            try:
+                m={k:int(v) for k,v in json.load(open(p)).items()}
+                log(f"edgar: live ticker map failed ({type(ex).__name__}); using {os.path.basename(p)} ({len(m)} tickers)"); return m
+            except Exception: pass
+        log(f"edgar: ticker map failed ({type(ex).__name__})"); return {}
 def fetch_compact(tickers,cache_dir,max_age_days=7,log=print,session=None,budget=None):
     """Download companyfacts for tickers (polite: <= 8 requests a second), keep the compact form in cache_dir/<T>.json.gz."""
     import requests
     s=session or requests.Session(); os.makedirs(cache_dir,exist_ok=True)
     gj=lambda u: s.get(u,headers=SEC_UA,timeout=30).json()
-    try: ciks=cik_map(gj)
-    except Exception as ex: log(f"edgar: ticker map failed ({type(ex).__name__})"); return {}
-    out={}; n=0
+    ciks=cik_map_cached(gj,cache_dir,log)
+    if not ciks: return {}
+    out={}; n=0; bad={}
     for t in tickers:
         f=f"{cache_dir}/{t}.json.gz"
         if os.path.exists(f) and time.time()-os.path.getmtime(f)<max_age_days*86400:
@@ -127,9 +141,10 @@ def fetch_compact(tickers,cache_dir,max_age_days=7,log=print,session=None,budget
         try:
             time.sleep(0.13); n+=1
             r=s.get(FACTS.format(ciks[t]),headers=SEC_UA,timeout=30)
-            if r.status_code!=200: continue
+            if r.status_code!=200: bad[r.status_code]=bad.get(r.status_code,0)+1; continue
             c=compact(r.json()); json.dump(c,gzip.open(f,'wt')); out[t]=c
         except Exception as ex: log(f"edgar {t}: {type(ex).__name__}")
+    if bad: log(f"edgar: companyfacts refused {bad} (HTTP status: count)")
     return out
 
 def _at(bs,c,d,asof):

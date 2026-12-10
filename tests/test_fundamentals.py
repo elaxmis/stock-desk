@@ -102,3 +102,14 @@ def test_sec_cash_not_substituted_when_a_component_went_missing():
     import fundamentals as F
     res,sv,rep=F.sec_check({},{'totalCash':60,'totalDebt':45,'marketCap':100},{'bs':bs})
     assert res['cash']=='off' and res['debt']=='off' and 'net_cash' not in rep   # never mix or use the incomplete total
+
+
+def test_cik_map_falls_back_when_sec_sends_a_block_page(tmp_path):
+    import edgar_facts as E
+    def blocked(u): raise ValueError('block page, not JSON')
+    msgs=[]
+    m=E.cik_map_cached(blocked,str(tmp_path),msgs.append)
+    assert m.get('AAPL')==320193 and 'seed' in msgs[0]            # committed seed
+    ok=lambda u:{'0':{'ticker':'AAPL','cik_str':320193},'1':{'ticker':'BRK.B','cik_str':1067983}}
+    assert E.cik_map_cached(ok,str(tmp_path),msgs.append)=={'AAPL':320193,'BRK-B':1067983}
+    assert E.cik_map_cached(blocked,str(tmp_path),msgs.append)=={'AAPL':320193,'BRK-B':1067983}   # last saved map first
