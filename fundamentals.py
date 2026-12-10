@@ -258,7 +258,7 @@ def run(log=print,now=None,fetch=fetch_one,edgar=None):
         SCD.relative(sc_rows)
         for x in sc_rows:
             r=x['row']; fin=r['financial'] or (mk=='IN' and (r.get('sector') or '')=='Financials')
-            s_=SCD.score(x['m'],mk,fin,x['notes'])
+            s_=SCD.score(x['m'],mk,fin,x['notes'],sector=r.get('sector'))
             if mk=='US' and cikof.get(r['ticker']) and ft:
                 for kind,lab in (('going_concern','going-concern doubt'),('material_weakness','material weakness')):
                     hit=ft.get(kind,{}).get(cikof[r['ticker']])

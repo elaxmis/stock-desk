@@ -14,10 +14,15 @@ def _cagr(new,old,yrs): return (new/old)**(1/yrs)-1 if new and old and new>0 and
 def _mean(xs): xs=[x for x in xs if x is not None]; return sum(xs)/len(xs) if xs else None
 
 # ---------- bands, score, verdict ----------
-def band(key,v,c=None):
+def bandspec(key,c=None,market=None,sector=None):
+    """Band definition: growth profile (US tech) > market override (bands_US) > shared bands."""
+    c=c or cfg(); gp=c.get(f'growth_profile_{market}') or {}
+    if sector in (gp.get('sectors') or []) and key in (gp.get('bands') or {}): return gp['bands'][key]
+    return (c.get(f'bands_{market}') or {}).get(key) or c['bands'].get(key)
+def band(key,v,c=None,market=None,sector=None):
     """0-5 band score for a measure value (None -> None)."""
     if v is None: return None
-    b=(c or cfg())['bands'].get(key)
+    b=bandspec(key,c,market,sector)
     if not b: return None
     for bound,s in b['bands']:
         if (b['dir']=='higher' and v>=bound) or (b['dir']=='lower' and v<=bound): return s
@@ -27,9 +32,9 @@ LABEL={'rev_cagr_5y':'revenue CAGR','eps_cagr_5y':'EPS CAGR','growth_consistency
        'current_ratio':'current ratio','pe_vs_sector':'fwd P/E vs sector','peg':'PEG','ev_ebitda_vs_sector':'EV/EBITDA vs sector','fcf_yield':'FCF yield',
        'gm_level':'gross margin','gm_stability':'gross margin st. dev.','roic_persistence':'years ROIC ≥ 12%','rev_steadiness':'years revenue fell',
        'filing_record':'restatements / auditor changes / late filings (3y)','dilution_5y':'share dilution','roic_trend':'ROIC trend','shareholder_yield':'shareholder yield',
-       'payout_ratio':'payout ratio','promoter_holding':'promoter holding','pledge_pct':'promoter pledge','upside':'analyst target upside','roa':'ROA','equity_assets':'equity / assets'}
+       'payout_ratio':'payout ratio','promoter_holding':'promoter holding','pledge_pct':'promoter pledge','upside':'analyst target upside','roa':'ROA','equity_assets':'equity / assets','sbc_rev':'stock comp / revenue'}
 PCT={'rev_cagr_5y','eps_cagr_5y','roic_3y','roe_3y','op_margin_vs_sector','pe_vs_sector','ev_ebitda_vs_sector','fcf_yield','gm_level','gm_stability','dilution_5y',
-     'roic_trend','shareholder_yield','payout_ratio','promoter_holding','pledge_pct','upside','roa','equity_assets','growth_consistency','fcf_positive','roic_persistence','rev_steadiness'}
+     'roic_trend','shareholder_yield','sbc_rev','payout_ratio','promoter_holding','pledge_pct','upside','roa','equity_assets','growth_consistency','fcf_positive','roic_persistence','rev_steadiness'}
 def fmtv(k,v):
     if v is None: return 'N/A'
     if k in ('growth_consistency','fcf_positive','roic_persistence','rev_steadiness'): return f"{v*100:.0f}% of years"
@@ -37,12 +42,12 @@ def fmtv(k,v):
     if k in PCT: return f"{v*100:.1f}%"
     if k=='filing_record': return f"{v:.0f}"
     return f"{v:.2f}x"
-def reason(k,v,s,c=None,note=None):
+def reason(k,v,s,c=None,note=None,market=None,sector=None):
     """One line: 'ROIC 3y avg 22.0% (≥ 20.0%) → 5/5'."""
     lab=LABEL.get(k,k)
     if note and v is None: return f"{lab}: N/A ({note})"
     if v is None: return f"{lab}: N/A"
-    b=(c or cfg())['bands'][k]; hit=next(((bd,sc) for bd,sc in b['bands'] if (b['dir']=='higher' and v>=bd) or (b['dir']=='lower' and v<=bd)),None)
+    b=bandspec(k,c,market,sector); hit=next(((bd,sc) for bd,sc in b['bands'] if (b['dir']=='higher' and v>=bd) or (b['dir']=='lower' and v<=bd)),None)
     th='' if hit is None or abs(hit[0])>=999 else f" ({'≥' if b['dir']=='higher' else '≤'} {fmtv(k,hit[0])})"
     return f"{lab} {fmtv(k,v)}{th} → {s}/5"+(f" · {note}" if note else '')
 def _cond(m,c,market):
@@ -50,7 +55,7 @@ def _cond(m,c,market):
     if isinstance(x,dict): x=x.get(market)
     if v is None or x is None: return False
     return {'>':v>x,'>=':v>=x,'<':v<x,'<=':v<=x,'==':v==x}[op]
-def score(m,market,financial=False,notes=None,c=None):
+def score(m,market,financial=False,notes=None,c=None,sector=None):
     """m: measures (None = N/A). Returns {'score','verdict','incomplete','areas','flags','why','missing'}."""
     c=c or cfg(); notes=notes or {}; areas={a:list(ms) for a,ms in c['areas'][market].items()}
     if financial:
@@ -61,23 +66,24 @@ def score(m,market,financial=False,notes=None,c=None):
     for a,ks in areas.items():
         sc=[]
         for k in ks:
-            s=band(k,m.get(k),c); n+=1; miss+=s is None
-            why.append(f"{a.replace('_',' ')}: "+reason(k,m.get(k),s,c,notes.get(k)))
+            s=band(k,m.get(k),c,market,sector); n+=1; miss+=s is None
+            why.append(f"{a.replace('_',' ')}: "+reason(k,m.get(k),s,c,notes.get(k),market,sector))
             if s is not None: sc.append(s)
         if sc and ks:
             w=c['weights'][a]; pts[a]=round(sum(sc)/(5*len(sc))*w,1); tot+=sum(sc)/(5*len(sc))*w; got_w+=w
         else: pts[a]=None
     raw=tot/got_w*100 if got_w else None   # areas without any data are left out and the total rescaled to 100
-    flags=[f for f in c['red_flags'] if all(_cond(m,x,market) for x in f['when'])]
+    flags=[f for f in c['red_flags'] if f.get('enabled',True) and f.get('market',market)==market and sector not in (f.get('exclude_sectors') or [])
+           and all(_cond(m,x,market) for x in f['when'])]
     pen=sum(f['penalty'] for f in flags)
     total=None if raw is None else max(0.0,raw-pen)
-    for f in flags: why.append(f"red flag ({f['severity']}): {f['text']} → −{f['penalty']}")
+    for f in flags: why.append(f"red flag ({f['severity']}): {f['text']} → −{f['penalty']}" if f['penalty'] else f"note: {f['text']} (no penalty)")
     highs=sum(f['severity']=='high' for f in flags)
     verdict=None if total is None else next(v for t,v in c['verdicts'] if total>=t)
     if highs>=2: verdict='Avoid'; why.append('two high-severity red flags → Avoid regardless of score')
     inc=n>0 and miss/n>c['incomplete_missing_share']
     return {'score':None if total is None else round(total,1),'verdict':verdict,'incomplete':inc,'areas':pts,'missing':f"{miss}/{n}",
-            'flags':[f['key'] for f in flags],'high':highs,'why':why}
+            'flags':[f['key'] for f in flags if f['penalty']],'notes':[f['key'] for f in flags if not f['penalty']],'high':highs,'why':why}
 
 def apply_bounds(m,notes,c=None):
     for k,(lo,hi) in (c or cfg())['bounds'].items():
@@ -192,8 +198,8 @@ def us_measures(fc,info,row,events,financial,today):
     ql=eq(last); m['equity_neg']=None if ql is None else int(ql<0)
     mc=row.get('mcap'); yd=i.get('totalDebt'); yc=i.get('totalCash')
     if not financial:
-        m['de']=row.get('de') if ql is None or ql>0 else 99.0
-        if ql is not None and ql<=0: notes['de']='negative equity'
+        m['de']=row.get('de') if ql is None or ql>0 else None
+        if ql is not None and ql<=0: notes['de']='equity zero or negative (N/A per US spec)'
         if 'de' in (row.get('held') or []): m['de']=None; notes['de']='held: SEC debt check differs'
         iv=g(INT,last)
         if x is not None and iv and iv>0: m['interest_coverage']=x/iv

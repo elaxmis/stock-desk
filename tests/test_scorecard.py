@@ -25,14 +25,16 @@ def test_score_rescales_missing_and_verdicts():
 
 def test_red_flags_penalty_and_two_high_means_avoid():
     base={'roic_3y':0.25,'roe_3y':0.25,'op_margin_vs_sector':0.2,'fcf_positive':1.0}
-    r=S.score(dict(base,sbc_rev=0.2),'US'); assert r['flags']==['high_sbc'] and r['score']==90.0
+    r=S.score(dict(base,sbc_rev=0.2),'US'); assert r['flags']==['sbc_heavy'] and r['score']==73.3   # 0/5 in shareholder returns (25/30 → 83.3) − 10
     r=S.score(dict(base,restatements=1,cash_conversion_5y=0.6),'US')
-    assert set(r['flags'])=={'restatement','cash_mismatch'} and r['score']==65.0 and r['verdict']=='Avoid'
+    assert set(r['flags'])=={'restatement','cash_mismatch'} and r['score']==70.0 and r['verdict']=='Avoid'
     assert S.score(dict(base,cash_conversion_5y=0.6),'IN')['flags']==[]          # India threshold 0.5 (spec)
-    r=S.score(dict(base,equity_neg=1,nd_ebitda=4),'US'); assert r['flags']==['neg_equity_leverage']
-    r=S.score(dict(base,equity_neg=0,nd_ebitda=4),'US'); assert r['flags']==['high_leverage']
+    r=S.score(dict(base,equity_neg=1,nd_ebitda=4),'US'); assert r['flags']==['negative_equity_debt'] and r['score']==67.1   # ND/EBITDA 4 → 1/5 in health (27/35 → 77.1) − 10
+    r=S.score(dict(base,equity_neg=0,nd_ebitda=4),'US'); assert r['flags']==[] and r['notes']==['high_leverage'] and r['score']==77.1   # leverage scored once (health), no penalty
+    assert S.score(dict(base,debt_vs_profit_3y=0.5),'US',sector='Utilities')['flags']==[] and S.score(dict(base,debt_vs_profit_3y=0.5),'US')['flags']==['debt_outpacing']
+    assert S.score(dict(base,going_concern=1),'US')['flags']==[]   # spec flag kept off: full-text match is not reliable
     r=S.score(dict(base,pledge_pct=0.3),'IN'); assert 'high_pledge' in r['flags']
-    assert S.score({'restatements':1,'sbc_rev':0.5,'cash_conversion_5y':0.1},'US')['score'] is None   # nothing scored: no total
+    assert S.score({'restatements':1,'cash_conversion_5y':0.1},'US')['score'] is None   # nothing scored: no total
 
 def test_financials_drop_debt_measures_and_use_bank_template():
     r=S.score({'roa':0.012,'equity_assets':0.11,'de':5},'US',financial=True)
@@ -84,3 +86,9 @@ def test_us_measures_from_filings():
     assert m['roic_3y'] is None and 'held' in n['roic_3y'] and m.get('nd_ebitda') is None and 'filing_record' not in m
 def _roic():
     return sum(15*1.1**k*0.8/120 for k in (4,5,6))/3
+
+
+def test_us_spec_bands_and_growth_profile():
+    assert S.band('rev_cagr_5y',0.10,market='US')==4 and S.band('rev_cagr_5y',0.10,market='IN')==3
+    assert S.band('rev_cagr_5y',0.10,market='US',sector='Information Technology')==3
+    assert S.band('nd_ebitda',2.5,market='US')==3 and S.band('shareholder_yield',0.035,market='US')==4 and S.band('sbc_rev',0.06,market='US')==3

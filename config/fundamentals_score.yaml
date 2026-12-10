@@ -11,7 +11,7 @@ areas:
     valuation: [pe_vs_sector, peg, ev_ebitda_vs_sector, fcf_yield]
     business_quality: [gm_level, gm_stability, roic_persistence, rev_steadiness]
     governance: [filing_record, dilution_5y, roic_trend]
-    shareholder: [shareholder_yield]
+    shareholder: [shareholder_yield, sbc_rev]
     sentiment: [upside]
   IN:
     growth: [rev_cagr_5y, eps_cagr_5y, growth_consistency]
@@ -56,19 +56,36 @@ bands:
   upside:             {dir: higher, bands: [[0.20,5],[0.10,4],[0.0,3],[-0.10,1],[-999,0]]}   # desk: analyst mean target vs price
   roa:                {dir: higher, bands: [[0.015,5],[0.01,4],[0.0075,3],[0.005,1],[-999,0]]}   # spec (banks ROA > 1%)
   equity_assets:      {dir: higher, bands: [[0.12,5],[0.10,4],[0.08,3],[0.06,1],[-999,0]]}   # desk: capital proxy (CAR has no free feed)
-red_flags:   # all conditions must hold; penalty in points; two 'high' flags -> Avoid regardless of score
-  - {key: restatement,     when: [[restatements, '>=', 1]],                    penalty: 20, severity: high,   text: '8-K item 4.02 non-reliance / restatement in 3y'}
-  - {key: auditor_change,  when: [[auditor_changes, '>=', 1]],                 penalty: 10, severity: medium, text: '8-K item 4.01 auditor change in 3y'}
-  - {key: late_filing,     when: [[late_filings, '>=', 1]],                    penalty: 10, severity: medium, text: 'NT 10-K / NT 10-Q late filing in 3y'}
-  - {key: amended_10k,     when: [[amended_10ks, '>=', 1]],                    penalty: 5,  severity: low,    text: '10-K/A amendment in 3y'}
-  - {key: high_sbc,        when: [[sbc_rev, '>', 0.15]],                       penalty: 10, severity: medium, text: 'stock comp over 15% of revenue'}
-  - {key: neg_equity_leverage, when: [[equity_neg, '==', 1], [nd_ebitda, '>', 3]], penalty: 15, severity: high, text: 'negative equity and net debt / EBITDA over 3'}
-  - {key: high_leverage,   when: [[equity_neg, '==', 0], [nd_ebitda, '>', 3]], penalty: 10, severity: medium, text: 'net debt / EBITDA over 3'}
-  - {key: cash_mismatch,   when: [[cash_conversion_5y, '<', {US: 0.7, IN: 0.5}]], penalty: 15, severity: high, text: 'operating cash flow well below net income (5y)'}   # spec 0.5 (India); US 0.7 per owner
-  - {key: heavy_dilution,  when: [[dilution_5y, '>', 0.25]],                   penalty: 10, severity: medium, text: 'share count up over 25% in 5y'}
-  - {key: high_pledge,     when: [[pledge_pct, '>', 0.25]],                    penalty: 15, severity: high,   text: 'promoter pledge over 25%'}   # spec
-  - {key: debt_outpacing,  when: [[debt_vs_profit_3y, '>', 0.10]],             penalty: 10, severity: medium, text: 'debt growing 10pp a year faster than profit (3y)'}   # spec
-  - {key: receivables_jump, when: [[receivables_vs_rev_3y, '>', 0.10]],        penalty: 10, severity: medium, text: 'receivables growing 10pp a year faster than revenue (3y)'}   # spec
+# US spec overrides (02_US.md thresholds; used for the US market instead of the shared bands)
+bands_US:
+  rev_cagr_5y:        {dir: higher, bands: [[0.12,5],[0.09,4],[0.06,3],[0.03,2],[0.0,1],[-999,0]]}   # US spec
+  roic_3y:            {dir: higher, bands: [[0.20,5],[0.15,4],[0.10,3],[0.07,2],[0.0,1],[-999,0]]}   # US spec roic_avg_3y
+  nd_ebitda:          {dir: lower,  bands: [[1.0,5],[2.0,4],[3.0,3],[4.0,1],[999,0]]}   # US spec net_debt_ebitda
+  shareholder_yield:  {dir: higher, bands: [[0.04,5],[0.03,4],[0.02,3],[0.01,1],[-999,0]]}   # US spec
+  sbc_rev:            {dir: lower,  bands: [[0.02,5],[0.05,4],[0.08,3],[0.15,1],[999,0]]}   # US spec sbc_to_revenue
+# US spec growth profile ('optional override for growth/tech names'): applied to Information Technology
+growth_profile_US: {sectors: [Information Technology], bands: {rev_cagr_5y: {dir: higher, bands: [[0.20,5],[0.15,4],[0.10,3],[0.05,1],[-999,0]]}}}
+red_flags:   # all conditions must hold; penalty in points; two 'high' flags -> Avoid regardless of score. info = shown, no penalty.
+  # US spec red_flags_us
+  - {key: going_concern,   market: US, when: [[going_concern, '==', 1]],         penalty: 30, severity: high,   enabled: false, text: 'going-concern doubt (10-K)'}   # US spec; off: full-text search also matches risk-factor text
+  - {key: material_weakness, market: US, when: [[material_weakness, '==', 1]],   penalty: 20, severity: high,   enabled: false, text: 'material weakness (10-K Item 9A)'}   # US spec; off: same reason
+  - {key: restatement,     when: [[restatements, '>=', 1]],                    penalty: 15, severity: high,   text: '8-K item 4.02 non-reliance / restatement in 3y'}   # US spec restatement_3y
+  - {key: sec_investigation, market: US, when: [[sec_investigation, '==', 1]],   penalty: 20, severity: high,   enabled: false, text: 'SEC investigation'}   # US spec; off: no free structured source
+  - {key: sbc_heavy,       when: [[sbc_rev, '>', 0.15]],                       penalty: 10, severity: medium, text: 'stock comp over 15% of revenue'}   # US spec
+  - {key: nongaap_gap,     market: US, when: [[nongaap_gap, '>', 0.5]],          penalty: 10, severity: medium, enabled: false, text: 'adjusted EPS over 50% above GAAP EPS'}   # US spec; off: no free adjusted-EPS source
+  - {key: high_short_interest, market: US, when: [[short_float, '>', 0.15]],     penalty: 10, severity: medium, enabled: false, text: 'short interest over 15% of float'}   # US spec; off: not fetched
+  - {key: negative_equity_debt, when: [[equity_neg, '==', 1], [nd_ebitda, '>', 3]], penalty: 10, severity: medium, text: 'negative equity and net debt / EBITDA over 3'}   # US spec
+  - {key: insider_selling, market: US, when: [[insider_sales_pct_mcap, '>', 0.02]], penalty: 5, severity: low, enabled: false, text: 'net insider sales over 2% of market cap (12m)'}   # US spec; off: Form 4 beyond run budget
+  # shared core (India spec) and desk
+  - {key: cash_mismatch,   when: [[cash_conversion_5y, '<', {US: 0.7, IN: 0.5}]], penalty: 15, severity: high, text: 'operating cash flow well below net income (5y)'}   # core spec 0.5 high; US 0.7 per owner
+  - {key: high_pledge,     when: [[pledge_pct, '>', 0.25]],                    penalty: 15, severity: high,   text: 'promoter pledge over 25%'}   # core spec
+  - {key: debt_outpacing,  when: [[debt_vs_profit_3y, '>', 0.10]],             penalty: 10, severity: medium, exclude_sectors: [Utilities, Real Estate], text: 'debt growing 10pp a year faster than profit (3y)'}   # core spec; utilities / REITs fund capex with debt by design
+  - {key: receivables_jump, when: [[receivables_vs_rev_3y, '>', 0.10]],        penalty: 10, severity: medium, text: 'receivables growing 10pp a year faster than revenue (3y)'}   # core spec
+  - {key: auditor_change,  when: [[auditor_changes, '>=', 1]],                 penalty: 10, severity: medium, text: '8-K item 4.01 auditor change in 3y'}   # desk
+  - {key: late_filing,     when: [[late_filings, '>=', 1]],                    penalty: 10, severity: medium, text: 'NT 10-K / NT 10-Q late filing in 3y'}   # desk
+  - {key: amended_10k,     when: [[amended_10ks, '>=', 1]],                    penalty: 5,  severity: low,    text: '10-K/A amendment in 3y'}   # desk
+  - {key: heavy_dilution,  when: [[dilution_5y, '>', 0.25]],                   penalty: 10, severity: medium, text: 'share count up over 25% in 5y'}   # desk
+  - {key: high_leverage,   when: [[equity_neg, '==', 0], [nd_ebitda, '>', 3]], penalty: 0,  severity: info,   text: 'net debt / EBITDA over 3 (already scored in financial health)'}   # info only: not in any spec, avoids double counting
 verdicts: [[80, Strong], [65, Good], [50, Watchlist], [0, Avoid]]
 incomplete_missing_share: 0.25
 bounds:   # sanity range per measure; outside = not scored, shown –⚠ (never published)
