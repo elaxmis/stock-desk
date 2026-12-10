@@ -1,4 +1,4 @@
-"""Live probe of the free, no-key rate sources (Euribor, UK and India 10-year). Prints values only; no secrets. Run by .github/workflows/probe.yml."""
+"""Live probe of the free, no-key sources (Euribor, bond yields, GDP fill-ins, ex-dividend calendars, SEC EDGAR). Prints values only; no secrets. Run by .github/workflows/probe.yml."""
 import datetime as dt, sys, requests
 import euribor as EB, world as W
 g=lambda u: requests.get(u,timeout=20,headers={'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}).text
@@ -10,6 +10,16 @@ import json
 for name,u in (('IMF GDP',W.IMF),('World Bank GDP',W.WB.format(c='USA',a=t.year,b=t.year+1))):
     try: d=json.loads(g(u)); print(name,'ok',str(d)[:80] if 'World' in name else 'USA '+str(d['values']['NGDP_RPCH']['USA'].get(str(t.year))))
     except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__)
+gb=lambda u: requests.get(u,timeout=20,headers={'User-Agent':'stock-desk (free public data)'}).content
+for name,f in (('UK 2y BoE spot curve',lambda:W.boe_curve(2.0,gb,t)),('China 2y ChinaBond',lambda:W.chinabond('2Yr',g)),('China 10y ChinaBond',lambda:W.chinabond('10Yr',g)),
+               ('OECD EO GDP DEU/FIN/KOR',lambda:W.oecd_gdp(g,t.year,{},{'DEU','FIN','KOR'})),('World Bank EMDE GDP',lambda:(W.worldbank_gdp(g,t.year,{},only={'OEMDC'}) or {}).get('v'))):
+    try: print(name,f())   # report only: a failure here shows '–' on the page, it does not fail the probe
+    except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__)
+import exdiv as XD, edgar_facts as E
+for name,f in (('Nasdaq dividend calendar',lambda:len(XD.fetch_us(t,sleep=lambda s:None)[0])),('NSE dividends',lambda:len(XD.fetch_in(t))),
+               ('SEC EDGAR companyfacts AAPL',lambda:len(requests.get(E.FACTS.format(320193),headers=E.SEC_UA,timeout=20).json()['facts']['us-gaap']))):
+    try: print(name,'ok',f())
+    except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__,str(ex)[:40])
 T=EB.fetch({},dt.datetime.now(dt.timezone.utc).isoformat(timespec='minutes'))
 print('Euribor',T['status'],T['cross_checked'],[(r['id'],r.get('rate'),r.get('date')) for r in T['rows']])
 sys.exit(1 if fails or T['status']!='checked' else 0)

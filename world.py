@@ -37,8 +37,12 @@ ECB_FX="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 # country, currency, (2y source, id), (10y source, id), cross-check for 10y
 BONDS=[('Germany','EUR',('bbk','R02XX'),('bbk','R10XX'),('ecb','DE')),('Finland','EUR',None,('ecb','FI'),('oecd','FIN')),
  ('France','EUR',None,('ecb','FR'),('oecd','FRA')),('Italy','EUR',None,('ecb','IT'),('oecd','ITA')),('Spain','EUR',None,('ecb','ES'),('oecd','ESP')),
- ('US','USD',('ust','2 Yr'),('ust','10 Yr'),('yahoo','^TNX')),('UK','GBP',None,('boe','IUDMNPY'),('oecd','GBR')),('Japan','JPY',('mof','2Y'),('mof','10Y'),None),
- ('India','INR',None,('oecd','IND'),None),('China','CNY',None,None,None)]
+ ('US','USD',('ust','2 Yr'),('ust','10 Yr'),('yahoo','^TNX')),('UK','GBP',('boecurve',2.0),('boe','IUDMNPY'),('oecd','GBR')),('Japan','JPY',('mof','2Y'),('mof','10Y'),None),
+ ('India','INR',None,('oecd','IND'),None),('China','CNY',('chinabond','2Yr'),('chinabond','10Yr'),None)]
+BOE_CURVE="https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/latest-yield-curve-data.zip"   # UK nominal spot curve (daily, xlsx in a zip)
+CHINABOND="https://yield.chinabond.com.cn/cbweb-czb-web/czb/moreInfo?locale=en_US&nameType=1"   # ChinaBond / MOF treasury yield curve (daily, HTML)
+UK2_X='IUDSNPY'; UK2_TOL=1.5   # UK 2-yr spot vs the BoE 5-yr par yield: a sanity band (the curve is rarely steeper than that)
+CN_SLOPE=(-1.5,3.0)            # China 10-yr minus 2-yr must fall inside this band, else both are held back
 MONTHLY={'ecb','oecd'}   # FBIL (India daily G-sec) has no public API (reCAPTCHA web app), so India is OECD monthly
 
 def ret(s,days,t=None):
@@ -88,6 +92,19 @@ def bbk(code,get):
 def ust(col,get,year=None):
     """US Treasury daily par yield curve CSV (newest row first)."""
     d=_csv(get(UST.format(y=year or dt.date.today().year))); m,dd,y=str(d['Date'].iloc[0]).split('/'); return float(d[col].iloc[0]),f"{y}-{m}-{dd}"
+def boe_curve(mat,getb,today=None):
+    """BoE nominal spot curve for maturity mat (years) from 'GLC Nominal daily data current month.xlsx', sheet '4. spot curve'."""
+    import zipfile
+    z=zipfile.ZipFile(io.BytesIO(getb(BOE_CURVE))); n=[x for x in z.namelist() if 'nominal daily' in x.lower()][0]
+    d=pd.read_excel(io.BytesIO(z.read(n)),sheet_name='4. spot curve',header=None)
+    hdr=d[d.iloc[:,0].astype(str).str.strip().str.lower()=='years:'].index[0]; col=[j for j in d.columns if d.iloc[hdr,j]==mat][0]
+    rows=d.iloc[hdr+1:,[0,col]].dropna(); rows=rows[pd.to_datetime(rows.iloc[:,0],errors='coerce').notna()]
+    last=rows.iloc[-1]; return float(last.iloc[1]),str(pd.to_datetime(last.iloc[0]).date())
+def chinabond(tenor,get):
+    """ChinaBond MOF treasury curve page: (yield, date) for '2Yr' / '10Yr'."""
+    import re
+    t=get(CHINABOND); v=dict(re.findall(r'<td>(\d+Yr|\d+Mo)</td>\s*<td>([\d.\-]+)</td>',t)); d=re.findall(r'\d{4}-\d{2}-\d{2}',t)
+    return float(v[tenor]),d[0]
 def mof(tenor,get):
     lines=get(MOF).splitlines(); hdr=lines[1].split(','); last=[l for l in lines[2:] if l[:4].isdigit()][-1].split(',')   # data rows start with the year; footer notes skipped
     y,m,d=last[0].split('/'); return float(last[hdr.index(tenor)]),f"{y}-{int(m):02d}-{int(d):02d}"
@@ -154,6 +171,8 @@ def fetch(old,now,log=print,get=None,hist=None,get_pe=None,getb=None):
         h={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) stock-desk free public data','Accept':'application/json,text/csv,*/*'} if 'imf.org' in u else {'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}
         try: return requests.get(u,timeout=12,headers=h).text
         except requests.RequestException: down.add(host); raise
+    if getb is None:   # binary downloads (BoE zip); a test that injects get() gets bytes from it too
+        getb=(lambda u: get(u).encode()) if get else (lambda u: requests.get(u,timeout=20,headers={'User-Agent':'stock-desk (free public data)'}).content)
     get=get or _get
     _unused=(lambda u: requests.get(u,timeout=25,headers={'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}).text)
     if hist is None:
@@ -214,6 +233,8 @@ def fetch(old,now,log=print,get=None,hist=None,get_pe=None,getb=None):
         if k=='boe': return (*boe(i,get,today),False)
         if k=='oecd': return (*oecd(i,get,today),True)
         if k=='yahoo': s=H[i].dropna(); return float(s.iloc[-1]),str(s.index[-1].date()),False
+        if k=='boecurve': return (*boe_curve(i,getb,today),False)
+        if k=='chinabond': return (*chinabond(i,get),False)
     oldb={r['id']:r for r in (old.get('bonds') or {}).get('rows') or []}; brows=[]
     de10m=None
     try: de10m=ecb_irs('DE',get)
@@ -231,10 +252,16 @@ def fetch(old,now,log=print,get=None,hist=None,get_pe=None,getb=None):
                     if rm==mo and (not mo or rd[:7]==str(d)[:7]): ref=rv   # compare like with like (same frequency, same month)
                     elif rm and not mo and (pd.Timestamp(today)-pd.Timestamp(rd)).days<=STALE_M: ref=rv; tol=X_TOL_DM   # daily vs latest monthly: loose
                 except Exception: pass
+            if tn=='y2' and c=='UK' and v is not None:   # no second UK 2-yr source: sanity band against the BoE 5-yr par yield
+                try: ref,tol=boe(UK2_X,get,today)[0],UK2_TOL
+                except Exception: pass
             why=bond_check(v,d,mo,today,ref,tol) if d else 'fetch failed'
             if why:
                 o=(oldb.get(c) or {}); r[tn]=o.get(tn); r[tn+'_date']=o.get(tn+'_date'); r[tn+'_freq']=o.get(tn+'_freq'); r[tn+'_warn']=why
             else: r[tn]=round(v,3); r[tn+'_date']=str(d)[:10]; r[tn+'_freq']='monthly' if mo else 'daily'; r[tn+'_x']=bool(ref is not None)
+        if c=='China' and r.get('y2') is not None and r.get('y10') is not None and not r.get('y2_warn') and not r.get('y10_warn') and not CN_SLOPE[0]<=r['y10']-r['y2']<=CN_SLOPE[1]:
+            o=oldb.get(c) or {}   # no second free China source: an implausible curve slope holds both back
+            for tn in ('y2','y10'): r[tn]=o.get(tn); r[tn+'_date']=o.get(tn+'_date'); r[tn+'_freq']=o.get(tn+'_freq'); r[tn+'_warn']=f"10y-2y slope outside {CN_SLOPE}"
         fx=0.0 if cur=='EUR' else (ret(1/H[FXPAIR[cur]],365) if FXPAIR.get(cur) in H and cur not in fxw else None)
         r['fx_y1']=fx; r['eur_rough']=round(r['y10']+fx,2) if r.get('y10') is not None and fx is not None else None
         brows.append(r)

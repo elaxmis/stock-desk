@@ -90,3 +90,13 @@ def test_gdp_fill_oecd_and_emde():
     assert g['v']['DEU']==[1.0,1.0] and g['v']['KOR']==[3.8,None] and g['v']['OEMDC']==[3.6,4.2]   # 25% out of bounds: dropped
     assert g['src']['DEU']=='OECD Economic Outlook' and 'EMDE' in g['src']['OEMDC'] and 'FIN' not in g['v']
     n=V.gdp_note(g); assert 'refreshed daily' in n and 'Korea: OECD' in n and 'Hong Kong and Taiwan' in n and 'cached monthly' not in n
+
+def test_uk_2y_curve_and_chinabond_parsers():
+    import io, zipfile
+    df=pd.DataFrame([[None,'UK nominal spot curve',None],[None,None,None],['Maturity',None,None],['years:',0.5,2.0],[None,None,None],
+                     [pd.Timestamp('2026-12-08'),4.4,4.6],[pd.Timestamp('2026-12-09'),4.41,4.655]])
+    x=io.BytesIO(); df.to_excel(x,sheet_name='4. spot curve',header=False,index=False)
+    z=io.BytesIO(); zipfile.ZipFile(z,'w').writestr('GLC Nominal daily data current month.xlsx',x.getvalue())
+    assert W.boe_curve(2.0,lambda u:z.getvalue())==(4.655,'2026-12-09')
+    page="<p>2026-12-10</p><tr><td>2Yr</td><td>1.12</td></tr><tr><td>10Yr</td>\n<td>1.52</td></tr>"
+    assert W.chinabond('2Yr',lambda u:page)==(1.12,'2026-12-10') and W.chinabond('10Yr',lambda u:page)==(1.52,'2026-12-10')
