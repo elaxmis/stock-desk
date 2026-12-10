@@ -1,3 +1,4 @@
+import json
 import datetime as dt
 """World markets (RULES.md 14): EUR returns and currency effect, bounds/staleness/cross-check, sources parsing, held-back rows."""
 import numpy as np, pandas as pd
@@ -60,3 +61,23 @@ def test_uk_daily_cross_checked_loosely_against_oecd_monthly():
     b={r['id']:r for r in R['bonds']['rows']}
     assert b['UK']['y10'] is None and 'second source' in b['UK']['y10_warn']          # 6.40 vs 5.20 monthly: over 0.6pp
     assert b['India']['y10']==7.28 and b['India']['y10_freq']=='monthly'
+
+def test_gdp_falls_back_to_world_bank_with_checks():
+    def wbj(rows): return json.dumps([{"page":1},[{"date":d,"value":v} for d,v in rows]])
+    def get(u):
+        if 'imf.org' in u: return '<html>blocked</html>'
+        if 'api.worldbank.org' in u:
+            if '/USA/' in u: return wbj([('2027',2.1),('2026',2.2)])
+            if '/IND/' in u: return wbj([('2027',7.2),('2026',6.6)])
+            if '/JPN/' in u: return wbj([('2027',0.9),('2026',35.0)])          # 35% outside bounds
+            if '/CHN/' in u: return wbj([('2027',1.0),('2026',4.5)])           # 2027 1.0 vs IMF 4.2: over 2pp
+            raise IOError
+        raise IOError
+    old={'gdp':{'at':'2026-10-01T00:00+00:00','year':2026,'source':'IMF','v':{'CHN':[4.8,4.2]}}}
+    H={p:ser(np.full(1200,1.0)) for p in W.FXPAIR.values()}
+    R=W.fetch(old,'2026-12-10T08:00+00:00',log=lambda m:None,get=get,hist=lambda tk:H,get_pe=lambda t:None)
+    g=R['gdp']; assert g['source']=='World Bank' and g['v']['USA']==[2.2,2.1] and g['v']['IND']==[6.6,7.2]
+    assert g['v']['JPN']==[None,0.9] and g['v']['CHN']==[4.5,None] and 'HKG' not in g['v']
+    assert next(r for r in R['indexes']['rows'] if r['id']=='nifty')['gdp_y']==6.6
+    tbl=lambda rows,cols,hdr=None,**k:"".join(str(r.get(c)) for r in rows for c in cols)
+    assert 'World Bank Global Economic Prospects' in V.render(R,tbl)
