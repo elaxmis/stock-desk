@@ -10,12 +10,26 @@ def rows(D,universe,market,guest,held):
     hide=set(held) if guest else set(); it=(D or {}).get('items') or {}; cur='INR' if market=='IN' else 'USD'
     base=[dict(it[u['Symbol']],name=u.get('Name') or None,sector=u.get('Sector') or None) for u in universe if u['Symbol'] in it and u['Symbol'] not in hide]
     div=sorted([r for r in base if r.get('yield')],key=lambda r:-r['yield'])
+    X=(D or {}).get('_exdiv') or {}; xn=[]
+    if X:
+        import exdiv as XD
+        for r in base:
+            c,why=XD.cell(X,r['ticker'],r,market); r['next_ex']=c
+            if why: xn.append(f"{r['ticker'].removesuffix('.NS')}: {why}")
     div=[dict(r,rank=i+1,yield_s=_f(r['yield'],'%'),rate_s=_f(r.get('rate')),payout_s=_f(r.get('payout'),'%'),cagr_s=_f(r.get('cagr5'),'%'),
               nc_s=big(r.get('net_cash'),cur),flag=('⚠ '+', '.join(r['trap'])) if r.get('trap') else None) for i,r in enumerate(div)]
     bb=sorted([r for r in base if market=='US' and r.get('buyback')],key=lambda r:-(r.get('buyback_yield') or 0))
     bb=[dict(r,rank=i+1,bb_s=big(r['buyback'],'USD'),bby_s=_f(r.get('buyback_yield'),'%'),sh_s=_f(r.get('shares_chg'),'%'),yield_s=_f(r.get('yield'),'%'),
              shy_s=_f(r.get('shareholder_yield'),'%')) for i,r in enumerate(bb)]
-    return {'div':div,'bb':bb,'held':[r for r in base if r.get('warn')],'n':len(universe),'have':len(base)}
+    return {'div':div,'bb':bb,'held':[r for r in base if r.get('warn')],'n':len(universe),'have':len(base),'xnotes':xn}
+def exdiv_note(D,market,R):
+    X=((D or {}).get('_exdiv') or {}).get(market) or {}
+    if not X: return ''
+    src=X.get('source') or ('Nasdaq dividend calendar' if market=='US' else 'NSE corporate actions')
+    st=("" if X.get('status')=='ok' else "<b>Limited data:</b> the calendar fetch failed, so next ex-div is Yahoo's date only. ")
+    return (f"<div class=note>{st}<b>Next ex-div</b>: {e(src)} (next 30 days, updated {e(hel(X.get('at')) or 'never')}, daily) with the amount per share, "
+            "shown only when it fits the Yahoo annual dividend (–⚠ = hidden, ⚠ = the dates differ by over 3 days); other names show Yahoo's date. "
+            +(e('; '.join(R['xnotes'][:10])) if R.get('xnotes') else '')+"</div>")
 def tab(D,universe,market,guest,held,table,disp=lambda t:t):
     if not D: return "<h2>Dividends</h2><p class=note>No data yet. The weekly refresh fills this tab over the next runs.</p>"
     R=rows(D,universe,market,guest,held); show=lambda L:[dict(r,ticker=disp(r['ticker'])) for r in L]
@@ -26,6 +40,7 @@ def tab(D,universe,market,guest,held,table,disp=lambda t:t):
     h=(f"<h2>Dividends: {e(uni)}</h2><div class=note>Updated {e(upd or 'never')} (weekly; each name refreshed when its data is 7 days old). Data for {R['have']} of {R['n']} names; "
        f"{len(R['div'])} pay a dividend, ranked by forward yield (Yahoo annual dividend rate ÷ price). Payout = dividends ÷ earnings. Growth years = consecutive calendar years with a higher median payment; "
        "5-year growth %/yr from the dividend history. <b>⚠ possible yield trap</b>: yield over 10%, payout over 100%, or a dividend cut in the last 2 years. Display only, not a signal.</div>"+warn
+       +exdiv_note(D,market,R)
        +table(show(R['div']),['rank','ticker']+nm+['sector','yield_s','rate_s','payout_s','flag','years','cagr_s','last_ex','next_ex','next_earn','pe','nc_s'],
               ['#','ticker']+nh+['sector','forward yield %',f'annual dividend {px}','payout %','yield trap?','growth years','5-yr growth %/yr','last ex-div','next ex-div','next earnings','P/E (trailing)','net cash'],market=market,minf=('yield_s','min yield %')))
     if market=='US':

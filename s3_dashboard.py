@@ -21,6 +21,8 @@ RCV=json.load(open(f"{ROOT}/data/recovery.json")) if os.path.exists(f"{ROOT}/dat
 AV=AN.load(ROOT)   # analyst consensus, display only (analysts.py)
 FUN=FN.load(ROOT)   # fundamentals.py (weekly per name, display only)
 DIV=json.load(open(f"{ROOT}/data/dividends.json")) if os.path.exists(f"{ROOT}/data/dividends.json") else {}   # dividends.py (weekly, display only)
+if DIV:
+    import exdiv as XD; DIV['_exdiv']=XD.load(ROOT)   # exdiv.py: upcoming ex-dates (daily)
 try: UNI_US,UNI_IN=SC.us_universe(),SC.in_universe()
 except Exception: UNI_US,UNI_IN=[],[]
 WLD=json.load(open(f"{ROOT}/data/world.json")) if os.path.exists(f"{ROOT}/data/world.json") else {}   # world.py (daily, display only)
