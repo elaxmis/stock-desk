@@ -24,7 +24,7 @@ SWITCH_CSS=("input[name=mkt]{display:none} input[name=mkt]+label{display:inline-
             "cursor:pointer;font-weight:700;background:#fff} input[name=mkt]:checked+label{background:#222;color:#fff} .mkt{display:none} "
             "#m_us:checked~#mk_us,#m_in:checked~#mk_in{display:block} ")
 def lab(t,names): n=names.get(t); return f"{IN.nse(t)} ({n})" if n else IN.nse(t)
-def render(RI,RCI,BTI,guest,table,has_chart=True,an=None,screens=()):
+def render(RI,RCI,BTI,guest,table,has_chart=True,an=None,screens=(),fund=None):
     """RI: data/in/results.json; RCI: data/in/recovery.json; BTI: results/india_backtest.json (any may be None)."""
     if not RI: return "<h2>India</h2><p class=note>No India run yet. The next run fills this view.</p>"
     names={}; nsym=lambda t:IN.nse(t)
@@ -55,7 +55,7 @@ def render(RI,RCI,BTI,guest,table,has_chart=True,an=None,screens=()):
                +GV.news_list(rows,guest,*HO,nm_of,link=lambda t:tlink(t,market='IN'))) if NWS.get('enabled') else ''
     swing=(f"{watch}{pend}<div class=light style='background:{col}'><b>{L['today']}</b>{' (pending close)' if L.get('pending') else ''} — Nifty 50 {L['NIFTY']:,} vs 50-day {L['NIFTY_sma50']:,} (20-day {L['NIFTY_sma20']:,}); India VIX {L.get('INDIAVIX')}.<br>Verdict: <b>{verdict}</b></div>"
            f"{GV.market_banner(NWS.get('market'),guest,*HO,nm_of)}{GV.strong_banner(rows,L['today'],guest,lambda t:t,S['red_rule_text'],link=lambda t:tlink(t,market='IN')) if not RI.get('watch_only') else ''}"
-           f"<h2>India setups today, ranked</h2>{acct}{table(rows,cols,hdr,market='IN')}<div class=note>{e(AN.NOTE)}</div><div class=note>{RI.get('signals_today',0)} rule signals today; the best 25 are shown. Exits: {e(S['exits_text'])}</div>{news_html}"
+           f"<h2>India setups today, ranked</h2>{acct}{table(rows,cols,hdr,market='IN')}{fund([r['ticker'] for r in rows]) if fund else ''}<div class=note>{e(AN.NOTE)}</div><div class=note>{RI.get('signals_today',0)} rule signals today; the best 25 are shown. Exits: {e(S['exits_text'])}</div>{news_html}"
            f"<h2>Sector heat map</h2>{table(RI.get('sectors',[]),['sector','names','w1_pct','m1_pct','above_50d_pct','in_uptrend_pct','setups_today','setups_5d'],['sector','liquid names','1-week median %','1-month median %','% above 50-day','% in uptrend','setups today','setups last 5 days'])}")
     tabs=[('sw','Swing',swing)]
     if not guest:

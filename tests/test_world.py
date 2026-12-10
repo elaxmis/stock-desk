@@ -81,3 +81,33 @@ def test_gdp_falls_back_to_world_bank_with_checks():
     assert next(r for r in R['indexes']['rows'] if r['id']=='nifty')['gdp_y']==6.6
     tbl=lambda rows,cols,hdr=None,**k:"".join(str(r.get(c)) for r in rows for c in cols)
     assert 'World Bank Global Economic Prospects' in V.render(R,tbl)
+
+def test_gdp_fill_oecd_and_emde():
+    eo="REF_AREA,TIME_PERIOD,OBS_VALUE\nDEU,2026,0.96\nDEU,2027,1.03\nKOR,2026,3.78\nKOR,2027,25.0\n"
+    wb=json.dumps([{},[{'date':'2026','value':3.6},{'date':'2027','value':4.2}]])
+    get=lambda u: eo if 'oecd' in u else wb
+    g=W.fill_gdp(get,{'year':2026,'source':'World Bank','v':{'USA':[2.2,2.1]}},{},log=lambda m:None)
+    assert g['v']['DEU']==[1.0,1.0] and g['v']['KOR']==[3.8,None] and g['v']['OEMDC']==[3.6,4.2]   # 25% out of bounds: dropped
+    assert g['src']['DEU']=='OECD Economic Outlook' and 'EMDE' in g['src']['OEMDC'] and 'FIN' not in g['v']
+    n=V.gdp_note(g); assert 'refreshed daily' in n and 'Korea: OECD' in n and 'cached monthly' not in n
+    assert 'Hong Kong' not in V.gdp_note({'source':'IMF','year':2026,'v':{}}) and 'refreshed monthly' in V.gdp_note({'source':'IMF'})
+
+def test_uk_2y_curve_and_chinabond_parsers():
+    import io, zipfile
+    df=pd.DataFrame([[None,'UK nominal spot curve',None],[None,None,None],['Maturity',None,None],['years:',0.5,2.0],[None,None,None],
+                     [pd.Timestamp('2026-12-08'),4.4,4.6],[pd.Timestamp('2026-12-09'),4.41,4.655]])
+    x=io.BytesIO(); df.to_excel(x,sheet_name='4. spot curve',header=False,index=False)
+    z=io.BytesIO(); zipfile.ZipFile(z,'w').writestr('GLC Nominal daily data current month.xlsx',x.getvalue())
+    assert W.boe_curve(2.0,lambda u:z.getvalue())==(4.655,'2026-12-09')
+    page="<p>2026-12-10</p><tr><td>2Yr</td><td>1.12</td></tr><tr><td>10Yr</td>\n<td>1.52</td></tr>"
+    assert W.chinabond('2Yr',lambda u:page)==(1.12,'2026-12-10') and W.chinabond('10Yr',lambda u:page)==(1.52,'2026-12-10')
+
+def test_official_gdp_taiwan_hong_kong():
+    lst='<a href="News_Content.aspx?n=4438&s=236907" title="GDP: Preliminary Estimate for 2026Q3, Outlook for 2026-27"   >'
+    rel='<p>the real GDP is predicted to grow by 13.28% and 6.51% in 2026 and 2027, respectively.</p>'
+    hk='<p>the real GDP growth forecast for 2026 as a whole is revised up to 4.8%, from 3.5% - 4.5% in August</p>'
+    get=lambda u: lst if 'news.aspx' in u else (rel if 'News_Content' in u else hk)
+    assert W.dgbas_gdp(get,2026)==[13.28,6.51] and W.hk_gdp(get,2026)==[4.8,None] and W.hk_gdp(get,2027)==[None,None]
+    o=W.official_gdp(get,2026,{'source':'IMF','year':2026,'v':{'TWN':[8.0,4.3]}},{'TWN','HKG'},log=lambda m:None)
+    assert o['TWN'][0]==[None,6.51] and o['HKG'][0]==[4.8,None]   # 13.28 is over 4pp from the IMF's 8.0: held back
+    assert W.hk_gdp(lambda u:'real GDP growth forecast for 2026 is maintained at 2% - 3%',2026)==[2.5,None]

@@ -28,9 +28,11 @@ if [ "$M" != "US" ]; then
   $PY recovery.py --market IN || true
 fi
 $PY dividends.py || true   # Dividends tab: weekly per-name refresh, at most DIV_BUDGET names per run (RULES.md 13)
+$PY exdiv.py || true   # upcoming ex-dividend dates: Nasdaq calendar (US), NSE (India), daily (RULES.md 13.3)
 $PY trending.py || true   # Global trending tab: daily cache (RULES.md 15)
 $PY world.py || true   # World markets tab: daily cache, GDP monthly (RULES.md 14)
 $PY markets.py || true   # Metals & FX tab: metals, FX vs INR, EUR, crypto (display only, RULES.md 12), every run
 $PY screens.py || true   # Most traded / Breakout watch screens (display only, RULES.md 11)
 $PY analysts.py || true   # analyst consensus for the dashboard tickers (display only)
+$PY fundamentals.py || true   # Fundamentals tab + score: weekly per name or after earnings, SEC cross-check (RULES.md 16)
 $PY s3_dashboard.py

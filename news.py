@@ -176,7 +176,7 @@ def market_check(items,cutoff_utc,q1d=None,s1d=None,vix=None,big_drop=2.5):
 
 # ------------------------------------------------------------ fetching (I/O; best-effort)
 UA_WEB={"User-Agent":"Mozilla/5.0"}   # Nasdaq times out on non-browser user agents
-UA_SEC={"User-Agent":"StockDesk elaxmis@users.noreply.github.com","Accept-Encoding":"gzip, deflate"}
+UA_SEC={"User-Agent":__import__("os").environ.get("SEC_UA","elaxmis stock-desk"),"Accept-Encoding":"gzip, deflate"}
 NS_DC='{http://purl.org/dc/elements/1.1/}creator'
 def parse_rss(xml_text):
     out=[]
