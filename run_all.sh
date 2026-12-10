@@ -35,4 +35,5 @@ $PY markets.py || true   # Metals & FX tab: metals, FX vs INR, EUR, crypto (disp
 $PY screens.py || true   # Most traded / Breakout watch screens (display only, RULES.md 11)
 $PY analysts.py || true   # analyst consensus for the dashboard tickers (display only)
 $PY fundamentals.py || true   # Fundamentals tab + score: weekly per name or after earnings, SEC cross-check (RULES.md 16)
+$PY macro_dates.py || true   # market-moving dates box: official calendars, weekly cache, committed fallback (RULES.md 17)
 $PY s3_dashboard.py
