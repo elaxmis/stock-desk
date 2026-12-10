@@ -1,0 +1,179 @@
+"""World markets tab data (display only; never used by the rules or alerts). RULES.md 14.
+Free, no keys: Yahoo via yfinance (indexes/ETFs, FX, ^TNX), ECB (reference FX rates, IRS monthly 10-year yields),
+Bundesbank (German 2/10-year daily), Japan MoF (JGB 2/10-year daily), FRED fredgraph.csv (US daily, OECD monthly),
+IMF DataMapper (NGDP_RPCH, monthly cache). Daily cache: refetched when over 20 h old. Writes data/world.json."""
+import datetime as dt, io, json, os, time
+import pandas as pd
+ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=f"{ROOT}/data/world.json"
+# id, name, Yahoo ticker, currency, IMF code, ETF? (P/E from Yahoo only for ETFs)
+INDEXES=[('spx','S&P 500 (SPY ETF)','SPY','USD','USA',True),('ndx','Nasdaq-100 (QQQ ETF)','QQQ','USD','USA',True),
+ ('stoxx','STOXX Europe 600','^STOXX','EUR','EURO',False),('dax','DAX','^GDAXI','EUR','DEU',False),('omxh','OMX Helsinki 25','^OMXH25','EUR','FIN',False),
+ ('nifty','Nifty 50','^NSEI','INR','IND',False),('n225','Nikkei 225','^N225','JPY','JPN',False),('hsi','Hang Seng','^HSI','HKD','HKG',False),
+ ('csi','CSI 300 (ASHR ETF, USD)','ASHR','USD','CHN',True),('kospi','KOSPI','^KS11','KRW','KOR',False),('twii','Taiwan Weighted','^TWII','TWD','TWN',False),
+ ('bvsp','Brazil Bovespa','^BVSP','BRL','BRA',False),('vn','Vietnam (VNM ETF, USD)','VNM','USD','VNM',True),('jkse','Indonesia JCI','^JKSE','IDR','IDN',False),
+ ('eem','MSCI Emerging Markets (EEM ETF)','EEM','USD','OEMDC',True)]
+FXPAIR={'USD':'EURUSD=X','INR':'EURINR=X','JPY':'EURJPY=X','HKD':'EURHKD=X','KRW':'EURKRW=X','TWD':'EURTWD=X','BRL':'EURBRL=X','IDR':'EURIDR=X','GBP':'EURGBP=X','CNY':'EURCNY=X'}
+LOOK={'m1':30,'m3':91,'y1':365,'y3':1095}
+CACHE_H=20; GDP_DAYS=30
+MOVE=15.0; FX_TOL=1.5; Y_MIN,Y_MAX=-1.0,30.0; STALE_D=5; STALE_M=75; X_TOL=0.15   # checks (RULES.md 14)
+FRED="https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
+ECB_IRS="https://data-api.ecb.europa.eu/service/data/IRS/M.{}.L.L40.CI.0000.EUR.N.Z?lastNObservations=3&format=csvdata"
+BBK="https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.{}.R.A.A._Z._Z.A?lastNObservations=5"
+MOF="https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv"
+IMF="https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH"
+ECB_FX="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+# country, currency, (2y source, id), (10y source, id), cross-check for 10y
+BONDS=[('Germany','EUR',('bbk','R02XX'),('bbk','R10XX'),('ecb','DE')),('Finland','EUR',None,('ecb','FI'),('fred','IRLTLT01FIM156N')),
+ ('France','EUR',None,('ecb','FR'),('fred','IRLTLT01FRM156N')),('Italy','EUR',None,('ecb','IT'),('fred','IRLTLT01ITM156N')),('Spain','EUR',None,('ecb','ES'),('fred','IRLTLT01ESM156N')),
+ ('US','USD',('fred','DGS2'),('fred','DGS10'),('yahoo','^TNX')),('UK','GBP',None,('fred','IRLTLT01GBM156N'),None),('Japan','JPY',('mof','2Y'),('mof','10Y'),None),
+ ('India','INR',None,('fred','INDIRLTLT01STM'),None),('China','CNY',None,None,None)]
+MONTHLY={'ecb','fred_m'}
+
+def ret(s,days,t=None):
+    s=s.dropna(); t=t or s.index[-1]; b=s[s.index<=t-pd.Timedelta(days=days)]
+    return round((float(s.iloc[-1])/float(b.iloc[-1])-1)*100,2) if len(b) else None
+def index_row(px,eurx=None,today=None):
+    """Returns in local currency and in EUR (eurx = local units per EUR, e.g. EURUSD), currency effect, checks."""
+    px=px.dropna(); px=px[px>0]
+    if len(px)<2: return {'warn':'no price data'}
+    r={k:ret(px,d) for k,d in LOOK.items()}; r['d1']=round((float(px.iloc[-1])/float(px.iloc[-2])-1)*100,2); r['date']=str(px.index[-1].date()); r['last']=float(px.iloc[-1])
+    if eurx is not None and len(eurx.dropna()):
+        e=(px/eurx.reindex(px.index,method='ffill')).dropna()   # price in EUR
+        for k,d in LOOK.items():
+            r['eur_'+k]=ret(e,d); r['fx_'+k]=round(r['eur_'+k]-r[k],2) if r['eur_'+k] is not None and r[k] is not None else None
+    elif eurx is None:
+        for k in LOOK: r['eur_'+k]=r[k]; r['fx_'+k]=0.0
+    w=[]
+    if abs(r['d1'])>MOVE: w.append(f"1-day move {r['d1']:+.1f}% over {MOVE:g}%")
+    if today and (pd.Timestamp(today)-px.index[-1]).days>STALE_D: w.append(f"last price {r['date']} (over {STALE_D} days old)")
+    r['warn']='; '.join(w) or None
+    return r
+def bond_check(v,date,monthly,today,ref=None,ref_tol=X_TOL):
+    """None if a yield may be published, else the reason."""
+    if v is None or v!=v: return 'missing'
+    if not Y_MIN<=v<=Y_MAX: return f"{v:.2f}% outside {Y_MIN:g}% to {Y_MAX:g}%"
+    age=(pd.Timestamp(today)-pd.Timestamp(date)).days
+    if monthly: age-=30   # a monthly value dated the 1st covers the whole month
+    if age>(STALE_M if monthly else STALE_D): return f"value from {str(date)[:10]} too old"
+    if ref is not None and abs(v-ref)>ref_tol: return f"{v:.2f}% vs {ref:.2f}% in the second source"
+    return None
+
+def _csv(text):
+    return pd.read_csv(io.StringIO(text))
+def fred(id_,get):
+    d=_csv(get(FRED.format(id_))); d.columns=['date','v']; d['v']=pd.to_numeric(d['v'],errors='coerce'); d=d.dropna()
+    return float(d['v'].iloc[-1]),str(d['date'].iloc[-1])
+def ecb_irs(c,get):
+    d=_csv(get(ECB_IRS.format(c))); return float(d['OBS_VALUE'].iloc[-1]),str(d['TIME_PERIOD'].iloc[-1])+'-01'
+def bbk(code,get):
+    lines=[l for l in get(BBK.format(code)).splitlines() if l.startswith('BBK:BBSIS')]
+    p=lines[-1].split(';'); return float(p[17]),p[16]
+def mof(tenor,get):
+    lines=get(MOF).splitlines(); hdr=lines[1].split(','); last=[l for l in lines[2:] if l[:4].isdigit()][-1].split(',')   # data rows start with the year; footer notes skipped
+    y,m,d=last[0].split('/'); return float(last[hdr.index(tenor)]),f"{y}-{int(m):02d}-{int(d):02d}"
+
+def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
+    import requests
+    def _get(u):
+        for k in range(2):
+            try: return requests.get(u,timeout=40,headers={'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}).text
+            except requests.RequestException:
+                if k: raise
+                time.sleep(5)
+    get=get or _get
+    _unused=(lambda u: requests.get(u,timeout=25,headers={'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}).text)
+    if hist is None:
+        import yfinance as yf
+        def hist(tk):
+            d=yf.download(tk,period='4y',auto_adjust=True,group_by='ticker',progress=False,threads=True)
+            return {s:d[s]['Close'] for s in tk if s in d.columns.get_level_values(0) and len(d[s]['Close'].dropna())}
+    today=dt.datetime.fromisoformat(now).date()
+    H=hist([i[2] for i in INDEXES]+list(FXPAIR.values())+['^TNX'])
+    ecb={}
+    try:
+        import re; ecb={c:float(v) for c,v in re.findall(r"currency='([A-Z]{3})' rate='([\d.]+)'",get(ECB_FX))}
+    except Exception as ex: log(f"world: ECB FX failed ({type(ex).__name__})")
+    fxw={}   # FX checks: Yahoo last vs ECB reference within FX_TOL
+    for cur,p in FXPAIR.items():
+        if p in H and cur in ecb:
+            gap=abs(float(H[p].dropna().iloc[-1])/ecb[cur]-1)*100
+            if gap>FX_TOL: fxw[cur]=f"Yahoo {p} {gap:.1f}% from ECB"
+    gdp=old.get('gdp') or {}
+    if not gdp.get('at') or (now and (dt.datetime.fromisoformat(now)-dt.datetime.fromisoformat(gdp['at'])).days>=GDP_DAYS):
+        try:
+            V=json.loads(get(IMF))['values']['NGDP_RPCH']; y=today.year
+            gdp={'at':now,'year':y,'v':{c:[V.get(c,{}).get(str(y)),V.get(c,{}).get(str(y+1))] for c in {i[4] for i in INDEXES}}}
+        except Exception as ex: log(f"world: IMF failed ({type(ex).__name__}); keeping the cached forecast")
+    if get_pe is None:
+        def get_pe(t):
+            import yfinance as yf; return yf.Ticker(t).info.get('trailingPE')
+    pe={}
+    for i in INDEXES:
+        if i[5]:
+            try: pe[i[0]]=get_pe(i[2])
+            except Exception: pass
+    oldi={r['id']:r for r in (old.get('indexes') or {}).get('rows') or []}; rows=[]
+    for id_,name,tk,cur,imf,etf in INDEXES:
+        eurx=None if cur=='EUR' else H.get(FXPAIR[cur])
+        r=index_row(H[tk],eurx,today) if tk in H else {'warn':'no price data'}
+        if cur!='EUR' and cur in fxw:
+            r={k:v for k,v in r.items() if not k.startswith(('eur_','fx_'))}; r['warn']='; '.join(x for x in (r.get('warn'),fxw[cur]) if x)
+        if cur!='EUR' and eurx is None and 'warn' in r and r.get('m1') is not None: r={k:v for k,v in r.items() if not k.startswith(('eur_','fx_'))}
+        g=(gdp.get('v') or {}).get(imf) or [None,None]
+        base={'id':id_,'item':name,'ticker':tk,'currency':cur,'pe':round(pe[id_],1) if pe.get(id_) else None,'gdp_y':g[0],'gdp_y1':g[1]}
+        if r.get('warn') and r.get('m1') is None or (r.get('warn') and 'move' in r['warn']) or (r.get('warn') and 'old' in r['warn']):
+            o=oldi.get(id_); rows.append({**(o or base),**{k:base[k] for k in ('gdp_y','gdp_y1','pe')},'warn':r['warn'],'held':True}); continue
+        rows.append({**base,**r,'at':now})
+    # bonds
+    def val(src):
+        k,i=src
+        if k=='bbk': return (*bbk(i,get),False)
+        if k=='mof': return (*mof(i,get),False)
+        if k=='ecb': return (*ecb_irs(i,get),True)
+        if k=='fred': v,d=fred(i,get); return v,d,not i.startswith('DGS')
+        if k=='yahoo': s=H[i].dropna(); return float(s.iloc[-1]),str(s.index[-1].date()),False
+    oldb={r['id']:r for r in (old.get('bonds') or {}).get('rows') or []}; brows=[]
+    de10m=None
+    try: de10m=ecb_irs('DE',get)
+    except Exception: pass
+    for c,cur,s2,s10,x in BONDS:
+        r={'id':c,'item':c,'currency':cur}
+        for tn,src in (('y2',s2),('y10',s10)):
+            if not src: r[tn]=None; continue
+            try: v,d,mo=val(src)
+            except Exception as ex: v,d,mo=None,None,False; log(f"world: {c} {tn} failed ({type(ex).__name__})")
+            ref=None
+            if tn=='y10' and x:
+                try:
+                    rv,rd,rm=val(x)
+                    if rm==mo and (not mo or rd[:7]==str(d)[:7]): ref=rv   # compare like with like (same frequency, same month)
+                except Exception: pass
+            why=bond_check(v,d,mo,today,ref) if d else 'fetch failed'
+            if why:
+                o=(oldb.get(c) or {}); r[tn]=o.get(tn); r[tn+'_date']=o.get(tn+'_date'); r[tn+'_freq']=o.get(tn+'_freq'); r[tn+'_warn']=why
+            else: r[tn]=round(v,3); r[tn+'_date']=str(d)[:10]; r[tn+'_freq']='monthly' if mo else 'daily'; r[tn+'_x']=bool(ref is not None)
+        fx=0.0 if cur=='EUR' else (ret(1/H[FXPAIR[cur]],365) if FXPAIR.get(cur) in H and cur not in fxw else None)
+        r['fx_y1']=fx; r['eur_rough']=round(r['y10']+fx,2) if r.get('y10') is not None and fx is not None else None
+        brows.append(r)
+    de={r['id']:r for r in brows}.get('Germany',{})
+    for r in brows:
+        for tn in ('y2','y10'):
+            ref=de.get(tn)
+            if tn=='y10' and r.get('y10_freq')=='monthly' and de10m: ref=de10m[0]   # monthly vs monthly Bund
+            r[tn+'_spread']=round((r[tn]-ref)*100) if r.get(tn) is not None and ref is not None and r['id']!='Germany' else None
+    return {'indexes':{'updated':now,'rows':rows},'bonds':{'updated':now,'rows':brows},'gdp':gdp,'fx_warn':fxw}
+
+if __name__=='__main__':
+    from common import log
+    t0=time.time()
+    try: old=json.load(open(OUT))
+    except Exception: old={}
+    now=dt.datetime.now(dt.timezone.utc)
+    u=(old.get('indexes') or {}).get('updated')
+    if u and (now-dt.datetime.fromisoformat(u)).total_seconds()<CACHE_H*3600 and os.environ.get('FORCE_WORLD')!='1':
+        log(f"world: cached ({u})"); raise SystemExit
+    try:
+        W=fetch(old,now.isoformat(timespec='minutes'),log=log); json.dump(W,open(OUT,'w'),indent=0)
+        held=[r['item'] for r in W['indexes']['rows'] if r.get('held')]+[f"{r['id']} {t}" for r in W['bonds']['rows'] for t in ('y2','y10') if r.get(t+'_warn')]
+        log(f"world: {len(W['indexes']['rows'])} indexes, {len(W['bonds']['rows'])} bond rows, held back: {held or 'none'}, {time.time()-t0:.0f}s")
+    except Exception as ex: log(f"world failed: {type(ex).__name__}: {ex}")

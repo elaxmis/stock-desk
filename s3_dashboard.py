@@ -9,6 +9,7 @@ import analysts as AN
 import screens_view as SV
 import markets_view as MV
 import dividends_view as DV
+import world_view as WV
 import screens as SC
 import india as INM
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
@@ -19,6 +20,7 @@ AV=AN.load(ROOT)   # analyst consensus, display only (analysts.py)
 DIV=json.load(open(f"{ROOT}/data/dividends.json")) if os.path.exists(f"{ROOT}/data/dividends.json") else {}   # dividends.py (weekly, display only)
 try: UNI_US,UNI_IN=SC.us_universe(),SC.in_universe()
 except Exception: UNI_US,UNI_IN=[],[]
+WLD=json.load(open(f"{ROOT}/data/world.json")) if os.path.exists(f"{ROOT}/data/world.json") else {}   # world.py (daily, display only)
 MKT=json.load(open(f"{ROOT}/data/markets.json")) if os.path.exists(f"{ROOT}/data/markets.json") else {}   # markets.py (display only)
 SCR=json.load(open(f"{ROOT}/data/screens.json")) if os.path.exists(f"{ROOT}/data/screens.json") else {}   # screens.py (display only)
 RI,RCI,BTI=IV.load(ROOT)   # India (RULES.md 10): in_analyze.py, recovery.py --market IN, backtest/india_bt.py
@@ -125,7 +127,7 @@ def build(guest):
     p=_build(guest); i,j=p.index('<!--US-START-->'),p.index('<!--US-END-->')
     in_held={INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})}
     india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"),an=AV,
-                    screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse)+[('dv','Dividends',DV.tab(DIV,UNI_IN,'IN',guest,in_held,table,disp=INM.nse)),('mf','Metals & FX',MV.render(MKT,table))])
+                    screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse)+[('dv','Dividends',DV.tab(DIV,UNI_IN,'IN',guest,in_held,table,disp=INM.nse)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table))])
     p=p[:i]+IV.market_switch(p[i+len('<!--US-START-->'):j],india)+p[j+len('<!--US-END-->'):]
     p=p.replace('</body>',"<script>"+TABLES_JS+"</script></body>",1)   # sort + filter for every data table
     return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+FILTER_CSS+'</style></head>',1)
@@ -178,7 +180,7 @@ def _build(guest):
 <h2>Candidates per rule</h2>{table(rc,['rule','today','last_5_sessions','per_week_last_20'],['rule','today','last 5 sessions','per week (last 20 sessions)'])}<div class=note>A = baseline strict rules; B mild dip; C medium dip; D = B or C; _rsi2 / _rsi14 = with the oversold filter. Live: {e(SZ['entry_rule'])}.</div>
 {hold_html}
 <h2>Watchlist</h2>{table(watch,wcol,[{'hi52':'52-wk high','lo52':'52-wk low','below_hi_pct':'% below high','above_lo_pct':'% above low'}.get(c,c) for c in wcol])}{alerts_html}"""
-    swing+=SV.summary(SCR,AV,guest,{'US':HOLD,'IN':{INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})}},table,{'IN':INM.nse})+MV.summary_line(MKT,SV._go_tab('m_us','t_mf','Open Metals & FX tab'))+DV.summary_line(DIV,UNI_US,UNI_IN,guest,HOLD,{INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})},SV._go_tab('m_us','t_dv','Open Dividends tab'))   # top 5 per screen + metals/FX line, near the bottom
+    swing+=SV.summary(SCR,AV,guest,{'US':HOLD,'IN':{INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})}},table,{'IN':INM.nse})+MV.summary_line(MKT,SV._go_tab('m_us','t_mf','Open Metals & FX tab'))+WV.summary_line(WLD,SV._go_tab('m_us','t_wm','Open World markets tab'))+DV.summary_line(DIV,UNI_US,UNI_IN,guest,HOLD,{INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})},SV._go_tab('m_us','t_dv','Open Dividends tab'))   # top 5 per screen + metals/FX line, near the bottom
     lt=""   # guest: no Long-term tab at all (owner, 9 Dec 2026)
     if not guest:
         lr=[dict(h,analysts=AN.cell(AV,h['ticker'])) for h in R.get('long_term',{}).values()]
@@ -209,7 +211,7 @@ def _build(guest):
 <h2>Run stats</h2><div class=note>Slot {e(R.get('slot',''))}. Prices updated for {DL['ok']} tickers, failed: {e(', '.join(DL['fail'][:30])) or 'none'}. Analysis {R['runtime_s']}s.</div>"""
     held=set(R['holdings'])|set(R.get('long_term',{}))
     rcv=RC.render(RCV,guest,held,lambda h:GV.safe_text(h,R['holdings'],R.get('long_term',{}),name),an=AV)
-    tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv)]+SV.tabs(SCR.get('US'),AV,'US',guest,held,table)+[('dv','Dividends',DV.tab(DIV,UNI_US,'US',guest,held,table)),('mf','Metals & FX',MV.render(MKT,table)),('bt','Backtest',btab),('mk','Market',market)]
+    tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv)]+SV.tabs(SCR.get('US'),AV,'US',guest,held,table)+[('dv','Dividends',DV.tab(DIV,UNI_US,'US',guest,held,table)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('bt','Backtest',btab),('mk','Market',market)]
     radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}><label for=t_{k}>{n}</label>" for i,(k,n,_) in enumerate(tabs))
     panes="".join(f"<section class=pane id=p_{k}>{c}</section>" for k,_,c in tabs)
     css_show=" ".join(f"#t_{k}:checked~#p_{k}{{display:block}}" for k,_,_ in tabs)
