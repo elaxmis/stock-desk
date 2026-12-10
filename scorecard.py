@@ -45,7 +45,7 @@ def fmtv(k,v):
 def reason(k,v,s,c=None,note=None,market=None,sector=None):
     """One line: 'ROIC 3y avg 22.0% (≥ 20.0%) → 5/5'."""
     lab=LABEL.get(k,k)
-    if note and v is None: return f"{lab}: N/A ({note})"
+    if note and v is None: return f"{lab}: {note}" if note.startswith('n/m') else f"{lab}: N/A ({note})"
     if v is None: return f"{lab}: N/A"
     b=bandspec(k,c,market,sector); hit=next(((bd,sc) for bd,sc in b['bands'] if (b['dir']=='higher' and v>=bd) or (b['dir']=='lower' and v<=bd)),None)
     th='' if hit is None or abs(hit[0])>=999 else f" ({'≥' if b['dir']=='higher' else '≤'} {fmtv(k,hit[0])})"
@@ -66,6 +66,8 @@ def score(m,market,financial=False,notes=None,c=None,sector=None):
     for a,ks in areas.items():
         sc=[]
         for k in ks:
+            if m.get(k) is None and str(notes.get(k,'')).startswith('n/m'):   # not meaningful: not scored and not counted as missing
+                why.append(f"{a.replace('_',' ')}: "+reason(k,None,None,c,notes[k])); continue
             s=band(k,m.get(k),c,market,sector); n+=1; miss+=s is None
             why.append(f"{a.replace('_',' ')}: "+reason(k,m.get(k),s,c,notes.get(k),market,sector))
             if s is not None: sc.append(s)
@@ -82,6 +84,7 @@ def score(m,market,financial=False,notes=None,c=None,sector=None):
     verdict=None if total is None else next(v for t,v in c['verdicts'] if total>=t)
     if highs>=2: verdict='Avoid'; why.append('two high-severity red flags → Avoid regardless of score')
     inc=n>0 and miss/n>c['incomplete_missing_share']
+    if n and miss/n>c.get('no_grade_missing_share',0.5) and highs<2: verdict='Incomplete'   # mostly N/A: no grade (two high flags still say Avoid)
     return {'score':None if total is None else round(total,1),'verdict':verdict,'incomplete':inc,'areas':pts,'missing':f"{miss}/{n}",
             'flags':[f['key'] for f in flags if f['penalty']],'notes':[f['key'] for f in flags if not f['penalty']],'high':highs,'why':why}
 
@@ -144,6 +147,22 @@ def debt_at(fc,e):
     bs=(fc or {}).get('bs') or {}; cs=set(E.DEBT_TOTAL)|set(E._flat(E.DEBT_PAIRS))|set(E.DEBT_SHORT)
     recent=any(0<=(D(e)-D(x[0])).days<=400 and x[1] for c in cs for x in bs.get(c) or [])
     return (None if recent else 0.0),b.get('cash')
+IC_FLOOR=0.05   # invested capital (debt + equity − cash) at or under 5% of revenue: ROIC is n/m (a near-zero denominator gives meaningless %)
+NM='n/m'
+def roic_measures(m,notes,rv,trend=True):
+    """ROIC 3y avg, persistence and trend from yearly ROIC values (oldest first; NM = tiny/negative invested capital).
+    Any n/m year in a window makes that measure n/m (not scored, area rescaled)."""
+    nm='n/m: invested capital ≤ 5% of revenue or negative'
+    if len(rv)>=3:
+        if NM in rv[-3:]: notes['roic_3y']=nm
+        else: m['roic_3y']=_mean(rv[-3:])
+    if len(rv)>=4:
+        w=rv[-5:]
+        if NM in w: notes['roic_persistence']=nm
+        else: m['roic_persistence']=sum(x>=0.12 for x in w)/len(w)
+    if trend and len(rv)>=6:
+        if NM in rv[-6:]: notes['roic_trend']=nm
+        else: m['roic_trend']=_mean(rv[-3:])-_mean(rv[-6:-3])
 def us_measures(fc,info,row,events,financial,today):
     """Measures from SEC filings (+ Yahoo price data already cross-checked in row). Returns (m, notes)."""
     import edgar_facts as E
@@ -178,12 +197,9 @@ def us_measures(fc,info,row,events,financial,today):
             if x is None or q is None or dbt is None or csh is None: continue
             pt,tx=g(PT,e),g(TX,e); t=min(0.35,max(0.0,tx/pt)) if pt and pt>0 and tx is not None else 0.21
             ic=b['debt']+q-b['cash']
-            if ic>0: roic[e]=x*(1-t)/ic
-        rv=[roic[e] for e in sorted(roic)]
-        if not debt_ok: notes['roic_3y']=notes['roic_trend']=notes['roic_persistence']='held: SEC debt check differs'; rv=[]
-        m['roic_3y']=_mean(rv[-3:]) if len(rv)>=3 else None
-        m['roic_trend']=_mean(rv[-3:])-_mean(rv[-6:-3]) if len(rv)>=6 else None
-        m['roic_persistence']=sum(x>=0.12 for x in rv[-5:])/len(rv[-5:]) if len(rv)>=4 else None
+            roic[e]=x*(1-t)/ic if ic>IC_FLOOR*abs(g(R,e) or 0) and ic>0 else NM   # tiny or negative invested capital: n/m
+        if not debt_ok: notes['roic_3y']=notes['roic_trend']=notes['roic_persistence']='held: SEC debt check differs'
+        else: roic_measures(m,notes,[roic[e] for e in sorted(roic)])
     roe=[]
     for a,b in zip(ends,ends[1:]):
         qa,qb,n=eq(a),eq(b),g(NI,b)
@@ -290,11 +306,10 @@ def in_measures(st,info,row,financial,pledge=None):
     for e in ends:
         x,q,d,c=S('ebit',e),S('equity',e),S('debt',e) or 0,S('cash',e) or 0
         pt,tx=S('pretax',e),S('tax',e); t=min(0.35,max(0.0,tx/pt)) if pt and pt>0 and tx is not None else 0.25
-        if x is not None and q is not None and d+q-c>0: roic.append(x*(1-t)/(d+q-c))
+        if x is not None and q is not None: roic.append(x*(1-t)/(d+q-c) if d+q-c>IC_FLOOR*abs(R.get(e) or 0) and d+q-c>0 else NM)
     if len(roe)>=3 and None not in roe[-3:]: m['roe_3y']=_mean(roe[-3:])
     if not financial:
-        if len(roic)>=3: m['roic_3y']=_mean(roic[-3:])
-        if len(roic)>=4: m['roic_persistence']=sum(x>=0.12 for x in roic)/len(roic)
+        roic_measures(m,notes,roic,trend=False)
     x=S('ebit',last); m['op_margin']=_div(x,R[last])
     q=S('equity',last); m['equity_neg']=None if q is None else int(q<0)
     fx=not (i.get('financialCurrency') and i.get('currency') and i['financialCurrency']!=i['currency']); mc=row.get('mcap') if fx else None

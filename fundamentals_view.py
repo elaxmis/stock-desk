@@ -27,7 +27,7 @@ def _sc(r):
     s=r.get('sc') or {}
     if not s: return {'sc_s':None,'verdict_s':None,'flags_s':None,'areas_s':None,'why_h':None}
     v=s.get('verdict') or '–'
-    if s.get('incomplete'): v=f"Incomplete ({v})"
+    if s.get('incomplete') and v!='Incomplete': v=f"Incomplete ({v})"
     ar=' · '.join(f"{lab} {s['areas'][a]:.0f}/{w}" for a,lab,w in AREAS if (s.get('areas') or {}).get(a) is not None)
     grp=[]; cur=None   # one heading per area instead of a prefix on every line
     for w in s.get('why') or []:

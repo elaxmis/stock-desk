@@ -88,6 +88,7 @@ red_flags:   # all conditions must hold; penalty in points; two 'high' flags -> 
   - {key: high_leverage,   when: [[equity_neg, '==', 0], [nd_ebitda, '>', 3]], penalty: 0,  severity: info,   text: 'net debt / EBITDA over 3 (already scored in financial health)'}   # info only: not in any spec, avoids double counting
 verdicts: [[80, Strong], [65, Good], [50, Watchlist], [0, Avoid]]
 incomplete_missing_share: 0.25
+no_grade_missing_share: 0.5   # over half N/A: verdict is plain 'Incomplete' (no grade)
 bounds:   # sanity range per measure; outside = not scored, shown –⚠ (never published)
   rev_cagr_5y: [-0.9, 3]
   eps_cagr_5y: [-1, 5]   # -1 = loss in the latest year
