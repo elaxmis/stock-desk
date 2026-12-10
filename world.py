@@ -1,6 +1,6 @@
 """World markets tab data (display only; never used by the rules or alerts). RULES.md 14.
 Free, no keys: Yahoo via yfinance (indexes/ETFs, FX, ^TNX), ECB (reference FX rates, IRS monthly 10-year yields),
-Bundesbank (German 2/10-year daily), Japan MoF (JGB 2/10-year daily), FRED fredgraph.csv (US daily, OECD monthly),
+Bundesbank (German 2/10-year daily), Japan MoF (JGB 2/10-year daily), US Treasury (US 2/10-year daily), Bank of England (UK 10-year daily), OECD SDMX (India 10-year monthly, euro cross-checks),
 IMF DataMapper (NGDP_RPCH, monthly cache). Daily cache: refetched when over 20 h old. Writes data/world.json."""
 import datetime as dt, io, json, os, time
 import pandas as pd
@@ -16,7 +16,10 @@ FXPAIR={'USD':'EURUSD=X','INR':'EURINR=X','JPY':'EURJPY=X','HKD':'EURHKD=X','KRW
 LOOK={'m1':30,'m3':91,'y1':365,'y3':1095}
 CACHE_H=20; GDP_DAYS=30
 MOVE=15.0; FX_TOL=1.5; Y_MIN,Y_MAX=-1.0,30.0; STALE_D=5; STALE_M=75; X_TOL=0.15   # checks (RULES.md 14)
-FRED="https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
+BOE="https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom={d}&Dateto=now&SeriesCodes={s}&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N"
+OECD="https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/{c}.M.IRLT.PA.....?startPeriod={d}&format=csvfilewithlabels"
+X_TOL_DM=0.6   # daily value vs the latest monthly average (UK BoE vs OECD): loose, months move
+RETRY_H=2      # held-back values are retried after 2 hours instead of waiting for the 20-hour cache
 ECB_IRS="https://data-api.ecb.europa.eu/service/data/IRS/M.{}.L.L40.CI.0000.EUR.N.Z?lastNObservations=3&format=csvdata"
 BBK="https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.{}.R.A.A._Z._Z.A?lastNObservations=5"
 UST="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv"
@@ -24,11 +27,11 @@ MOF="https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.cs
 IMF="https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH"
 ECB_FX="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 # country, currency, (2y source, id), (10y source, id), cross-check for 10y
-BONDS=[('Germany','EUR',('bbk','R02XX'),('bbk','R10XX'),('ecb','DE')),('Finland','EUR',None,('ecb','FI'),('fred','IRLTLT01FIM156N')),
- ('France','EUR',None,('ecb','FR'),('fred','IRLTLT01FRM156N')),('Italy','EUR',None,('ecb','IT'),('fred','IRLTLT01ITM156N')),('Spain','EUR',None,('ecb','ES'),('fred','IRLTLT01ESM156N')),
- ('US','USD',('ust','2 Yr'),('ust','10 Yr'),('yahoo','^TNX')),('UK','GBP',None,('fred','IRLTLT01GBM156N'),None),('Japan','JPY',('mof','2Y'),('mof','10Y'),None),
- ('India','INR',None,('fred','INDIRLTLT01STM'),None),('China','CNY',None,None,None)]
-MONTHLY={'ecb','fred_m'}
+BONDS=[('Germany','EUR',('bbk','R02XX'),('bbk','R10XX'),('ecb','DE')),('Finland','EUR',None,('ecb','FI'),('oecd','FIN')),
+ ('France','EUR',None,('ecb','FR'),('oecd','FRA')),('Italy','EUR',None,('ecb','IT'),('oecd','ITA')),('Spain','EUR',None,('ecb','ES'),('oecd','ESP')),
+ ('US','USD',('ust','2 Yr'),('ust','10 Yr'),('yahoo','^TNX')),('UK','GBP',None,('boe','IUDMNPY'),('oecd','GBR')),('Japan','JPY',('mof','2Y'),('mof','10Y'),None),
+ ('India','INR',None,('oecd','IND'),None),('China','CNY',None,None,None)]
+MONTHLY={'ecb','oecd'}   # FBIL (India daily G-sec) has no public API (reCAPTCHA web app), so India is OECD monthly
 
 def ret(s,days,t=None):
     s=s.dropna(); t=t or s.index[-1]; b=s[s.index<=t-pd.Timedelta(days=days)]
@@ -61,9 +64,14 @@ def bond_check(v,date,monthly,today,ref=None,ref_tol=X_TOL):
 
 def _csv(text):
     return pd.read_csv(io.StringIO(text))
-def fred(id_,get):
-    d=_csv(get(FRED.format(id_))); d.columns=['date','v']; d['v']=pd.to_numeric(d['v'],errors='coerce'); d=d.dropna()
-    return float(d['v'].iloc[-1]),str(d['date'].iloc[-1])
+def boe(code,get,today=None):
+    """Bank of England IADB CSV (DATE,code rows like '07 Dec 2026,5.1136'); last 30 days requested."""
+    t=today or dt.date.today(); d=_csv(get(BOE.format(d=(t-dt.timedelta(days=30)).strftime('%d/%b/%Y'),s=code)))
+    d=d.dropna(); last=d.iloc[-1]; return float(last.iloc[1]),str(pd.to_datetime(last.iloc[0],format='%d %b %Y').date())
+def oecd(c,get,today=None):
+    """OECD SDMX monthly long-term (10-year) government bond yield, dated the 1st of the month."""
+    t=today or dt.date.today(); d=_csv(get(OECD.format(c=c,d=f"{t.year-1}-{t.month:02d}"))).dropna(subset=['OBS_VALUE']).sort_values('TIME_PERIOD')
+    return float(d['OBS_VALUE'].iloc[-1]),str(d['TIME_PERIOD'].iloc[-1])+'-01'
 def ecb_irs(c,get):
     d=_csv(get(ECB_IRS.format(c))); return float(d['OBS_VALUE'].iloc[-1]),str(d['TIME_PERIOD'].iloc[-1])+'-01'
 def bbk(code,get):
@@ -78,7 +86,7 @@ def mof(tenor,get):
 
 def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
     import requests
-    down=set()   # hosts that timed out this run are skipped (FRED often hangs from GitHub runners: 700 s on 10 Dec)
+    down=set()   # hosts that timed out this run are skipped (FRED hung 700 s from GitHub runners on 10 Dec; no FRED calls remain)
     def _get(u):
         host=u.split('/')[2]
         if host in down: raise TimeoutError(host+' skipped after a timeout')
@@ -135,7 +143,8 @@ def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
         if k=='mof': return (*mof(i,get),False)
         if k=='ust': return (*ust(i,get,today.year),False)
         if k=='ecb': return (*ecb_irs(i,get),True)
-        if k=='fred': v,d=fred(i,get); return v,d,not i.startswith('DGS')
+        if k=='boe': return (*boe(i,get,today),False)
+        if k=='oecd': return (*oecd(i,get,today),True)
         if k=='yahoo': s=H[i].dropna(); return float(s.iloc[-1]),str(s.index[-1].date()),False
     oldb={r['id']:r for r in (old.get('bonds') or {}).get('rows') or []}; brows=[]
     de10m=None
@@ -147,13 +156,14 @@ def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
             if not src: r[tn]=None; continue
             try: v,d,mo=val(src)
             except Exception as ex: v,d,mo=None,None,False; log(f"world: {c} {tn} failed ({type(ex).__name__})")
-            ref=None
+            ref=None; tol=X_TOL
             if tn=='y10' and x:
                 try:
                     rv,rd,rm=val(x)
                     if rm==mo and (not mo or rd[:7]==str(d)[:7]): ref=rv   # compare like with like (same frequency, same month)
+                    elif rm and not mo and (pd.Timestamp(today)-pd.Timestamp(rd)).days<=STALE_M: ref=rv; tol=X_TOL_DM   # daily vs latest monthly: loose
                 except Exception: pass
-            why=bond_check(v,d,mo,today,ref) if d else 'fetch failed'
+            why=bond_check(v,d,mo,today,ref,tol) if d else 'fetch failed'
             if why:
                 o=(oldb.get(c) or {}); r[tn]=o.get(tn); r[tn+'_date']=o.get(tn+'_date'); r[tn+'_freq']=o.get(tn+'_freq'); r[tn+'_warn']=why
             else: r[tn]=round(v,3); r[tn+'_date']=str(d)[:10]; r[tn+'_freq']='monthly' if mo else 'daily'; r[tn+'_x']=bool(ref is not None)
@@ -175,7 +185,9 @@ if __name__=='__main__':
     except Exception: old={}
     now=dt.datetime.now(dt.timezone.utc)
     u=(old.get('indexes') or {}).get('updated')
-    if u and (now-dt.datetime.fromisoformat(u)).total_seconds()<CACHE_H*3600 and os.environ.get('FORCE_WORLD')!='1':
+    held=any(r.get('held') for r in (old.get('indexes') or {}).get('rows') or [])+any(r.get(t+'_warn') for r in (old.get('bonds') or {}).get('rows') or [] for t in ('y2','y10'))
+    age=(now-dt.datetime.fromisoformat(u)).total_seconds() if u else None
+    if age is not None and age<(RETRY_H if held else CACHE_H)*3600 and os.environ.get('FORCE_WORLD')!='1':
         log(f"world: cached ({u})"); raise SystemExit
     try:
         W=fetch(old,now.isoformat(timespec='minutes'),log=log); json.dump(W,open(OUT,'w'),indent=0)

@@ -32,6 +32,22 @@ def stamp(T,name):
         if r.get('warn'): s+=f" · <b>{e(r['item'])}</b> not updated: {e(r['warn'])}"+(f"; showing the last good value from {e(hel(r.get('at')) or '?')} (*)" if r.get('at') else '; no good value yet (–)')
     if st: s+=" · * = last good value, fetch failed this run: "+e(', '.join(f"{r['item']} ({hel(r['at'])})" for r in st))
     return s+"</div>"
+def pp(v): return None if v is None else f"{v:+.3f}pp"
+def euribor(T,table):
+    """Euribor block (RULES.md 12.2): rate with fixing date, 1-day / 1-month / 1-year change in percentage points; 3-month marked as the mortgage rate."""
+    if not T: return "<h3 id=mf_euribor>Euribor</h3><p class=note>No data yet. The next run fills this table.</p>"
+    rows=[]
+    for r in T.get('rows') or []:
+        x={'ticker':r['item'],'rate':f"{r['rate']:.3f}%" if r.get('rate') is not None else None,
+           'date':r.get('date'),'d1':pp(r.get('d1')),'m1':pp(r.get('m1')),'y1':pp(r.get('y1'))}
+        if r.get('warn'): x['ticker']+=' * ⚠' if r.get('rate') is not None else ' ⚠'
+        rows.append(x)
+    return (f"<h3 id=mf_euribor>Euribor</h3>{stamp(T,'Euribor')}"
+            +table(rows,['ticker','rate','date','d1','m1','y1'],['tenor','rate','fixing date','1 day','1 month','1 year'],nolink=True)
+            +"<div class=note>Daily Euribor from the Bank of Finland (Suomen Pankki), published with a 24-hour delay, so the newest fixing is usually 1-2 business days old. "
+             "Changes are in percentage points vs the last fixing on or before 1 / 30 / 365 days ago. Checked against euriborday.com (same date, within 0.02pp), 0-10% and a 1-day move under 0.3pp; "
+             "a value that fails is held back (last good value with * ⚠, or –). Finnish mortgages mostly reset on 12-month or 3-month Euribor plus the bank's margin. "
+             "Euribor® is administered by EMMI; shown here for personal, non-commercial information. Display only.</div>")
 def render(M,table):
     if not M: return "<h2>Metals &amp; FX</h2><p class=note>No data yet. The next run fills this tab.</p>"
     mt=M.get('metals'); fx=M.get('fx'); eu=M.get('eur'); cr=M.get('crypto')
@@ -54,6 +70,7 @@ def render(M,table):
             +"<div class=note>₹ per 1 unit (JPY per 100). CNY = USD/INR ÷ USD/CNY (Yahoo's CNY/INR pair has too little history).</div>"
             f"<h3>EUR (Finland)</h3>{stamp(eu,'EUR')}"
             +table(er,['ticker','inr']+CHG+['hi52','lo52','below_hi'],H('pair','rate',*CHH,'52-wk high','52-wk low','% vs 52-wk high'),nolink=True)
+            +euribor(M.get('euribor'),table)
             +f"<h3>Crypto</h3>{stamp(cr,'Crypto')}"
             +table(cc,['ticker','eur','usd','inr','mcap','vol24']+CHG+['below_ath'],H('coin','price €','price $','price ₹','market cap $','24h volume $',*CHH,'% vs all-time high'),nolink=True)
             +"<div class=note>Bitcoin plus the next 10 coins by market cap (CoinGecko), stablecoins and $1-pegged tokens left out. € and ₹ converted from USD with Yahoo EUR/USD and USD/INR. "

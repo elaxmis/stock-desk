@@ -1,0 +1,20 @@
+name: probe-sources
+# Checks from a GitHub runner that the free rate sources answer (Bank of England, OECD, Bank of Finland, euriborday.com). No secrets, no deploy.
+on:
+  pull_request:
+    paths: [euribor.py, world.py, probe_sources.py, .github/workflows/probe.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python probe_sources.py

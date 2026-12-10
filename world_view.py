@@ -27,8 +27,8 @@ def render(W,table):
             +table(ir,['ticker','tk','cur','m1','m3','y1','y3','eur_m1','eur_m3','eur_y1','eur_y3','fx_y1','pe','g0','g1'],
                    ['index','Yahoo ticker','ccy','1 m %','3 m %','1 yr %','3 yr %','€ 1 m %','€ 3 m %','€ 1 yr %','€ 3 yr %','currency effect 1 yr','P/E',f'GDP {y or ""} %',f'GDP {(y or 0)+1 if y else ""} %'],nolink=True)
             +f"<h3>Government bonds</h3><div class=note>{bwh} Updated {e(hel((W.get('bonds') or {}).get('updated')) or 'never')} (daily). Each yield shows d = daily or m = monthly and its date. "
-            "Sources: Bundesbank (Germany 2/10-yr daily), ECB long-term rates (euro countries 10-yr, monthly), US Treasury (US 2/10-yr daily), FRED (UK and India 10-yr OECD monthly), Japan Ministry of Finance (JGB 2/10-yr daily). "
-            "10-yr cross-checks: US Treasury vs Yahoo ^TNX, Germany daily vs ECB monthly not compared, euro countries ECB vs FRED (OECD). Spread vs the German Bund in basis points (monthly rows vs the monthly Bund). "
+            "Sources: Bundesbank (Germany 2/10-yr daily), ECB long-term rates (euro countries 10-yr, monthly), US Treasury (US 2/10-yr daily), Bank of England (UK 10-yr daily), OECD (India 10-yr monthly; FBIL daily G-sec data has no public API), Japan Ministry of Finance (JGB 2/10-yr daily). "
+            "10-yr cross-checks: US Treasury vs Yahoo ^TNX, Germany daily vs ECB monthly not compared, euro countries ECB vs OECD, UK BoE daily vs OECD monthly (within 0.6pp). Spread vs the German Bund in basis points (monthly rows vs the monthly Bund). "
             "<b>Rough EUR return</b> = 10-yr yield + the currency's 1-year move vs EUR (ignores price changes and hedging costs)."+(f" No free source: {e(miss)}." if miss else '')+"</div>"
             +table(br,['ticker','cur','y2','s2','y10','s10','fx','rough'],['country','ccy','2-yr yield','2-yr spread vs Bund (bp)','10-yr yield','10-yr spread vs Bund (bp)','currency 1 yr vs €','rough € return (10-yr)'],nolink=True))
 def summary_line(W,go):
