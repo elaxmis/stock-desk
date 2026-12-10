@@ -12,8 +12,8 @@ CONCEPTS={   # field: us-gaap concepts in priority order (a company may switch c
  'ni_common':['NetIncomeLossAvailableToCommonStockholdersBasic'],   # after preferred dividends (Yahoo's 'net income common')
  'op_income':['OperatingIncomeLoss'],
  'eps':['EarningsPerShareDiluted','EarningsPerShareBasic'],
- 'cfo':['NetCashProvidedByUsedInOperatingActivities'],
- 'capex':['PaymentsToAcquirePropertyPlantAndEquipment'],
+ 'cfo':['NetCashProvidedByUsedInOperatingActivities','NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'],
+ 'capex':['PaymentsToAcquirePropertyPlantAndEquipment','PaymentsToAcquireProductiveAssets','PaymentsForCapitalImprovements','PaymentsToAcquireOtherPropertyPlantAndEquipment'],
  'cash':['CashAndCashEquivalentsAtCarryingValue','CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'],
  'st_inv':['ShortTermInvestments','MarketableSecuritiesCurrent','AvailableForSaleSecuritiesDebtSecuritiesCurrent'],
  'debt_lt':['LongTermDebtNoncurrent','LongTermDebt'],
@@ -21,8 +21,22 @@ CONCEPTS={   # field: us-gaap concepts in priority order (a company may switch c
  'debt_st':['ShortTermBorrowings','CommercialPaper'],
  'equity':['StockholdersEquity','StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'],
  'leases':['OperatingLeaseLiability'],   # Yahoo's total debt includes lease liabilities
+ # scorecard (RULES.md 16): tag fallback lists, first tag in priority order wins per period
+ 'gross_profit':['GrossProfit'],
+ 'cost_rev':['CostOfRevenue','CostOfGoodsAndServicesSold','CostOfGoodsSold'],
+ 'pretax':['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest','IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments'],
+ 'tax':['IncomeTaxExpenseBenefit'],
+ 'interest':['InterestExpense','InterestExpenseNonoperating','InterestExpenseDebt'],
+ 'da':['DepreciationDepletionAndAmortization','DepreciationAmortizationAndAccretionNet','DepreciationAndAmortization'],
+ 'sbc':['ShareBasedCompensation','AllocatedShareBasedCompensationExpense'],
+ 'div':['PaymentsOfDividends','PaymentsOfDividendsCommonStock','PaymentsOfOrdinaryDividends'],
+ 'buyback':['PaymentsForRepurchaseOfCommonStock','PaymentsForRepurchaseOfEquity'],
+ 'issue':['ProceedsFromIssuanceOfCommonStock','ProceedsFromStockOptionsExercised'],
+ 'assets':['Assets'],'cur_assets':['AssetsCurrent'],'cur_liab':['LiabilitiesCurrent'],
+ 'receivables':['AccountsReceivableNetCurrent'],
 }
-INSTANT={'cash','st_inv','debt_lt','debt_cur','debt_st','equity','leases'}
+CACHE_V=3   # bump when CONCEPTS change: older cache files are re-downloaded (within the run budget)
+INSTANT={'cash','st_inv','debt_lt','debt_cur','debt_st','equity','leases','assets','cur_assets','cur_liab','receivables'}
 def D(s): return dt.date.fromisoformat(s)
 
 # balance-sheet concepts kept raw ({concept: [[end, val, filed]]}) so debt and cash can be rebuilt under several definitions
@@ -79,6 +93,11 @@ def compact(raw):
         if first: bs[c]=sorted(first.values())
     out['bs']=bs
     sh=(((raw.get('facts') or {}).get('dei') or {}).get('EntityCommonStockSharesOutstanding') or {}).get('units',{}).get('shares',[])
+    # diluted weighted shares as reported in EVERY filing: a 10-K restates prior years for splits, so year-on-year ratios taken
+    # within one filing are split-free and can be chained (share_ratio)
+    sd=((g.get('WeightedAverageNumberOfDilutedSharesOutstanding') or {}).get('units') or {}).get('shares',[])
+    out['shares_dil']=sorted({(r.get('start'),r['end'],r['filed']):[r.get('start'),r['end'],r['val'],r['filed'],r.get('accn','')] for r in sd if r.get('start')}.values(),key=lambda x:(x[3],x[1]))
+    out['v']=CACHE_V
     out['shares']=sorted({(r['end'],r['filed']):[None,r['end'],r['val'],r['filed'],r.get('form','')] for r in sh}.values(),key=lambda x:(x[3],x[1]))
     return out
 
@@ -135,7 +154,9 @@ def fetch_compact(tickers,cache_dir,max_age_days=7,log=print,session=None,budget
     for t in tickers:
         f=f"{cache_dir}/{t}.json.gz"
         if os.path.exists(f) and time.time()-os.path.getmtime(f)<max_age_days*86400:
-            out[t]=json.load(gzip.open(f,'rt')); continue
+            try: c=json.load(gzip.open(f,'rt'))
+            except Exception: c={}
+            if c.get('v')==CACHE_V or (budget is not None and n>=budget): out[t]=c; continue   # old version: re-download when budget allows
         if t not in ciks: continue
         if budget is not None and n>=budget: continue
         try:
@@ -152,7 +173,7 @@ def _at(bs,c,d,asof):
     for e,v,f in bs.get(c) or []:
         if e==d and (asof is None or f<=asof): return v
     return None
-def balance(fc,asof=None,max_gap_days=100):
+def balance(fc,asof=None,max_gap_days=100,on=None):
     """Debt and cash rebuilt from the filing under several definitions, on the latest balance-sheet date known by asof.
     Returns {'date', 'debt' (main: long-term incl. current + short-term borrowings, no operating leases), 'debt_opts' (every
     definition: with/without short-term borrowings, operating and finance leases), 'cash' (cash + short-term investments),
@@ -161,7 +182,7 @@ def balance(fc,asof=None,max_gap_days=100):
     if not bs: return None
     dates=[e for c in BS for e,v,f in bs.get(c) or [] if asof is None or f<=asof]
     if not dates: return None
-    d=max(dates); out={'date':d}
+    d=on if on else max(dates); out={'date':d}   # on: a given balance-sheet date (fiscal year end)
     g=lambda c: _at(bs,c,d,asof)
     def pick(spec):
         for x in spec:
@@ -198,4 +219,69 @@ def balance(fc,asof=None,max_gap_days=100):
         return False
     out['cash_complete']=out['cash'] is not None and not gone(STI+CASH_STI)
     out['debt_complete']=out.get('debt') is not None and not gone(DEBT_SHORT)
+    return out
+
+SUBS="https://data.sec.gov/submissions/CIK{:010d}.json"
+EVENT_FORMS={'NT 10-K','NT 10-Q','10-K/A','NT 10-K/A','NT 10-Q/A'}
+def events(sub,since):
+    """submissions JSON -> governance events filed on/after since (ISO date): [[date, kind]] with kind restatement (8-K item 4.02),
+    auditor_change (8-K item 4.01), late_filing (NT 10-K / NT 10-Q) or amended_10k (10-K/A)."""
+    r=((sub or {}).get('filings') or {}).get('recent') or {}; out=[]
+    for f,d,it in zip(r.get('form',[]),r.get('filingDate',[]),r.get('items',[]) or ['']*len(r.get('form',[]))):
+        if d<since: continue
+        items=set((it or '').split(','))
+        if f.startswith('8-K'):
+            if '4.02' in items: out.append([d,'restatement'])
+            if '4.01' in items: out.append([d,'auditor_change'])
+        elif f.startswith('NT 10-'): out.append([d,'late_filing'])
+        elif f=='10-K/A': out.append([d,'amended_10k'])
+    return sorted(out)
+def fetch_events(tickers,ciks,cache_dir,today,max_age_days=7,log=print,session=None,budget=None,years=3):
+    """Governance events per ticker from data.sec.gov submissions (one request per name, cached weekly as <T>.sub.json)."""
+    import requests
+    s=session or requests.Session(); out={}; n=0; bad={}
+    since=(today-dt.timedelta(days=365*years)).isoformat()
+    for t in tickers:
+        f=f"{cache_dir}/{t}.sub.json"
+        if os.path.exists(f) and time.time()-os.path.getmtime(f)<max_age_days*86400:
+            try: out[t]=[x for x in json.load(open(f)) if x[0]>=since]; continue
+            except Exception: pass
+        if t not in ciks or (budget is not None and n>=budget): continue
+        try:
+            time.sleep(0.13); n+=1
+            r=s.get(SUBS.format(ciks[t]),headers=SEC_UA,timeout=30)
+            if r.status_code!=200: bad[r.status_code]=bad.get(r.status_code,0)+1; continue
+            ev=events(r.json(),since); json.dump(ev,open(f,'w')); out[t]=ev
+        except Exception as ex: log(f"edgar events {t}: {type(ex).__name__}")
+    if bad: log(f"edgar: submissions refused {bad}")
+    return out
+
+EFTS="https://efts.sec.gov/LATEST/search-index"
+PHRASES={'going_concern':['substantial doubt about our ability to continue as a going concern',"substantial doubt about the Company's ability to continue as a going concern"],
+         'material_weakness':['identified a material weakness']}
+def fetch_fulltext(ciks,today,log=print,session=None,batch=100,months=15):
+    """SEC full-text search (efts, free): latest 10-K filings (last `months`) of these CIKs that contain each phrase.
+    Returns {kind: {cik(int): [file_date, accession]}} or None if the search failed. A handful of requests per run."""
+    import requests
+    s=session or requests.Session(); out={k:{} for k in PHRASES}
+    start=(today-dt.timedelta(days=31*months)).isoformat(); cl=sorted(set(ciks))
+    try:
+        for kind,phr in PHRASES.items():
+            for p in phr:
+                for i in range(0,len(cl),batch):
+                    frm=0
+                    while True:
+                        time.sleep(0.13)
+                        r=s.get(EFTS,params={'q':f'"{p}"','forms':'10-K','dateRange':'custom','startdt':start,'enddt':today.isoformat(),
+                                             'ciks':','.join(f"{c:010d}" for c in cl[i:i+batch]),'from':frm},headers=SEC_UA,timeout=30)
+                        r.raise_for_status(); h=r.json()['hits']
+                        for x in h['hits']:
+                            src=x['_source']
+                            for c in src.get('ciks') or []:
+                                c=int(c); old=out[kind].get(c)
+                                if old is None or src['file_date']>old[0]: out[kind][c]=[src['file_date'],src.get('adsh','')]
+                        frm+=len(h['hits'])
+                        if not h['hits'] or frm>=h['total']['value'] or frm>=1000: break
+    except Exception as ex:
+        log(f"edgar: full-text search failed ({type(ex).__name__})"); return None
     return out

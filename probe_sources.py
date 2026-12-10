@@ -22,6 +22,17 @@ for name,f in (('Nasdaq dividend calendar',lambda:len(XD.fetch_us(t,sleep=lambda
                ('SEC ticker map (www.sec.gov)',lambda:(lambda r:(r.status_code,len(r.content)))(requests.get(E.TICKERS,headers=E.SEC_UA,timeout=20)))):
     try: print(name,'ok',f())
     except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__,str(ex)[:40])
+def _nse(u):   # NSE shareholding / pledge (scorecard phase 4): reachable from a runner?
+    s=requests.Session(); H=dict(XD.UA,Referer='https://www.nseindia.com/companies-listing/corporate-filings-shareholding-pattern'); s.get(XD.NSE_HOME,headers=H,timeout=15)
+    r=s.get(u,headers=H,timeout=15); j=r.json(); d=j.get('data') if isinstance(j,dict) else j
+    x=(d or [{}])[0] if isinstance(d,list) else d
+    return r.status_code,len(r.content),{k:(str(v)[:24]) for k,v in (x or {}).items()}
+for name,f in (('NSE shareholding TCS',lambda:_nse('https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol=TCS')),
+               ('NSE pledge TCS',lambda:_nse('https://www.nseindia.com/api/corporate-pledgedata?index=equities&symbol=TCS')),
+               ('SEC submissions AAPL',lambda:len(requests.get('https://data.sec.gov/submissions/CIK0000320193.json',headers=E.SEC_UA,timeout=20).json()['filings']['recent']['form'])),
+               ('SEC full-text search',lambda:(lambda r:(r.status_code,r.json()['hits']['total']['value']))(requests.get('https://efts.sec.gov/LATEST/search-index?q=%22going%20concern%22&forms=10-K&dateRange=custom&startdt=2025-01-01&enddt=2025-12-31',headers=E.SEC_UA,timeout=20)))):
+    try: print(name,'ok',f())
+    except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__,str(ex)[:60])
 T=EB.fetch({},dt.datetime.now(dt.timezone.utc).isoformat(timespec='minutes'))
 print('Euribor',T['status'],T['cross_checked'],[(r['id'],r.get('rate'),r.get('date')) for r in T['rows']])
 sys.exit(1 if fails or T['status']!='checked' else 0)
