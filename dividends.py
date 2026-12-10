@@ -11,9 +11,7 @@ TRAP_YIELD=10.0; TRAP_PAYOUT=100.0    # possible yield trap flags
 
 def growth(divs,today):
     """From a dividend history (pd.Series by ex-date): consecutive years of dividend growth, 5-year growth %/yr, a cut in the
-    last 2 years, last ex-date. Uses the median payment per calendar year, so payment-timing shifts and one-off specials
-    do not look like growth or cuts. Cut = a year's median payment 5% below the year before, or the latest payment under 90%
-    of the median of the 4 before it."""
+    last 2 years (cut_in), last ex-date. Growth uses the median payment per calendar year. The cut flag uses cut_in()."""
     if divs is None or len(divs)==0: return {'years':None,'cagr5':None,'cut2y':False,'last_ex':None}
     import statistics as st
     s=divs[divs>0]; dates=[d.date() if hasattr(d,'date') else d for d in s.index]; vals=[float(v) for v in s.values]
@@ -25,10 +23,47 @@ def growth(divs,today):
         if y in med and (y-1) in med and med[y]>med[y-1]*1.001: n+=1
         else: break
     c5=round(((med[last_full]/med[last_full-5])**(1/5)-1)*100,1) if last_full in med and (last_full-5) in med else None
-    recent=[d for d in dates if d>=today-__import__('datetime').timedelta(days=730)]
-    cut=any(y in med and (y-1) in med and med[y]<med[y-1]*0.95 for y in (today.year,last_full,last_full-1) if y>today.year-3)
-    if len(vals)>=5 and recent and vals[-1]<0.9*st.median(vals[-5:-1]): cut=True
-    return {'years':n,'cagr5':c5,'cut2y':bool(cut),'last_ex':str(max(dates))}
+    return {'years':n,'cagr5':c5,'cut2y':cut_in(list(zip(dates,vals)),today),'last_ex':str(max(dates))}
+
+CUT_V=2   # cut-rule version: rows from an older rule are refetched first and their old cut flag is not shown
+CUT=0.85; SPIKE=1.25; SPECIAL=4.0; DRIFT=60; SUSPEND_DAYS=455
+def cut_in(pay,today):
+    """A real dividend cut in the last 2 years (RULES.md 13). pay = [(ex-date, amount)], split- and bonus-adjusted (Yahoo adjusts both).
+    Dividend years run back from the latest ex-date (365 days each, 60 days' slack for drifting ex-dates), so no partial calendar
+    year is compared. Payments on the same day are added. One-offs are left out: a payment over 4x the median of the company's
+    other payments within 2 years (e.g. a year-end extra), and a payment over 1.25x both its same-season neighbours a year before
+    and after is cut back to the larger one (a special folded into a regular payment). Cut = BOTH the year's total under 85% of
+    the year before AND, pairing each payment one-to-one with the same-season payment about a year earlier (300-430 days), the
+    paired later payments under 85% of the paired earlier ones. Checked for the latest year vs the one before, and that year vs
+    the one before it if it ended in the last 2 years. So interim/final timing, one-off extras and gaps in Yahoo's history do not
+    read as cuts. Also a cut: no payment for 15 months after paying in the 2 years before."""
+    import statistics as st
+    agg={}
+    for d,v in pay:
+        if v and v>0: agg[d]=agg.get(d,0.0)+float(v)
+    if not agg: return False
+    P=sorted(agg.items()); D=dt.timedelta; e=P[-1][0]
+    if (today-e).days>SUSPEND_DAYS: return any(d>today-D(days=SUSPEND_DAYS+730) for d,_ in P)
+    def near(d,sg,pool):
+        c=[(abs(abs((d-x).days)-365),x) for x in pool if 300<=(d-x).days*sg<=430]
+        return min(c)[1] if c else None
+    reg={}
+    for d,v in P:
+        others=[w for x,w in P if x!=d and abs((x-d).days)<=730]
+        if len(others)>=3 and v>SPECIAL*st.median(others): continue
+        a,b=near(d,1,agg),near(d,-1,agg)
+        reg[d]=max(agg[a],agg[b]) if a and b and v>SPIKE*max(agg[a],agg[b]) else v
+    yr=lambda d:((e-d).days+DRIFT)//365
+    def drop(k):
+        now_=[d for d in reg if yr(d)==k]; prev=[d for d in reg if yr(d)==k+1]
+        a=sum(reg[d] for d in now_); b=sum(reg[d] for d in prev)
+        if b<=0 or a>=CUT*b: return False
+        free=set(prev); x=y=0.0
+        for d in sorted(now_,reverse=True):
+            c=near(d,1,free)
+            if c: free.discard(c); x+=reg[d]; y+=reg[c]
+        return y>0 and x<CUT*y
+    return bool(drop(0) or (e-D(days=365-DRIFT)>today-D(days=730) and drop(1)))
 
 def ts_date(x):
     try: return dt.datetime.fromtimestamp(int(x),dt.timezone.utc).date() if x else None
@@ -66,7 +101,7 @@ def row(t,info,divs,cf_ttm=None,sh_now=None,sh_1y=None,today=None):
             'last_ex':g['last_ex'],'next_ex':str(ex) if ex and ex>=today else None,'next_earn':str(min(er)) if er else None,
             'pe':round(i['trailingPE'],1) if i.get('trailingPE') else None,'net_cash':(cash-debt) if cash is not None and debt is not None else None,
             'mcap':mc,'currency':i.get('currency'),'buyback':bb,'buyback_yield':bby,'shares_chg':shc,
-            'shareholder_yield':round((0 if bad or not y else y)+bby,2) if bby is not None else None,'trap':trap,'warn':'; '.join(warn) or None}
+            'shareholder_yield':round((0 if bad or not y else y)+bby,2) if bby is not None else None,'trap':trap,'warn':'; '.join(warn) or None,'cut_v':CUT_V}
 
 def fetch_one(t,us,today):
     import yfinance as yf, pandas as pd
@@ -127,8 +162,10 @@ if __name__=='__main__':
     try: old=json.load(open(OUT))
     except Exception: old={}
     items=old.get('items',{})
+    for r in items.values():
+        if r.get('cut_v')!=CUT_V and r.get('cut2y'): r['cut2y']=False; r['trap']=[x for x in r.get('trap') or [] if 'cut' not in x]   # old rule over-flagged (Dec 2026)
     uni={'US':[u['Symbol'] for u in SC.us_universe()],'IN':[u['Symbol'] for u in SC.in_universe()]}
-    age=lambda t:(now-dt.datetime.fromisoformat(items[t]['at'])).total_seconds()/86400 if t in items and items[t].get('at') else 1e9
+    age=lambda t:(now-dt.datetime.fromisoformat(items[t]['at'])).total_seconds()/86400+(0 if items[t].get('cut_v')==CUT_V else 1e6) if t in items and items[t].get('at') else 1e9
     todo=sorted([(m,t) for m,l in uni.items() for t in l if age(t)>=WEEK_DAYS],key=lambda x:-age(x[1]))[:BUDGET]
     def one(mt):
         m,t=mt
