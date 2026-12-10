@@ -33,4 +33,5 @@ $PY world.py || true   # World markets tab: daily cache, GDP monthly (RULES.md 1
 $PY markets.py || true   # Metals & FX tab: metals, FX vs INR, EUR, crypto (display only, RULES.md 12), every run
 $PY screens.py || true   # Most traded / Breakout watch screens (display only, RULES.md 11)
 $PY analysts.py || true   # analyst consensus for the dashboard tickers (display only)
+$PY fundamentals.py || true   # Fundamentals tab + score: weekly per name or after earnings, SEC cross-check (RULES.md 16)
 $PY s3_dashboard.py

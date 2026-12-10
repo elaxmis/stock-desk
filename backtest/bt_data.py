@@ -10,7 +10,7 @@ ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B=f"{ROOT}/bt_
 os.makedirs(PX,exist_ok=True)
 REFRESH='--refresh' in sys.argv
 WH={"User-Agent":"Mozilla/5.0 (stock-desk research script)"}
-SEC={"User-Agent":"StockDesk elaxmis@users.noreply.github.com","Accept-Encoding":"gzip, deflate"}
+SEC={"User-Agent":__import__("os").environ.get("SEC_UA","elaxmis stock-desk"),"Accept-Encoding":"gzip, deflate"}
 START='2014-01-01'
 def log(m): print(time.strftime('%H:%M:%S'),m,flush=True)
 import re

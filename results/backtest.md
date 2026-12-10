@@ -456,3 +456,34 @@ not backtested (no free historical headlines). Whole shares mean very high-price
 skipped at half size. 13 of the 500 price histories have one-day drops over 40% (checked 8 Dec 2026): some are real
 (Yes Bank, March 2020), most look like splits or bonuses Yahoo left unadjusted (e.g. Motilal Oswal, GPIL, Capri Global on
 1 Jan 2024); a held position is stopped out at the fake gap, and the 35%-from-high trend filter blocks new entries after it, so these mostly hurt the result.
+
+## Fundamentals score as a swing filter (10 Dec 2026)
+
+Live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG setups only within the 50% cap) plus: skip a rule-D setup when its fundamentals score (RULES.md 16) is below X. Point in time from SEC EDGAR filings (value used only after its filing date, first-filed figure per fiscal year), score rebuilt monthly within the point-in-time members. Trailing P/E stands in for forward P/E and sentiment is neutral (no free point-in-time history). US only: no free point-in-time fundamentals exist for India. Coverage: 157,249 of 161,406 rule-D signals had a score (97%); unscored setups are not filtered. Run with `python backtest/fund_filter.py`.
+
+| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades/month |
+|---|---|---|---|---|---|---|---|
+| First 7 years | Current live rules | 4.70 | -11.34 | 0.41 | 47.3 | 1.13 | 3.78 |
+| First 7 years | Live + score ≥ 30 | 3.59 | -13.26 | 0.27 | 44.6 | 0.69 | 3.72 |
+| First 7 years | Live + score ≥ 40 | 3.58 | -13.03 | 0.27 | 46.6 | 1.31 | 3.66 |
+| First 7 years | Live + score ≥ 50 | 2.34 | -18.59 | 0.13 | 45.5 | 0.85 | 3.48 |
+| First 7 years | Live + score ≥ 60 | 2.03 | -15.20 | 0.13 | 45.6 | 0.90 | 3.11 |
+| Last 3 years | Current live rules | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 3.86 |
+| Last 3 years | Live + score ≥ 30 | 2.15 | -17.15 | 0.13 | 41.1 | 0.26 | 3.92 |
+| Last 3 years | Live + score ≥ 40 | 7.15 | -11.96 | 0.60 | 47.0 | 1.46 | 3.72 |
+| Last 3 years | Live + score ≥ 50 | 8.22 | -11.93 | 0.69 | 52.3 | 1.75 | 3.61 |
+| Last 3 years | Live + score ≥ 60 | 3.26 | -17.17 | 0.19 | 47.0 | 0.41 | 3.67 |
+| Full 10 years | Current live rules | 3.88 | -15.33 | 0.25 | 44.4 | 0.95 | 3.78 |
+| Full 10 years | Live + score ≥ 30 | 4.08 | -13.26 | 0.31 | 45.4 | 0.93 | 3.69 |
+| Full 10 years | Live + score ≥ 40 | 3.82 | -13.16 | 0.29 | 46.0 | 1.40 | 3.64 |
+| Full 10 years | Live + score ≥ 50 | 3.38 | -18.59 | 0.18 | 47.1 | 1.09 | 3.47 |
+| Full 10 years | Live + score ≥ 60 | 3.31 | -15.20 | 0.22 | 45.6 | 1.01 | 3.23 |
+
+**Adoption rule:** a threshold qualifies (the owner decides) only if CAGR/DD does not drop in BOTH the first 7 years and the last 3 years.
+
+- **Live + score ≥ 30: does not qualify.** CAGR/DD 0.27 vs 0.41 (first 7 years), 0.13 vs 0.35 (last 3 years); skips 5,949 signals.
+- **Live + score ≥ 40: does not qualify.** CAGR/DD 0.27 vs 0.41 (first 7 years), 0.60 vs 0.35 (last 3 years); skips 30,500 signals.
+- **Live + score ≥ 50: does not qualify.** CAGR/DD 0.13 vs 0.41 (first 7 years), 0.69 vs 0.35 (last 3 years); skips 79,883 signals.
+- **Live + score ≥ 60: does not qualify.** CAGR/DD 0.13 vs 0.41 (first 7 years), 0.19 vs 0.35 (last 3 years); skips 127,700 signals.
+
+**Decision:** no threshold helps in both periods, so the score stays display-only (not a swing filter).
