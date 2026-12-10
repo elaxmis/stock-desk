@@ -13,7 +13,7 @@ CONCEPTS={   # field: us-gaap concepts in priority order (a company may switch c
  'op_income':['OperatingIncomeLoss'],
  'eps':['EarningsPerShareDiluted','EarningsPerShareBasic'],
  'cfo':['NetCashProvidedByUsedInOperatingActivities','NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'],
- 'capex':['PaymentsToAcquirePropertyPlantAndEquipment','PaymentsToAcquireProductiveAssets'],
+ 'capex':['PaymentsToAcquirePropertyPlantAndEquipment','PaymentsToAcquireProductiveAssets','PaymentsForCapitalImprovements','PaymentsToAcquireOtherPropertyPlantAndEquipment'],
  'cash':['CashAndCashEquivalentsAtCarryingValue','CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'],
  'st_inv':['ShortTermInvestments','MarketableSecuritiesCurrent','AvailableForSaleSecuritiesDebtSecuritiesCurrent'],
  'debt_lt':['LongTermDebtNoncurrent','LongTermDebt'],
@@ -29,13 +29,13 @@ CONCEPTS={   # field: us-gaap concepts in priority order (a company may switch c
  'interest':['InterestExpense','InterestExpenseNonoperating','InterestExpenseDebt'],
  'da':['DepreciationDepletionAndAmortization','DepreciationAmortizationAndAccretionNet','DepreciationAndAmortization'],
  'sbc':['ShareBasedCompensation','AllocatedShareBasedCompensationExpense'],
- 'div':['PaymentsOfDividends','PaymentsOfDividendsCommonStock'],
- 'buyback':['PaymentsForRepurchaseOfCommonStock'],
+ 'div':['PaymentsOfDividends','PaymentsOfDividendsCommonStock','PaymentsOfOrdinaryDividends'],
+ 'buyback':['PaymentsForRepurchaseOfCommonStock','PaymentsForRepurchaseOfEquity'],
  'issue':['ProceedsFromIssuanceOfCommonStock','ProceedsFromStockOptionsExercised'],
  'assets':['Assets'],'cur_assets':['AssetsCurrent'],'cur_liab':['LiabilitiesCurrent'],
  'receivables':['AccountsReceivableNetCurrent'],
 }
-CACHE_V=2   # bump when CONCEPTS change: older cache files are re-downloaded (within the run budget)
+CACHE_V=3   # bump when CONCEPTS change: older cache files are re-downloaded (within the run budget)
 INSTANT={'cash','st_inv','debt_lt','debt_cur','debt_st','equity','leases','assets','cur_assets','cur_liab','receivables'}
 def D(s): return dt.date.fromisoformat(s)
 
@@ -254,4 +254,34 @@ def fetch_events(tickers,ciks,cache_dir,today,max_age_days=7,log=print,session=N
             ev=events(r.json(),since); json.dump(ev,open(f,'w')); out[t]=ev
         except Exception as ex: log(f"edgar events {t}: {type(ex).__name__}")
     if bad: log(f"edgar: submissions refused {bad}")
+    return out
+
+EFTS="https://efts.sec.gov/LATEST/search-index"
+PHRASES={'going_concern':['substantial doubt about our ability to continue as a going concern',"substantial doubt about the Company's ability to continue as a going concern"],
+         'material_weakness':['identified a material weakness']}
+def fetch_fulltext(ciks,today,log=print,session=None,batch=100,months=15):
+    """SEC full-text search (efts, free): latest 10-K filings (last `months`) of these CIKs that contain each phrase.
+    Returns {kind: {cik(int): [file_date, accession]}} or None if the search failed. A handful of requests per run."""
+    import requests
+    s=session or requests.Session(); out={k:{} for k in PHRASES}
+    start=(today-dt.timedelta(days=31*months)).isoformat(); cl=sorted(set(ciks))
+    try:
+        for kind,phr in PHRASES.items():
+            for p in phr:
+                for i in range(0,len(cl),batch):
+                    frm=0
+                    while True:
+                        time.sleep(0.13)
+                        r=s.get(EFTS,params={'q':f'"{p}"','forms':'10-K','dateRange':'custom','startdt':start,'enddt':today.isoformat(),
+                                             'ciks':','.join(f"{c:010d}" for c in cl[i:i+batch]),'from':frm},headers=SEC_UA,timeout=30)
+                        r.raise_for_status(); h=r.json()['hits']
+                        for x in h['hits']:
+                            src=x['_source']
+                            for c in src.get('ciks') or []:
+                                c=int(c); old=out[kind].get(c)
+                                if old is None or src['file_date']>old[0]: out[kind][c]=[src['file_date'],src.get('adsh','')]
+                        frm+=len(h['hits'])
+                        if not h['hits'] or frm>=h['total']['value'] or frm>=1000: break
+    except Exception as ex:
+        log(f"edgar: full-text search failed ({type(ex).__name__})"); return None
     return out

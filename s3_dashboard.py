@@ -41,7 +41,7 @@ def fmt(v):
     if isinstance(v,list): return ', '.join(map(str,v))
     if isinstance(v,dict): return v.get('name','') and f"{v['name']} @ {v['price']}"
     return str(v)
-def table(rows,cols,hdr=None,cellstyle=None,market=None,minf=None,nolink=False):
+def table(rows,cols,hdr=None,cellstyle=None,market=None,minf=None,nolink=False,raw=()):
     """HTML table (class dt: sortable headers and a filter bar from dashboard_js/tables.js). minf=(column, label) adds a numeric minimum box."""
     if not rows: return "<p class=note>None.</p>"
     h="".join(f"<th{' class=stk' if c=='ticker' else ''}>{e(hdr[i] if hdr else c)}</th>" for i,c in enumerate(cols))   # stk: sticky ticker column
@@ -51,6 +51,7 @@ def table(rows,cols,hdr=None,cellstyle=None,market=None,minf=None,nolink=False):
         if c=='sector' and v: return f"<td{st} title='{e(str(v))}'>{e(sector_code(v))}</td>"   # 2-letter code, full name on hover
         if c=='ticker' and nolink: return f"<td class=stk{st}>{e(txt)}</td>"   # plain sticky name (Metals & FX)
         if c=='ticker': return f"<td class=stk{st}>{tlink(v,txt,market) if v is not None else e(txt)}</td>"
+        if c in raw: return f"<td{st}>{v if v is not None else '–'}</td>"   # pre-escaped HTML built by the view (e.g. score details)
         return f"<td{st}>{e(txt)}</td>"
     b="".join("<tr>"+"".join(td(c,r) for c in cols)+"</tr>" for r in rows)
     lg=f"<div class=note>Sectors: {e(sector_legend(r.get('sector') for r in rows))}</div>" if 'sector' in cols else ''

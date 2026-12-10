@@ -174,8 +174,12 @@ def fetch_one(t):
     import yfinance as yf
     ysym=t if t.endswith('.NS') else t.replace('.','-')
     tk=yf.Ticker(ysym); info=tk.info or {}
-    try: ann=annual_series(tk.income_stmt)
-    except Exception: ann={}
+    try: inc=tk.income_stmt; ann=annual_series(inc)
+    except Exception: inc=None; ann={}
+    if t.endswith('.NS'):   # India scorecard: Yahoo statements (~4 years); the US scorecard uses SEC filings
+        import scorecard as SCD
+        try: ann['st']=SCD.statements(inc,tk.balance_sheet,tk.cashflow)
+        except Exception: pass
     keep={k:info.get(k) for k in ('forwardPE','pegRatio','trailingPegRatio','operatingMargins','returnOnEquity','debtToEquity','totalCash',
           'totalDebt','freeCashflow','marketCap','beta','heldPercentInsiders','financialCurrency','currency','earningsTimestamp','shortName')}
     return keep,ann
@@ -188,7 +192,11 @@ def run(log=print,now=None,fetch=fetch_one,edgar=None):
     cache=old.get('cache',{})
     U={'US':[u['Symbol'] for u in SC.us_universe()],'IN':[u['Symbol'] for u in SC.in_universe()]}
     names={u['Symbol']:(u.get('Name'),u.get('Sector')) for u in SC.us_universe()+SC.in_universe()}
-    allt=U['US']+U['IN']; pri=sorted((p,t) for t in allt for p in [due(cache.get(t),now)] if p is not None)
+    allt=U['US']+U['IN']
+    def due2(t):   # India names without statements for the scorecard yet come right after new names / fresh earnings
+        p=due(cache.get(t),now)
+        return 1.5 if p is None and t in U['IN'] and 'st' not in (cache.get(t) or {'st':1}) else p
+    pri=sorted((p,t) for t in allt for p in [due2(t)] if p is not None)
     todo=[t for _,t in pri[:BUDGET]]; fails=0
     def one(t):
         try: return t,fetch(t),None
@@ -196,13 +204,34 @@ def run(log=print,now=None,fetch=fetch_one,edgar=None):
     with ThreadPoolExecutor(WORKERS) as ex:
         for t,r,err in ex.map(one,todo):
             if r is None: fails+=1; continue
-            info,ann=r; c=cache.get(t,{}); c.update({'at':now.isoformat(),'info':info,'ann':ann,'earn_ts':fnum(info.get('earningsTimestamp'))}); cache[t]=c
+            info,ann=r; c=cache.get(t,{}); st=ann.pop('st',None)
+            c.update({'at':now.isoformat(),'info':info,'ann':ann,'earn_ts':fnum(info.get('earningsTimestamp'))}); cache[t]=c
+            if st is not None: c['st']=st
     # SEC EDGAR for the US names (weekly per name, limited per run); failures leave the SEC check empty
     if edgar is None:
         import edgar_facts as E
         try: facts=E.fetch_compact(U['US'],EDGAR_DIR,max_age_days=REFRESH_DAYS,log=log,budget=EDGAR_BUDGET)
         except Exception as ex: log(f"fundamentals: SEC EDGAR unavailable ({type(ex).__name__})"); facts={}
     else: facts=edgar
+    # scorecard inputs (RULES.md 16): SEC governance events + full-text phrases (US), NSE pledge (India)
+    import scorecard as SCD
+    ev={}; ft=None; pledge={}
+    if edgar is None:
+        try:
+            ciks=E.cik_map_cached(lambda u: __import__('requests').get(u,headers=E.SEC_UA,timeout=30).json(),EDGAR_DIR,log)
+            ev=E.fetch_events(U['US'],ciks,EDGAR_DIR,now.date(),log=log,budget=EDGAR_BUDGET)
+            ff=f"{EDGAR_DIR}/_fulltext.json"; old_ft=json.load(open(ff)) if os.path.exists(ff) else {}
+            if old_ft.get('date')==now.date().isoformat(): ft=old_ft.get('hits')
+            else:
+                ft=E.fetch_fulltext([ciks[t] for t in U['US'] if t in ciks],now.date(),log=log)
+                if ft is not None: json.dump({'date':now.date().isoformat(),'hits':ft},open(ff,'w'))
+                else: ft=old_ft.get('hits')
+            ft={k:{int(c):v for c,v in d.items()} for k,d in (ft or {}).items()}; cikof=ciks
+        except Exception as ex: log(f"fundamentals: SEC events unavailable ({type(ex).__name__})"); cikof={}
+        try:
+            import nse_holding as NH; pledge=NH.fetch(U['IN'],cache,now,log=log)
+        except Exception as ex: log(f"fundamentals: NSE pledge unavailable ({type(ex).__name__})")
+    else: cikof={}
     A=AN.load(); items={}; nheld=0; nchk=0
     for mk,lst in U.items():
         rows=[]
@@ -218,6 +247,25 @@ def run(log=print,now=None,fetch=fetch_one,edgar=None):
             rows.append(dict(pub,from_sec=secf,financial=fin and mk=='US',ticker=t,name=names.get(t,(None,))[0] or (c.get('info') or {}).get('shortName'),sector=(names.get(t,(None,None))[1] or None),market=mk,checks=checks,held=held,
                              sec={k:round(v) for k,v in sv.items()},at=c['at'][:10]))
         score_rows(rows)
+        sc_rows=[]
+        for r in rows:   # absolute scorecard: measures, bands, red flags, verdict (display only)
+            c=cache.get(r['ticker']) or {}
+            try:
+                if mk=='US': mx,nt=SCD.us_measures(facts.get(r['ticker']),c.get('info'),r,ev.get(r['ticker']) if r['ticker'] in ev else None,r['financial'],now.date())
+                else: mx,nt=SCD.in_measures(c.get('st') or {},c.get('info'),r,(names.get(r['ticker'],(None,None))[1] or '')=='Financials',pledge.get(r['ticker']))
+            except Exception as ex: mx,nt={},{'_':f'measures failed ({type(ex).__name__})'}
+            sc_rows.append({'sector':r.get('sector'),'m':mx,'notes':nt,'row':r})
+        SCD.relative(sc_rows)
+        for x in sc_rows:
+            r=x['row']; fin=r['financial'] or (mk=='IN' and (r.get('sector') or '')=='Financials')
+            s_=SCD.score(x['m'],mk,fin,x['notes'])
+            if mk=='US' and cikof.get(r['ticker']) and ft:
+                for kind,lab in (('going_concern','going-concern doubt'),('material_weakness','material weakness')):
+                    hit=ft.get(kind,{}).get(cikof[r['ticker']])
+                    if hit and x['m'].get('fy_end') and hit[0]>x['m']['fy_end']:
+                        s_['why'].append(f"check: '{lab}' wording found in the latest 10-K ({hit[0]}) by SEC full-text search; may be risk-factor text, not scored"); s_.setdefault('checks',[]).append(kind)
+            if '_' in x['notes']: s_['why'].insert(0,x['notes']['_'])
+            r['sc']=s_; r['mx']={k:(round(v,4) if isinstance(v,float) else v) for k,v in x['m'].items()}
         for i,r in enumerate(sorted(rows,key=lambda r:-r['score'])): r['rank']=i+1; r['of']=len(rows)
         items.update({r['ticker']:r for r in rows})
     json.dump({'source':SOURCE,'updated':now.isoformat(timespec='minutes'),'updated_utc':now.strftime('%Y-%m-%d %H:%M UTC'),'items':items,'cache':cache,
