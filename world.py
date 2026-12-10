@@ -19,7 +19,7 @@ MOVE=15.0; FX_TOL=1.5; Y_MIN,Y_MAX=-1.0,30.0; STALE_D=5; STALE_M=75; X_TOL=0.15 
 BOE="https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom={d}&Dateto=now&SeriesCodes={s}&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N"
 OECD="https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/{c}.M.IRLT.PA.....?startPeriod={d}&format=csvfilewithlabels"
 X_TOL_DM=0.6   # daily value vs the latest monthly average (UK BoE vs OECD): loose, months move
-RETRY_H=2      # held-back values are retried after 2 hours instead of waiting for the 20-hour cache
+RETRY_H=2      # held-back values (and missing GDP forecasts) are retried after 2 hours instead of waiting for the 20-hour cache
 ECB_IRS="https://data-api.ecb.europa.eu/service/data/IRS/M.{}.L.L40.CI.0000.EUR.N.Z?lastNObservations=3&format=csvdata"
 BBK="https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.{}.R.A.A._Z._Z.A?lastNObservations=5"
 UST="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv"
@@ -215,7 +215,7 @@ if __name__=='__main__':
     except Exception: old={}
     now=dt.datetime.now(dt.timezone.utc)
     u=(old.get('indexes') or {}).get('updated')
-    held=any(r.get('held') for r in (old.get('indexes') or {}).get('rows') or [])+any(r.get(t+'_warn') for r in (old.get('bonds') or {}).get('rows') or [] for t in ('y2','y10'))
+    held=(not (old.get('gdp') or {}).get('v'))+any(r.get('held') for r in (old.get('indexes') or {}).get('rows') or [])+any(r.get(t+'_warn') for r in (old.get('bonds') or {}).get('rows') or [] for t in ('y2','y10'))
     age=(now-dt.datetime.fromisoformat(u)).total_seconds() if u else None
     if age is not None and age<(RETRY_H if held else CACHE_H)*3600 and os.environ.get('FORCE_WORLD')!='1':
         log(f"world: cached ({u})"); raise SystemExit
