@@ -47,7 +47,8 @@ def euribor(T,table):
             +"<div class=note>Daily Euribor from the Bank of Finland (Suomen Pankki), published with a 24-hour delay, so the newest fixing is usually 1-2 business days old. "
              "Changes are in percentage points vs the last fixing on or before 1 / 30 / 365 days ago. Checked against euriborday.com (same date, within 0.02pp), 0-10% and a 1-day move under 0.3pp; "
              "a value that fails is held back (last good value with * ⚠, or –). Finnish mortgages mostly reset on 12-month or 3-month Euribor plus the bank's margin. "
-             "Euribor® is administered by EMMI; shown here for personal, non-commercial information. Display only.</div>")
+             "Euribor® is administered by EMMI; shown here for personal, non-commercial information. Display only.</div>"
+            +"<div class=note>Source: <a href='https://www.suomenpankki.fi/fi/tilastot/taulukot-ja-kuviot/korot/kuviot/korot_kuviot/euriborkorot_pv_chrt_fi/' target=_blank rel=noopener>Suomen Pankki</a></div>")
 def render(M,table):
     if not M: return "<h2>Metals &amp; FX</h2><p class=note>No data yet. The next run fills this tab.</p>"
     mt=M.get('metals'); fx=M.get('fx'); eu=M.get('eur'); cr=M.get('crypto')

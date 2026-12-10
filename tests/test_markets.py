@@ -102,4 +102,4 @@ def test_euribor_checks_and_mortgage_mark():
     xml='<period value="2026-12-08"><x><rate name="3 month (act/360)"><intr value="2.753" /></rate><rate name="Eonia (act/360)"><intr value="" /></rate></x></period>'
     assert float(EB.parse_bof(xml)['3m'].iloc[0])==2.753
     tbl=lambda rows,cols,hdr=None,**k:"".join(str(x.get(c)) for x in rows for c in cols)
-    h=MV.render({"euribor":T},tbl); assert '3 months (your mortgage) ⚠' in h and '6 months * ⚠' in h and '+0.000pp' in h
+    h=MV.render({"euribor":T},tbl); assert 'Source: <a href' in h and '3 months (your mortgage) ⚠' in h and '6 months * ⚠' in h and '+0.000pp' in h
