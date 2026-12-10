@@ -25,6 +25,11 @@ BBK="https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZAR.ZI.EUR.S1311.
 UST="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv"
 MOF="https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv"
 IMF="https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH"
+# World Bank Global Economic Prospects (source 27) real GDP growth forecasts: fallback when IMF is blocked (it is from GitHub runners).
+# No free WB forecast for Hong Kong, Taiwan or an EM aggregate matching the IMF's: those stay '-'. India is its fiscal year (Apr-Mar).
+WB="https://api.worldbank.org/v2/country/{c}/indicator/NYGDPMKTPKDZ?source=27&format=json&date={a}:{b}&per_page=100"
+WB_CODE={'USA':'USA','EURO':'EMU','DEU':'DEU','FIN':'FIN','IND':'IND','JPN':'JPN','CHN':'CHN','KOR':'KOR','BRA':'BRA','VNM':'VNM','IDN':'IDN'}
+GDP_MIN,GDP_MAX=-15.0,20.0; GDP_X=2.0   # sanity bounds; max gap (pp) to the last IMF value when there is one
 ECB_FX="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 # country, currency, (2y source, id), (10y source, id), cross-check for 10y
 BONDS=[('Germany','EUR',('bbk','R02XX'),('bbk','R10XX'),('ecb','DE')),('Finland','EUR',None,('ecb','FI'),('oecd','FIN')),
@@ -84,13 +89,33 @@ def mof(tenor,get):
     lines=get(MOF).splitlines(); hdr=lines[1].split(','); last=[l for l in lines[2:] if l[:4].isdigit()][-1].split(',')   # data rows start with the year; footer notes skipped
     y,m,d=last[0].split('/'); return float(last[hdr.index(tenor)]),f"{y}-{int(m):02d}-{int(d):02d}"
 
+def worldbank_gdp(get,y,old_gdp,log=print):
+    """World Bank GEP forecasts for this year and next, by IMF code. A value is dropped if outside the bounds or more than
+    GDP_X pp from the last IMF value for that code. None if nothing usable."""
+    v={}
+    for imf,wb in WB_CODE.items():
+        try:
+            d=json.loads(get(WB.format(c=wb,a=y,b=y+1)))
+            got={r['date']:r['value'] for r in (d[1] if len(d)>1 and d[1] else []) if r.get('value') is not None}
+        except Exception as ex: log(f"world: World Bank {wb} failed ({type(ex).__name__})"); continue
+        ref=(old_gdp.get('v') or {}).get(imf) if old_gdp.get('source','IMF')=='IMF' and old_gdp.get('year')==y else None
+        pair=[]
+        for k,yy in enumerate((y,y+1)):
+            x=got.get(str(yy))
+            if x is not None and not GDP_MIN<=x<=GDP_MAX: log(f"world: World Bank {wb} {yy} {x} outside bounds"); x=None
+            if x is not None and ref and ref[k] is not None and abs(x-ref[k])>GDP_X: log(f"world: World Bank {wb} {yy} {x} vs IMF {ref[k]}: held back"); x=None
+            pair.append(x)
+        if any(p is not None for p in pair): v[imf]=pair
+    return {'year':y,'source':'World Bank','v':v} if v else None
+
 def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
     import requests
     down=set()   # hosts that timed out this run are skipped (FRED hung 700 s from GitHub runners on 10 Dec; no FRED calls remain)
     def _get(u):
         host=u.split('/')[2]
         if host in down: raise TimeoutError(host+' skipped after a timeout')
-        try: return requests.get(u,timeout=12,headers={'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}).text
+        h={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) stock-desk free public data','Accept':'application/json,text/csv,*/*'} if 'imf.org' in u else {'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}
+        try: return requests.get(u,timeout=12,headers=h).text
         except requests.RequestException: down.add(host); raise
     get=get or _get
     _unused=(lambda u: requests.get(u,timeout=25,headers={'User-Agent':'stock-desk (free public data)','Accept':'text/csv,*/*'}).text)
@@ -111,11 +136,16 @@ def fetch(old,now,log=print,get=None,hist=None,get_pe=None):
             gap=abs(float(H[p].dropna().iloc[-1])/ecb[cur]-1)*100
             if gap>FX_TOL: fxw[cur]=f"Yahoo {p} {gap:.1f}% from ECB"
     gdp=old.get('gdp') or {}
-    if not gdp.get('at') or (now and (dt.datetime.fromisoformat(now)-dt.datetime.fromisoformat(gdp['at'])).days>=GDP_DAYS):
+    if not gdp.get('at') or (now and (dt.datetime.fromisoformat(now)-dt.datetime.fromisoformat(gdp['at'])).days>=(GDP_DAYS if gdp.get('source','IMF')=='IMF' else 1)):   # World Bank fallback: try IMF again daily
+        y=today.year; codes={i[4] for i in INDEXES}
         try:
-            V=json.loads(get(IMF))['values']['NGDP_RPCH']; y=today.year
-            gdp={'at':now,'year':y,'v':{c:[V.get(c,{}).get(str(y)),V.get(c,{}).get(str(y+1))] for c in {i[4] for i in INDEXES}}}
-        except Exception as ex: log(f"world: IMF failed ({type(ex).__name__}); keeping the cached forecast")
+            V=json.loads(get(IMF))['values']['NGDP_RPCH']
+            gdp={'at':now,'year':y,'source':'IMF','v':{c:[V.get(c,{}).get(str(y)),V.get(c,{}).get(str(y+1))] for c in codes}}
+        except Exception as ex:
+            log(f"world: IMF failed ({type(ex).__name__}); trying the World Bank")
+            wb=worldbank_gdp(get,y,(old.get('gdp') or {}),log)
+            if wb: gdp=wb; gdp['at']=now
+            else: log("world: World Bank failed too; keeping the cached forecast")
     if get_pe is None:
         def get_pe(t):
             import yfinance as yf; return yf.Ticker(t).info.get('trailingPE')
