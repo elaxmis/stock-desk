@@ -23,6 +23,7 @@ def test_bond_checks():
 
 def test_source_parsers():
     assert W.fred('X',lambda u:"observation_date,X\n2026-12-07,.\n2026-12-08,5.01\n")==(5.01,'2026-12-08')
+    assert W.ust('10 Yr',lambda u:'Date,"2 Yr","10 Yr"\n12/09/2026,4.78,4.92\n12/08/2026,4.8,4.95\n',2026)==(4.92,'2026-12-09')
     assert W.mof('10Y',lambda u:"Interest Rate,,\nDate,2Y,10Y\n2026/12/8,1.8,2.72\n\"  note\"\n")==(2.72,'2026-12-08')
     line='BBK:BBSIS(1.0);D;I;ZAR;ZI;EUR;S1311;B;A604;R02XX;R;A;A;_Z;_Z;A;2026-12-09;3.02;P1D'
     assert W.bbk('R02XX',lambda u:'x\n'+line+'\n')==(3.02,'2026-12-09')
@@ -34,7 +35,7 @@ def test_fetch_holds_back_bad_values_and_keeps_last_good():
     def get(u):
         if 'eurofxref' in u: return "<Cube currency='USD' rate='1.0'/>"
         if 'datamapper' in u: return '{"values":{"NGDP_RPCH":{"USA":{"2026":2.3,"2027":2.1}}}}'
-        if 'fredgraph' in u: return "d,v\n2026-12-09,45.0\n"                           # 45%: outside the bounds
+        if 'treasury.gov' in u: return 'Date,"2 Yr","10 Yr"\n12/09/2026,4.8,45.0\n'          # 10-yr 45%: outside the bounds
         raise IOError
     old={'indexes':{'rows':[{'id':'dax','item':'DAX','eur_y1':5.0}]},'bonds':{'rows':[{'id':'US','y10':4.9,'y10_date':'2026-12-08','y10_freq':'daily'}]}}
     R=W.fetch(old,'2026-12-10T08:00+00:00',log=lambda m:None,get=get,hist=lambda tk:H,get_pe=lambda t:20.0)

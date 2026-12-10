@@ -18,7 +18,7 @@ def render(W,table):
     iw=("<span class='tag no'>⚠ warning</span> "+e('; '.join(f"{r['item']}: {r['warn']}"+(' (last good values shown, *)' if r.get('held') else '') for r in held))) if held else "<span class='tag ok'>✓ checked</span>"
     br=[{'ticker':r['item'],'cur':r['currency'],'y2':yv(r,'y2'),'s2':r.get('y2_spread'),'y10':yv(r,'y10'),'s10':r.get('y10_spread'),'fx':p(r.get('fx_y1')),'rough':p(r.get('eur_rough'))} for r in B]
     bw=[f"{r['item']} {t[1:]}-year: {r[t+'_warn']}" for r in B for t in ('y2','y10') if r.get(t+'_warn')]
-    bwh=("<span class='tag no'>⚠ warning</span> "+e('; '.join(bw))+" (not published; last good value shown with *)") if bw else "<span class='tag ok'>✓ checked</span>"
+    bwh=("<span class='tag no'>⚠ warning</span> "+e('; '.join(bw))+" (not published; last good value shown with *, or – if there is none)") if bw else "<span class='tag ok'>✓ checked</span>"
     miss=', '.join(f"{r['item']} {t[1:]}y" for r in B for t in ('y2','y10') if r.get(t) is None and not r.get(t+'_warn'))
     return ("<h2>World markets</h2><div class=note>Global (same view under US and India). Tables only, display only, not a signal.</div>"
             f"<h3>Country indexes</h3><div class=note>{iw} Updated {e(hel((W.get('indexes') or {}).get('updated')) or 'never')} (daily). Total price returns over 1 / 3 months, 1 and 3 years (3 years = total, not per year), "
@@ -27,8 +27,8 @@ def render(W,table):
             +table(ir,['ticker','tk','cur','m1','m3','y1','y3','eur_m1','eur_m3','eur_y1','eur_y3','fx_y1','pe','g0','g1'],
                    ['index','Yahoo ticker','ccy','1 m %','3 m %','1 yr %','3 yr %','€ 1 m %','€ 3 m %','€ 1 yr %','€ 3 yr %','currency effect 1 yr','P/E',f'GDP {y or ""} %',f'GDP {(y or 0)+1 if y else ""} %'],nolink=True)
             +f"<h3>Government bonds</h3><div class=note>{bwh} Updated {e(hel((W.get('bonds') or {}).get('updated')) or 'never')} (daily). Each yield shows d = daily or m = monthly and its date. "
-            "Sources: Bundesbank (Germany 2/10-yr daily), ECB long-term rates (euro countries 10-yr, monthly), FRED (US 2/10-yr daily; UK and India 10-yr OECD monthly), Japan Ministry of Finance (JGB 2/10-yr daily). "
-            "10-yr cross-checks: US FRED vs Yahoo ^TNX, Germany daily vs ECB monthly not compared, euro countries ECB vs FRED (OECD). Spread vs the German Bund in basis points (monthly rows vs the monthly Bund). "
+            "Sources: Bundesbank (Germany 2/10-yr daily), ECB long-term rates (euro countries 10-yr, monthly), US Treasury (US 2/10-yr daily), FRED (UK and India 10-yr OECD monthly), Japan Ministry of Finance (JGB 2/10-yr daily). "
+            "10-yr cross-checks: US Treasury vs Yahoo ^TNX, Germany daily vs ECB monthly not compared, euro countries ECB vs FRED (OECD). Spread vs the German Bund in basis points (monthly rows vs the monthly Bund). "
             "<b>Rough EUR return</b> = 10-yr yield + the currency's 1-year move vs EUR (ignores price changes and hedging costs)."+(f" No free source: {e(miss)}." if miss else '')+"</div>"
             +table(br,['ticker','cur','y2','s2','y10','s10','fx','rough'],['country','ccy','2-yr yield','2-yr spread vs Bund (bp)','10-yr yield','10-yr spread vs Bund (bp)','currency 1 yr vs €','rough € return (10-yr)'],nolink=True))
 def summary_line(W,go):
