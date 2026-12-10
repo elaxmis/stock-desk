@@ -1,3 +1,4 @@
+import datetime as dt
 """World markets (RULES.md 14): EUR returns and currency effect, bounds/staleness/cross-check, sources parsing, held-back rows."""
 import numpy as np, pandas as pd
 import world as W, world_view as V
@@ -22,7 +23,9 @@ def test_bond_checks():
     assert 'second source' in W.bond_check(5.01,'2026-12-09',False,'2026-12-10',ref=4.80) and W.bond_check(5.01,'2026-12-09',False,'2026-12-10',ref=4.94) is None
 
 def test_source_parsers():
-    assert W.fred('X',lambda u:"observation_date,X\n2026-12-07,.\n2026-12-08,5.01\n")==(5.01,'2026-12-08')
+    assert W.boe('IUDMNPY',lambda u:"DATE,IUDMNPY\n04 Dec 2026,5.1501\n07 Dec 2026,5.1136\n",dt.date(2026,12,10))==(5.1136,'2026-12-07')
+    oe="STRUCTURE,TIME_PERIOD,OBS_VALUE\nX,2026-10,7.39\nX,2026-11,7.28\nX,2026-12,\n"
+    assert W.oecd('IND',lambda u:oe,dt.date(2026,12,10))==(7.28,'2026-11-01')
     assert W.ust('10 Yr',lambda u:'Date,"2 Yr","10 Yr"\n12/09/2026,4.78,4.92\n12/08/2026,4.8,4.95\n',2026)==(4.92,'2026-12-09')
     assert W.mof('10Y',lambda u:"Interest Rate,,\nDate,2Y,10Y\n2026/12/8,1.8,2.72\n\"  note\"\n")==(2.72,'2026-12-08')
     line='BBK:BBSIS(1.0);D;I;ZAR;ZI;EUR;S1311;B;A604;R02XX;R;A;A;_Z;_Z;A;2026-12-09;3.02;P1D'
@@ -45,3 +48,15 @@ def test_fetch_holds_back_bad_values_and_keeps_last_good():
     tbl=lambda rows,cols,hdr=None,**k:"".join(str(r.get(c)) for r in rows for c in cols)
     h=V.render(R,tbl); assert 'warning' in h and 'DAX *' in h and '4.90% (d 2026-12-08) *' in h
     assert 'DAX' not in V.summary_line(R,'')
+
+def test_uk_daily_cross_checked_loosely_against_oecd_monthly():
+    def get(u):
+        if 'bankofengland' in u: return "DATE,IUDMNPY\n07 Dec 2026,6.40\n"
+        if 'sdmx.oecd' in u and 'GBR' in u: return "STRUCTURE,TIME_PERIOD,OBS_VALUE\nX,2026-11,5.20\n"
+        if 'sdmx.oecd' in u and 'IND' in u: return "STRUCTURE,TIME_PERIOD,OBS_VALUE\nX,2026-11,7.28\n"
+        raise IOError
+    H={p:ser(np.full(1200,1.0)) for p in W.FXPAIR.values()}
+    R=W.fetch({},'2026-12-10T08:00+00:00',log=lambda m:None,get=get,hist=lambda tk:H,get_pe=lambda t:None)
+    b={r['id']:r for r in R['bonds']['rows']}
+    assert b['UK']['y10'] is None and 'second source' in b['UK']['y10_warn']          # 6.40 vs 5.20 monthly: over 0.6pp
+    assert b['India']['y10']==7.28 and b['India']['y10_freq']=='monthly'

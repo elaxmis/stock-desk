@@ -84,3 +84,22 @@ def test_failed_check_keeps_last_good_value_with_warning():
     assert usd['price']==89.0 and usd['at'].startswith('2026-12-08') and 'ECB' in usd['warn'] and M['fx']['status']=='warning'
     assert 'price' not in eur and eur['warn']                                   # no last good value: shown as '–'
     h=MV.render(M,tbl); assert 'warning' in h and 'USD/INR *' in h and 'not updated' in h
+
+def test_euribor_checks_and_mortgage_mark():
+    import euribor as EB, pandas as pd
+    idx=pd.bdate_range('2025-11-01','2026-12-08')
+    S={t[0]:pd.Series(2.5,index=idx) for t in EB.TENORS}
+    S['6m']=pd.Series([3.0]*(len(idx)-1)+[3.5],index=idx)                          # 1-day +0.5pp: held back
+    R={'3m':pd.Series([2.6],index=[idx[-1]])}                                      # second source 0.1pp off: held back
+    old={'rows':[{'id':'6m','item':'6 months','rate':3.0,'date':'2026-12-05','at':'2026-12-06T08:00+00:00'}]}
+    T=EB.build(S,R,old,'2026-12-10T08:00+00:00',pd.Timestamp('2026-12-10').date())
+    r={x['id']:x for x in T['rows']}
+    assert r['1w']['rate']==2.5 and r['1w']['d1']==0.0 and r['1w']['y1']==0.0 and not r['1w'].get('warn')
+    assert r['6m']['rate']==3.0 and '0.3pp' in r['6m']['warn'] and 'euriborday' in r['3m']['warn'] and r['3m'].get('rate') is None
+    assert 'mortgage' in r['3m']['item'] and T['status']=='warning'
+    T2=EB.build(S,None,None,'2026-12-20T08:00+00:00',pd.Timestamp('2026-12-20').date())
+    assert all('business days old' in x['warn'] for x in T2['rows'] if x['id']!='6m')
+    xml='<period value="2026-12-08"><x><rate name="3 month (act/360)"><intr value="2.753" /></rate><rate name="Eonia (act/360)"><intr value="" /></rate></x></period>'
+    assert float(EB.parse_bof(xml)['3m'].iloc[0])==2.753
+    tbl=lambda rows,cols,hdr=None,**k:"".join(str(x.get(c)) for x in rows for c in cols)
+    h=MV.render({"euribor":T},tbl); assert 'Source: <a href' in h and '3 months (your mortgage) ⚠' in h and '6 months * ⚠' in h and '+0.000pp' in h

@@ -128,7 +128,7 @@ def _ch(H,s): return changes(H[s]['Close'],H[s].get('High'),H[s].get('Low')) if 
 def fetch(old,now,log=print,get_json=None,hist=_hist,get_text=None):
     import requests
     get_json=get_json or (lambda url,params: requests.get(url,params=params,timeout=20,headers={'User-Agent':'stock-desk (free public API)'}).json())
-    get_text=get_text or (lambda url: requests.get(url,timeout=20,headers={'User-Agent':'stock-desk (free public API)'}).text)
+    get_text=get_text or (lambda url: requests.get(url,timeout=25,headers={'User-Agent':'Mozilla/5.0 (stock-desk; free public data)'}).text)
     H=hist([m[2] for m in METALS]+[f[1] for f in FX if f[1]]+['USDCNY=X','EURUSD=X'])
     usd=_ch(H,'USDINR=X'); usdinr=usd['price'] if usd else (old.get('usdinr'))
     eu=_ch(H,'EURUSD=X'); eurusd=eu['price'] if eu else old.get('eurusd')
@@ -183,7 +183,10 @@ def fetch(old,now,log=print,get_json=None,hist=_hist,get_text=None):
         checked=sum(1 for r in good if (name,r['id']) in refs)
         for i,w in bad.items(): log(f"markets {name} {i}: not published ({w})")
         return {'updated':now if good else o.get('updated'),'rows':R,'status':'warning' if bad else 'checked','warnings':bad,'cross_checked':checked}
-    return {'usdinr':usdinr,'eurusd':eurusd,'metals':tbl('metals',met,[m[0] for m in METALS]),'fx':tbl('fx',fx,[f[0] for f in FX]),
+    import euribor as EB
+    try: eb=EB.fetch(old.get('euribor'),now,get_text=get_text,log=log)
+    except Exception as ex: log(f"markets: euribor failed ({type(ex).__name__})"); eb=old.get('euribor')
+    return {'euribor':eb,'usdinr':usdinr,'eurusd':eurusd,'metals':tbl('metals',met,[m[0] for m in METALS]),'fx':tbl('fx',fx,[f[0] for f in FX]),
             'eur':tbl('eur',eur,[n for n,_ in EURX]),'crypto':tbl('crypto',cr,[r['id'] for r in cr] if cr else None)}
 
 if __name__=='__main__':
