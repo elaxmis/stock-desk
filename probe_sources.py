@@ -33,6 +33,7 @@ for name,f in (('NSE shareholding TCS',lambda:_nse('https://www.nseindia.com/api
                ('SEC full-text search',lambda:(lambda r:(r.status_code,r.json()['hits']['total']['value']))(requests.get('https://efts.sec.gov/LATEST/search-index?q=%22going%20concern%22&forms=10-K&dateRange=custom&startdt=2025-01-01&enddt=2025-12-31',headers=E.SEC_UA,timeout=20)))):
     try: print(name,'ok',f())
     except Exception as ex: print(name,'FAILED (report only)',type(ex).__name__,str(ex)[:60])
+import macro_dates as MDT; MDT.probe()   # market-moving dates pages (report only)
 T=EB.fetch({},dt.datetime.now(dt.timezone.utc).isoformat(timespec='minutes'))
 print('Euribor',T['status'],T['cross_checked'],[(r['id'],r.get('rate'),r.get('date')) for r in T['rows']])
 sys.exit(1 if fails or T['status']!='checked' else 0)

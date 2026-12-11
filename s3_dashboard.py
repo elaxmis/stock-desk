@@ -13,6 +13,7 @@ import fundamentals_view as FV, fundamentals as FN
 import world_view as WV
 import trending_view as TV
 import screens as SC
+import macro_view as MCV
 import india as INM
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
@@ -26,6 +27,7 @@ if DIV:
 try: UNI_US,UNI_IN=SC.us_universe(),SC.in_universe()
 except Exception: UNI_US,UNI_IN=[],[]
 WLD=json.load(open(f"{ROOT}/data/world.json")) if os.path.exists(f"{ROOT}/data/world.json") else {}   # world.py (daily, display only)
+MAC=json.load(open(f"{ROOT}/data/macro_dates.json")) if os.path.exists(f"{ROOT}/data/macro_dates.json") else {}   # macro_dates.py (weekly, display only)
 TRD=json.load(open(f"{ROOT}/data/trending.json")) if os.path.exists(f"{ROOT}/data/trending.json") else {}   # trending.py (daily, display only)
 MKT=json.load(open(f"{ROOT}/data/markets.json")) if os.path.exists(f"{ROOT}/data/markets.json") else {}   # markets.py (display only)
 SCR=json.load(open(f"{ROOT}/data/screens.json")) if os.path.exists(f"{ROOT}/data/screens.json") else {}   # screens.py (display only)
@@ -185,7 +187,7 @@ def _build(guest):
     ali="".join(f"<li>{e(a['msg'])} <span class=src>({e(a['priority'])})</span></li>" for a in A['items'])
     alerts_html="" if guest else f"<h2>Alerts this run</h2><div class=note>Merged message: {e(A.get('merged_message') or 'nothing to send')} · quiet hours: {A['quiet_hours_now']} · sent only by CI when NTFY_TOPIC is set</div><ul>{ali}</ul>"
     swing=f"""{banner}<div class=light><b>{L['today']}</b>{' (pending close)' if not FINAL else ''} — {e(label('QQQ'))} {L['QQQ']} vs 50-day {L['QQQ_sma50']} (20-day {L['QQQ_sma20']}); {e(label('SPY'))} {L['SPY']} vs 50-day {L['SPY_sma50']}; VIX {L['VIX']}.<br>Verdict: {verdict}</div>
-{mkt_banner}{GV.strong_banner(setups,L['today'],guest,label,SZ.get('red_rule_text'),link=lambda t:tlink(t,label(t)))}<h2>Setups today, ranked</h2>{rank_note}{acct}{book}{table(setups,scol,shdr)}{FV.toggle(FUN,[r['ticker'] for r in setups],'US',guest,set(R['holdings'])|set(R.get('long_term',{})),table)}<div class=note>{e(AN.NOTE)}</div>{news_html}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
+{mkt_banner}{GV.strong_banner(setups,L['today'],guest,label,SZ.get('red_rule_text'),link=lambda t:tlink(t,label(t)))}{MCV.box(MAC)}<h2>Setups today, ranked</h2>{rank_note}{acct}{book}{table(setups,scol,shdr)}{FV.toggle(FUN,[r['ticker'] for r in setups],'US',guest,set(R['holdings'])|set(R.get('long_term',{})),table)}<div class=note>{e(AN.NOTE)}</div>{news_html}{'' if guest else '<div class=note>Shares are fractional (IBKR), rounded down to %d decimals.</div>'%SZ.get('share_decimals',3)}{sw_cards}
 <h2>Sector heat map</h2>{table(R.get('sectors',[]),['sector','names','w1_pct','m1_pct','above_50d_pct','in_uptrend_pct','setups_today','setups_5d'],['sector','liquid names','1-week median %','1-month median %','% above 50-day','% in uptrend','setups today','setups last 5 days'],heat)}
 <h2>Top names per sector (in uptrend, by factor score)</h2>{table(secw,['sector','ticker','analysts','close','factor','rsi','m6_pct','w1_pct','setup'],['sector','ticker','analysts','close','factor','RSI','6-month %','1-week %','setup today'])}<div class=note>{e(AN.NOTE)}</div>
 <h2>Candidates per rule</h2>{table(rc,['rule','today','last_5_sessions','per_week_last_20'],['rule','today','last 5 sessions','per week (last 20 sessions)'])}<div class=note>A = baseline strict rules; B mild dip; C medium dip; D = B or C; _rsi2 / _rsi14 = with the oversold filter. Live: {e(SZ['entry_rule'])}.</div>

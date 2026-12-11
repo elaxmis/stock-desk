@@ -2,7 +2,7 @@ name: probe-sources
 # Checks from a GitHub runner that the free rate sources answer (Bank of England, OECD, Bank of Finland, euriborday.com, US Treasury; IMF, World Bank, ChinaBond, Nasdaq, NSE and SEC reported only). No secrets, no deploy.
 on:
   pull_request:
-    paths: [euribor.py, world.py, exdiv.py, edgar_facts.py, probe_sources.py, .github/workflows/probe.yml]
+    paths: [macro_dates.py, euribor.py, world.py, exdiv.py, edgar_facts.py, probe_sources.py, .github/workflows/probe.yml]
   workflow_dispatch:
 permissions:
   contents: read
