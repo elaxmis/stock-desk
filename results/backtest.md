@@ -547,3 +547,55 @@ Manas's window (12 Jun - 2026-12-04, today's S&P 500 + Nasdaq-100, entry at the 
 **Cross-check (13 Dec 2026):** Manas's examples are detected on the same breakout days: HAS 15 Oct 2026 (level 96.17 on dividend-adjusted closes vs his 97.04, 1.52x volume), TRV 22 Jun 2026 (307.68 vs 310.02, 2.21x), ABNB 28 Jul 2026 (148.93, exact; no dividend), MPC 10 Aug 2026 (318.00; flagged GAP/big candle here). Hand checks against raw cached prices (plain loops, not this module) agree on level, level age, depth, volume multiple, 50/200-day, extension and confirmation: AAPL 1 May 2017 (level 33.40, 1.51x, big candle so GAP), JPM 15 Oct 2019 (99.17, 2.06x, entry 18 Oct open 99.78), COST 31 May 2023 (475.46, 1.85x, entry 5 Jun open 477.54).
 
 **Caveats:** survivorship: 308 past S&P 500/400 members have no free Yahoo history and the Nasdaq-100 part is today's members, which flatters every row; Yahoo closes are dividend-adjusted, so levels sit slightly below unadjusted ones (signals and returns are unaffected in practice); Yahoo volume is consolidated (Manas: about 2.4x IBKR's figure), so the 1M-share floor is looser than it looks; no earnings block; 7 variants on the same history, so the best row is partly luck.
+
+## Fundamentals veto on the live rules (13 Dec 2026)
+
+Review doc fix 8 on the live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG setups only within the 50% cap): skip a rule-D setup that the Fundamentals scorecard (RULES.md 16) rates Avoid or that has a high-severity red flag. The live scorecard code is rebuilt point in time on the first trading day of each month within the point-in-time members: SEC facts cut to filings dated on or before that day (first-filed value per period), governance events over the 3 years before it. Stand-ins for Yahoo inputs with no free history: market cap = close x SEC share count, debt and cash from the SEC balance sheet, trailing P/E for forward P/E, analyst upside N/A. No verdict (Incomplete or no SEC data) = no veto. The two extras use SEC trailing-12-month figures (unknown if the period ended more than 200 days earlier). Same engine, data, costs, ECB conversion, fixed EUR 10,000 sizing and periods as above. Run with `python backtest/edgar_pit.py` (one-time free SEC download) then `python backtest/fund_veto.py` (writes results/fund_veto.json). Backtest only: the live rules and portfolio.yml are unchanged.
+
+| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades | setups vetoed % |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | Current live rules | 4.70 | -11.34 | 0.41 | 47.3 | 1.13 | 317 | – |
+| First 7 years | Veto: scorecard Avoid or a high-severity red flag (fix 8, primary) | 1.99 | -13.18 | 0.15 | 45.7 | 0.59 | 313 | 28.2 |
+| First 7 years | Veto: scorecard Avoid only | 0.70 | -21.44 | 0.03 | 43.8 | 0.40 | 322 | 27.4 |
+| First 7 years | Veto: high-severity red flag only | 4.71 | -11.34 | 0.42 | 47.2 | 1.11 | 316 | 0.8 |
+| First 7 years | Extra: TTM operating income < 0 | 2.76 | -12.04 | 0.23 | 45.6 | 0.69 | 309 | 7.4 |
+| First 7 years | Extra: TTM revenue down vs a year earlier | 3.59 | -10.12 | 0.36 | 46.4 | 0.70 | 308 | 21.0 |
+| First 7 years | Combination: scorecard Avoid or a high-severity red flag or TTM revenue down vs a year earlier (primary + the better extra) | 1.00 | -19.34 | 0.05 | 46.2 | 0.48 | 299 | 40.4 |
+| First 7 years | SPY buy & hold (EUR) | 12.63 | -33.61 | 0.38 | – | – | – | – |
+| Last 3 years | Current live rules | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 139 | – |
+| Last 3 years | Veto: scorecard Avoid or a high-severity red flag (fix 8, primary) | 4.72 | -14.09 | 0.33 | 47.1 | 0.79 | 119 | 34.2 |
+| Last 3 years | Veto: scorecard Avoid only | 4.37 | -14.07 | 0.31 | 45.2 | 0.49 | 126 | 33.1 |
+| Last 3 years | Veto: high-severity red flag only | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 139 | 1.1 |
+| Last 3 years | Extra: TTM operating income < 0 | 2.31 | -14.90 | 0.16 | 45.8 | 0.25 | 144 | 5.0 |
+| Last 3 years | Extra: TTM revenue down vs a year earlier | 7.06 | -9.85 | 0.72 | 45.8 | 1.28 | 144 | 22.0 |
+| Last 3 years | Combination: scorecard Avoid or a high-severity red flag or TTM revenue down vs a year earlier (primary + the better extra) | 5.43 | -12.60 | 0.43 | 44.7 | 0.66 | 132 | 46.8 |
+| Last 3 years | SPY buy & hold (EUR) | 18.32 | -22.76 | 0.80 | – | – | – | – |
+| Full 10 years | Current live rules | 3.88 | -15.33 | 0.25 | 44.4 | 0.95 | 453 | – |
+| Full 10 years | Veto: scorecard Avoid or a high-severity red flag (fix 8, primary) | 2.10 | -18.00 | 0.12 | 45.6 | 0.59 | 432 | 30.4 |
+| Full 10 years | Veto: scorecard Avoid only | 0.96 | -21.44 | 0.04 | 42.0 | 0.39 | 457 | 29.5 |
+| Full 10 years | Veto: high-severity red flag only | 3.79 | -16.45 | 0.23 | 44.4 | 0.91 | 455 | 0.9 |
+| Full 10 years | Extra: TTM operating income < 0 | 2.20 | -18.52 | 0.12 | 44.3 | 0.56 | 445 | 6.5 |
+| Full 10 years | Extra: TTM revenue down vs a year earlier | 4.58 | -10.12 | 0.45 | 46.3 | 1.18 | 430 | 21.4 |
+| Full 10 years | Combination: scorecard Avoid or a high-severity red flag or TTM revenue down vs a year earlier (primary + the better extra) | 1.50 | -19.34 | 0.08 | 45.6 | 0.56 | 425 | 42.8 |
+| Full 10 years | SPY buy & hold (EUR) | 14.36 | -33.61 | 0.43 | – | – | – | – |
+
+**Adoption gate** (first 7 years AND last 3 years): expectancy > 0 after costs; CAGR/DD above SPY's, or failing that above the live rules' (0.41 / 0.35), and then the dashboard must say it trails SPY; at least 30 trades; max DD under 15%; at least 3 actionable setups a week.
+
+| variant | expectancy > 0 | CAGR/DD > SPY | CAGR/DD > live | >= 30 trades | max DD < 15% | verdict |
+|---|---|---|---|---|---|---|
+| Veto: scorecard Avoid or a high-severity red flag (fix 8, primary) | yes | no | no | yes | yes | **fails** |
+| Veto: scorecard Avoid only | yes | no | no | yes | no | **fails** |
+| Veto: high-severity red flag only | yes | no | no | yes | yes | **fails** |
+| Extra: TTM operating income < 0 | yes | no | no | yes | yes | **fails** |
+| Extra: TTM revenue down vs a year earlier | yes | no | no | yes | yes | **fails** |
+| Combination: scorecard Avoid or a high-severity red flag or TTM revenue down vs a year earlier (primary + the better extra) | yes | no | no | yes | no | **fails** |
+
+**Coverage** (share of rule-D setups by scorecard state on the setup day; S&P 400 setups in brackets):
+
+| period | setups | Avoid % | high flag (not Avoid) % | rated, no veto % | no verdict (no veto) % |
+|---|---|---|---|---|---|
+| First 7 years | 89,578 (35,291) | 27.4 (29.1) | 0.8 (1.0) | 50.0 (48.1) | 21.8 (21.8) |
+| Last 3 years | 53,322 (22,738) | 33.1 (33.9) | 1.1 (0.6) | 57.0 (54.1) | 8.9 (11.4) |
+| Full 10 years | 142,900 (58,029) | 29.5 (31.0) | 0.9 (0.8) | 52.6 (50.5) | 17.0 (17.7) |
+
+Caveats: tickers without SEC data (mostly delisted names missing from today's SEC ticker map) are never vetoed; the Yahoo stand-ins differ from the live scorecard (trailing not forward P/E, no analyst upside), so verdicts near a band edge can differ; going-concern and material-weakness flags are off in the live config and stay off; the survivorship caveats above apply; several variants on the same history, so the best row is partly luck.
