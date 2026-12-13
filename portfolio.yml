@@ -31,6 +31,8 @@ swing_rules:                # RULES.md explains each one; picked by the walk-for
   news_check_top: 25        #   only the shown candidates are checked; cached per ticker per day in data/news_cache.json
   news_proxy_filter: false  # price/volume stand-in for news-driven drops (gap down >5% or 3x-volume down day in the 5 sessions before): see results/backtest.md
   trend_max_below_high_pct: 35   # trend filter: close within 35% of the 52-week high; null = off. 25/50/off tested, none better in both periods (results/backtest.md)
+  chase_max_pct: 2          # DISPLAY ONLY (review fix 4): "don't chase above" = signal-day close + 2%; skip if it opens below the stop
+  red_actionable_top: 3     # DISPLAY ONLY (review fix 6): under RED the top 3 OK setups (sector cap still applies) are labelled actionable, the rest "watch"; trades, sizes and alerts unchanged
 
 recovery:                   # Recovery WATCH table (RULES.md 9): no allocation, no orders, no trading alerts; never changes swing_rules. Not backtested.
   enabled: true
