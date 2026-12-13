@@ -94,6 +94,7 @@ no effect on the rules).
   60, distance to the averages, volume trend, drawdown) and the cycle phase only rank; they never create a trade.
 - Signals are judged on the **finished close**. The ~19:30 Helsinki run sees an unfinished bar, so anything it finds is
   marked **PENDING close** and is confirmed (or dropped) by the next run after the US close. Act at the next open.
+- **Daily breakout rule: tested 13 Dec 2026, not adopted.** Manas's 60-session closing-high breakout (1.5x volume, close > 50-day > 200-day, <= 5% above the level, 2 confirming closes) with his +10% / failure / 30-day exits, A-grade only, the 1-3 month ATR exits, the S&P 400 universe and market-light sizing: every variant fails the gate (CAGR/DD below SPY and the live rules in both periods; expectancy below zero and max drawdown over 15% in at least one period each). Code `backtest/breakout.py`; results/backtest.md, "Daily breakout rule". Live rules unchanged.
 
 ### 4.1 REPEAT history (shown on every setup; filter off)
 
