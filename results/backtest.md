@@ -806,3 +806,68 @@ Manas's review doc, "Horizon buckets", 1-3 months. **Sources:** (1) Breakout wat
 **Verdict:** 0 of 10 variants pass the gate. No variant has positive bucket expectancy in both periods: next-open entries lose in the first 7 years and pullback entries lose in the last 3 years, the leaders-after-RED source loses in both, and monthly breakouts alone only work in the last 3 years. Nothing changes live.
 
 Caveats: the doc's sources needed readings (above); 220 of 1142 tickers have no Yahoo monthly history before 2014 (listed later, delisted or not served), so their 60-month bases can only complete from 2019; survivorship caveats above apply; no earnings block on breakouts (the doc lists none); in the add-on the live rules fill the 5 slots and the invested cap first, so the bucket gets only 0-38 trades and its account effect is mostly displacement of live trades (hint only, < 30 trades); 10 variants on one history, so the best row is partly luck.
+
+## 3-6 and 6-12 month buckets (13 Dec 2026, backtest only)
+
+Manas's review doc, "Horizon buckets", 3-6 and 6-12 months. **Fundamentals** are the live scorecard rebuilt point in time on the first trading day of each month, as in the fundamentals veto section (SEC facts filed on or before that day, sector-relative within the point-in-time members, analyst upside N/A so sentiment is neutral); the monthly rebuild stands in for the recheck after each earnings report. **Forward P/E has no free history: a trailing P/E (price as traded / SEC trailing-12-month EPS) against the median positive trailing P/E of the same sector's members is used instead.** **3-6 months:** Good or Strong (score 65+) with no high-severity flag, close above a rising 50-day (above its level 10 sessions earlier, Recovery's check) and above the 200-day, 6-month return in the top half of the members; entry the next open after a bounce day at the 50-day (low within 2% of it, close above it and up on the day); exits on a close 12% below the fill, a close below the 200-day, Avoid or a high-severity flag at a recheck, or a weekly close below the 50-day. **6-12 months:** Strong (80+), net cash or D/E under 1 (SEC balance sheet), trailing P/E at or below the sector median; entry the next open after a close above the 200-day (variant: only when it reclaims the 200-day after a close below it in the 10 sessions before); exits on two weekly closes in a row below the 200-day, a weekly close 20% below the highest weekly close, or Avoid at a recheck. "Thesis breaks" cannot be tested as written; the main rows omit it and one variant reads it as the score falling below 65 or the balance-sheet test failing at a recheck. **Money:** a separate EUR 10,000 sleeve per bucket (not mixed with the swing account), equal weight: up to 10 positions of EUR 1,000, at most 3 per sector, ranked by score then 6-month return; a RED light only pauses new entries and never forces a sale. Stops are on closes, sold at the next open. Same costs, ECB conversion and periods as above. Run `python backtest/edgar_pit.py` (one-time free SEC download) then `python backtest/buckets312.py` (writes results/buckets312.json). Backtest only: rules.py, portfolio.yml and the dashboard are unchanged.
+
+Point-in-time coverage (share of member-days, full 10 years): scored 83%, with a verdict 79%, Good/Strong without high flag 30%, Strong 8%, balance sheet known 83%, trailing P/E known 90%, Strong + balance + P/E test 3.6%.
+
+**3-6 month bucket** (own sleeve):
+
+| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades | avg days held |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | 3-6m as written: pullback to the 50-day on a bounce day | 3.66 | -21.97 | 0.17 | 30.4 | 0.58 | 483 | 29 |
+| First 7 years | 3-6m: next open when eligible (no pullback wait) | 6.19 | -18.72 | 0.33 | 37.6 | 1.40 | 370 | 40 |
+| First 7 years | 3-6m: bounce entry, no weekly 50-day trail | 8.29 | -19.13 | 0.43 | 37.9 | 4.97 | 153 | 102 |
+| First 7 years | Current live rules (swing account) | 4.70 | -11.34 | 0.41 | 47.3 | 1.13 | 317 | – |
+| First 7 years | SPY buy & hold (EUR) | 12.63 | -33.61 | 0.38 | – | – | – | – |
+| Last 3 years | 3-6m as written: pullback to the 50-day on a bounce day | 7.54 | -13.03 | 0.58 | 36.5 | 0.98 | 244 | 28 |
+| Last 3 years | 3-6m: next open when eligible (no pullback wait) | 11.24 | -15.95 | 0.70 | 40.9 | 2.12 | 181 | 37 |
+| Last 3 years | 3-6m: bounce entry, no weekly 50-day trail | 11.72 | -27.41 | 0.43 | 35.4 | 4.99 | 79 | 89 |
+| Last 3 years | Current live rules (swing account) | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 139 | – |
+| Last 3 years | SPY buy & hold (EUR) | 18.32 | -22.76 | 0.80 | – | – | – | – |
+| Full 10 years | 3-6m as written: pullback to the 50-day on a bounce day | 4.98 | -21.97 | 0.23 | 31.7 | 0.87 | 716 | 29 |
+| Full 10 years | 3-6m: next open when eligible (no pullback wait) | 6.89 | -18.72 | 0.37 | 37.8 | 1.74 | 542 | 40 |
+| Full 10 years | 3-6m: bounce entry, no weekly 50-day trail | 9.16 | -19.13 | 0.48 | 35.5 | 6.54 | 217 | 105 |
+| Full 10 years | Current live rules (swing account) | 3.88 | -15.33 | 0.25 | 44.4 | 0.95 | 453 | – |
+| Full 10 years | SPY buy & hold (EUR) | 14.36 | -33.61 | 0.43 | – | – | – | – |
+
+**6-12 month bucket** (own sleeve):
+
+| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades | avg days held |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | 6-12m as written: above the 200-day | 2.48 | -31.79 | 0.08 | 33.3 | 1.36 | 132 | 111 |
+| First 7 years | 6-12m: only when reclaiming the 200-day | 0.75 | -33.28 | 0.02 | 24.8 | 0.59 | 161 | 80 |
+| First 7 years | 6-12m: above the 200-day + thesis-break exit (score < 65 or balance test fails) | 2.54 | -33.62 | 0.08 | 36.4 | 1.38 | 143 | 107 |
+| First 7 years | 6-12m: above the 200-day, no P/E test | 5.92 | -31.16 | 0.19 | 38.2 | 4.08 | 123 | 127 |
+| First 7 years | Current live rules (swing account) | 4.70 | -11.34 | 0.41 | 47.3 | 1.13 | 317 | – |
+| First 7 years | SPY buy & hold (EUR) | 12.63 | -33.61 | 0.38 | – | – | – | – |
+| Last 3 years | 6-12m as written: above the 200-day | 12.70 | -20.29 | 0.63 | 37.7 | 7.18 | 69 | 102 |
+| Last 3 years | 6-12m: only when reclaiming the 200-day | 20.78 | -18.82 | 1.10 | 42.3 | 9.96 | 78 | 88 |
+| Last 3 years | 6-12m: above the 200-day + thesis-break exit (score < 65 or balance test fails) | 10.82 | -20.44 | 0.53 | 38.9 | 5.37 | 72 | 97 |
+| Last 3 years | 6-12m: above the 200-day, no P/E test | 9.26 | -20.01 | 0.46 | 36.2 | 4.55 | 69 | 103 |
+| Last 3 years | Current live rules (swing account) | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 139 | – |
+| Last 3 years | SPY buy & hold (EUR) | 18.32 | -22.76 | 0.80 | – | – | – | – |
+| Full 10 years | 6-12m as written: above the 200-day | 5.80 | -31.79 | 0.18 | 32.8 | 3.91 | 192 | 113 |
+| Full 10 years | 6-12m: only when reclaiming the 200-day | 6.65 | -33.28 | 0.20 | 29.0 | 4.30 | 221 | 88 |
+| Full 10 years | 6-12m: above the 200-day + thesis-break exit (score < 65 or balance test fails) | 5.15 | -33.62 | 0.15 | 35.4 | 3.20 | 206 | 108 |
+| Full 10 years | 6-12m: above the 200-day, no P/E test | 6.41 | -31.16 | 0.21 | 36.4 | 4.71 | 184 | 124 |
+| Full 10 years | Current live rules (swing account) | 3.88 | -15.33 | 0.25 | 44.4 | 0.95 | 453 | – |
+| Full 10 years | SPY buy & hold (EUR) | 14.36 | -33.61 | 0.43 | – | – | – | – |
+
+**Adoption gate** (first 7 years AND last 3 years; the 3-setups-a-week rule is for the 1-month bucket only):
+
+| variant | expectancy > 0 | CAGR/DD > SPY | CAGR/DD > live | >= 30 trades | max DD < 15% | verdict |
+|---|---|---|---|---|---|---|
+| 3-6m as written: pullback to the 50-day on a bounce day | yes | no | no | yes | no | **fails** |
+| 3-6m: next open when eligible (no pullback wait) | yes | no | no | yes | no | **fails** |
+| 3-6m: bounce entry, no weekly 50-day trail | yes | no | yes | yes | no | **fails** |
+| 6-12m as written: above the 200-day | yes | no | no | yes | no | **fails** |
+| 6-12m: only when reclaiming the 200-day | yes | no | no | yes | no | **fails** |
+| 6-12m: above the 200-day + thesis-break exit (score < 65 or balance test fails) | yes | no | no | yes | no | **fails** |
+| 6-12m: above the 200-day, no P/E test | yes | no | no | yes | no | **fails** |
+
+**Verdict:** 0 of 7 variants pass the gate. Every variant has a max drawdown over 15% in at least one period; 3-6m: bounce entry, no weekly 50-day trail meets every other test (positive expectancy, CAGR/DD above the live rules in both periods though below SPY's in the last 3 years, 30+ trades) and fails on drawdown only. In the 3-6 month bucket as written, entries sit right at the 50-day, so 86% of trades end on the weekly close below the 50-day after about a month. Nothing is built live either way; this section is a report only.
+
+Caveats: trailing P/E is a stand-in for forward P/E; the scorecard stand-ins (market cap from SEC shares, no analyst upside) can move verdicts near a band edge; tickers without SEC data (mostly delisted names) are never rated, so they never enter (a survivorship tilt toward today's listed names); the monthly recheck sees a new report up to a month late; stops are close-based; the survivorship caveats above apply; 7 variants on one history, so the best row is partly luck.
