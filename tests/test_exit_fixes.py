@@ -29,6 +29,9 @@ def test_atr_trail_by_light_after_booking():
     assert XF.update_x(p, 116, 2, 50, 110, 100, 'GREEN', 20, False, CF, atr_trail='book') == [(0.5, 'book profit +15%')]
     XF.update_x(p, 120, 2, 50, 110, 100, 'GREEN', 20, False, CF, atr_trail='book'); assert p.stop == 114     # 3x ATR, not 10% (108)
     XF.update_x(p, 119, 2, 50, 110, 100, 'RED', 20, False, CF, atr_trail='book'); assert p.stop == 116       # 2x under RED
+    r = pos(); XF.update_x(r, 116, 2, 50, 110, 100, 'GREEN', 20, False, CF, atr_trail='book')
+    XF.update_x(r, 120, 2, 50, 110, 100, 'YELLOW', 26, False, CF, atr_trail='book'); assert r.stop == 116     # 2x with VIX over 25
+    assert XF.trail_k('YELLOW', 20) == 3.0 and XF.trail_k('RED', 12) == 2.0
     q = pos(); XF.update_x(q, 104, 1, 50, 100, 100, 'GREEN', 20, False, CF, atr_trail='entry'); assert q.stop == 101   # from entry
 
 def test_time_stop_days():

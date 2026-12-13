@@ -218,7 +218,7 @@ An intraday STRONG stays **PENDING close** like any other signal.
 The adaptive ATR trail (k = 3/2.5/2 by light, 1.5 when stretched, near earnings or VIX > 30, initial stop 2x ATR capped
 at -8%, 1/3 + 1/3 scale-outs, close below the 50-day) is fully coded and tested. It lost to these exits in the test, so it
 is off. Switch with `swing_rules.exit_style` (`thirds`, `half15`, `trail`) in `portfolio.yml` if a later test favours it.
-- **Exit fixes 9-11 (review doc): tested 13 Dec 2026, not adopted.** On the live rules: an intraday (GTC) stop, a 45- or 60-day time stop, an exit on a close below the 50-day, and a market-light ATR trail (after booking or from entry), each alone and the best combination. None passes the gate: each lowers CAGR/DD in the first 7 years and none beats SPY in both periods (the 45-day time stop is the closest: 0.24 / 0.66 vs live 0.41 / 0.35). Code: backtest/exit_fixes.py; results/backtest.md, "Exit and stop fixes on the live rules". Live exits unchanged.
+- **Exit fixes 9-11 (review doc): tested 13 Dec 2026, not adopted.** On the live rules, as the review doc words them: an intraday (GTC) stop, a 45- or 60-day time stop, an exit on a close below the 50-day with no time stop, and the light-based ATR trail (2x under RED or with VIX over 25, else 3x; after booking or from entry), each alone and the best combination. None passes the gate: each lowers CAGR/DD in the first 7 years and none beats SPY in both periods (the 45-day time stop is the closest: 0.24 / 0.66 vs live 0.41 / 0.35). Code: backtest/exit_fixes.py; results/backtest.md, "Exit and stop fixes on the live rules". Live exits unchanged.
 
 ## 7. Records
 
