@@ -487,3 +487,100 @@ Live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG 
 - **Live + score ≥ 60: does not qualify.** CAGR/DD 0.12 vs 0.41 (first 7 years), -0.10 vs 0.35 (last 3 years); skips 129,425 signals.
 
 **Decision:** no threshold helps in both periods, so the score stays display-only (not a swing filter).
+
+## RED-market leaders setup (13 Dec 2026, backtest only)
+
+Review doc "New setup: RED-market leaders". Scan only on RED closes: stock/SPY ratio at a 63-day high or down less than a third of SPY's fall since SPY's last 52-week high (or up); close above a rising 50-day (higher than 10 sessions ago) and within 10% of the 52-week closing high; up-day volume above down-day volume over 20 sessions; no earnings within 5 trading days (SEC 8-K 2.02 dates); live liquidity and point-in-time members; quality veto (not Avoid, no high-severity flag; the point-in-time scorecard of `backtest/fund_veto.py`, no verdict = no veto) tested on and off. Entries: (a) low touched the 10- or 20-day (within 1%) on a bounce day with the close above the 20-day; (b) new 52-week closing high on volume >= 1.5x the prior 50-day average. Next open, skipped above signal close +2%. Exits: initial stop the tighter of 2x ATR(14) and -7.5%; break-even after +5% (also +7%); while RED (and until the light turns GREEN) trail 2x ATR below the highest close or exit on a close below the 20-day; once GREEN 3x ATR or a close below the 50-day; always exit when the stock/SPY ratio closes at a 20-day low; no profit booking or time stop. Half size, at most 3 leaders, inside the 50% RED cap with the live positions, sector cap 2, 5% open-risk cap. **Add-on** = live rules + leaders in one EUR 10,000 account; **alone** = leaders only. Same engine loop, costs, ECB conversion, fixed sizing and periods as above. Run `python backtest/leaders.py` (after `backtest/edgar_pit.py`); writes results/leaders.json. Backtest only: the live rules, portfolio.yml and the dashboard are unchanged.
+
+| period | variant | CAGR % | max DD % | CAGR / DD | expectancy %/trade (all) | trades (leader trades) | leader expectancy % |
+|---|---|---|---|---|---|---|---|
+| First 7 years | Current live rules (RED = STRONG only) | 4.70 | -11.34 | 0.41 | 1.13 | 317 (0) | – |
+| First 7 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +5%, quality veto | 4.36 | -12.52 | 0.35 | 0.86 | 361 (81) | 0.07 |
+| First 7 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +5%, no veto | 3.62 | -18.39 | 0.20 | 1.03 | 363 (80) | 0.84 |
+| First 7 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +7%, quality veto | 4.36 | -12.52 | 0.35 | 0.89 | 359 (81) | 0.02 |
+| First 7 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +7%, no veto | 3.62 | -18.39 | 0.20 | 1.03 | 363 (80) | 0.84 |
+| First 7 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +5%, quality veto | 4.14 | -13.74 | 0.30 | 0.98 | 330 (42) | -1.39 |
+| First 7 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +5%, no veto | 2.87 | -13.05 | 0.22 | 0.61 | 344 (51) | -1.67 |
+| First 7 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +7%, quality veto | 3.50 | -13.74 | 0.25 | 0.76 | 336 (43) | -1.26 |
+| First 7 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +7%, no veto | 2.85 | -13.05 | 0.22 | 0.59 | 344 (51) | -1.77 |
+| First 7 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +5%, quality veto | -0.06 | -14.16 | -0.00 | 0.01 | 228 (228) | 0.01 |
+| First 7 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +5%, no veto | 0.51 | -10.67 | 0.05 | 0.26 | 229 (229) | 0.26 |
+| First 7 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +7%, quality veto | -0.10 | -14.20 | -0.01 | -0.00 | 228 (228) | -0.00 |
+| First 7 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +7%, no veto | 0.47 | -10.69 | 0.04 | 0.25 | 229 (229) | 0.25 |
+| First 7 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +5%, quality veto | -2.23 | -17.11 | -0.13 | -1.14 | 140 (140) | -1.14 |
+| First 7 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +5%, no veto | -2.85 | -20.09 | -0.14 | -1.43 | 145 (145) | -1.43 |
+| First 7 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +7%, quality veto | -1.96 | -15.27 | -0.13 | -1.01 | 139 (139) | -1.01 |
+| First 7 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +7%, no veto | -2.56 | -18.43 | -0.14 | -1.29 | 144 (144) | -1.29 |
+| First 7 years | SPY buy & hold (EUR) | 12.63 | -33.61 | 0.38 | – | – | – |
+| Last 3 years | Current live rules (RED = STRONG only) | 4.71 | -13.57 | 0.35 | 0.59 | 139 (0) | – |
+| Last 3 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +5%, quality veto | -2.66 | -25.58 | -0.10 | -0.76 | 171 (32) | -1.54 |
+| Last 3 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +5%, no veto | -1.10 | -18.61 | -0.06 | -0.59 | 173 (26) | -1.56 |
+| Last 3 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +7%, quality veto | -2.66 | -25.58 | -0.10 | -0.76 | 171 (32) | -1.54 |
+| Last 3 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +7%, no veto | -1.10 | -18.61 | -0.06 | -0.59 | 173 (26) | -1.56 |
+| Last 3 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +5%, quality veto | -0.10 | -16.43 | -0.01 | 0.01 | 160 (18) | -1.56 |
+| Last 3 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +5%, no veto | -1.88 | -22.38 | -0.08 | -0.48 | 159 (25) | -2.37 |
+| Last 3 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +7%, quality veto | -0.10 | -16.43 | -0.01 | 0.01 | 160 (18) | -1.56 |
+| Last 3 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +7%, no veto | 1.88 | -14.29 | 0.13 | -0.03 | 169 (21) | 0.07 |
+| Last 3 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +5%, quality veto | 1.21 | -8.83 | 0.14 | 0.92 | 80 (80) | 0.92 |
+| Last 3 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +5%, no veto | -1.82 | -10.89 | -0.17 | -0.84 | 85 (85) | -0.84 |
+| Last 3 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +7%, quality veto | 1.81 | -8.83 | 0.20 | 1.30 | 77 (77) | 1.30 |
+| Last 3 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +7%, no veto | -1.23 | -9.42 | -0.13 | -0.56 | 83 (83) | -0.56 |
+| Last 3 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +5%, quality veto | -2.77 | -10.05 | -0.28 | -1.20 | 67 (67) | -1.20 |
+| Last 3 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +5%, no veto | 1.01 | -8.16 | 0.12 | 1.03 | 72 (72) | 1.03 |
+| Last 3 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +7%, quality veto | -2.79 | -10.10 | -0.28 | -1.21 | 67 (67) | -1.21 |
+| Last 3 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +7%, no veto | 1.00 | -8.84 | 0.11 | 1.07 | 70 (70) | 1.07 |
+| Last 3 years | SPY buy & hold (EUR) | 18.32 | -22.76 | 0.80 | – | – | – |
+| Full 10 years | Current live rules (RED = STRONG only) | 3.88 | -15.33 | 0.25 | 0.95 | 453 (0) | – |
+| Full 10 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +5%, quality veto | 3.81 | -12.52 | 0.30 | 0.64 | 526 (103) | 0.15 |
+| Full 10 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +5%, no veto | 1.84 | -22.51 | 0.08 | 0.59 | 524 (100) | 0.39 |
+| Full 10 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +7%, quality veto | 3.81 | -12.52 | 0.30 | 0.66 | 524 (103) | 0.11 |
+| Full 10 years | Live + leaders: entry (a) pullback to 10/20-day, break-even +7%, no veto | 1.84 | -22.51 | 0.08 | 0.59 | 524 (100) | 0.39 |
+| Full 10 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +5%, quality veto | 2.67 | -16.09 | 0.17 | 0.70 | 479 (60) | -1.11 |
+| Full 10 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +5%, no veto | 3.49 | -13.05 | 0.27 | 1.08 | 481 (71) | 0.90 |
+| Full 10 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +7%, quality veto | 3.28 | -13.74 | 0.24 | 0.60 | 482 (61) | -1.24 |
+| Full 10 years | Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +7%, no veto | 3.35 | -13.05 | 0.26 | 1.01 | 483 (71) | 0.82 |
+| Full 10 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +5%, quality veto | 0.32 | -19.33 | 0.02 | 0.25 | 308 (308) | 0.25 |
+| Full 10 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +5%, no veto | -0.17 | -17.25 | -0.01 | -0.03 | 314 (314) | -0.03 |
+| Full 10 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +7%, quality veto | 0.47 | -19.38 | 0.02 | 0.33 | 305 (305) | 0.33 |
+| Full 10 years | Leaders alone: entry (a) pullback to 10/20-day, break-even +7%, no veto | -0.03 | -15.97 | -0.00 | 0.03 | 312 (312) | 0.03 |
+| Full 10 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +5%, quality veto | -2.54 | -26.69 | -0.10 | -1.16 | 207 (207) | -1.16 |
+| Full 10 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +5%, no veto | -1.64 | -27.58 | -0.06 | -0.61 | 217 (217) | -0.61 |
+| Full 10 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +7%, quality veto | -2.34 | -24.92 | -0.09 | -1.08 | 206 (206) | -1.08 |
+| Full 10 years | Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +7%, no veto | -1.45 | -26.59 | -0.05 | -0.52 | 214 (214) | -0.52 |
+| Full 10 years | SPY buy & hold (EUR) | 14.36 | -33.61 | 0.43 | – | – | – |
+
+**Adoption gate** (first 7 years AND last 3 years; for leaders alone the setups/week test counts leader signals):
+
+| variant | expectancy > 0 | CAGR/DD > SPY | CAGR/DD > live | >= 30 trades | max DD < 15% | >= 3 setups/wk | verdict |
+|---|---|---|---|---|---|---|---|
+| Live + leaders: entry (a) pullback to 10/20-day, break-even +5%, quality veto | no | no | no | yes | no | yes | **fails** |
+| Live + leaders: entry (a) pullback to 10/20-day, break-even +5%, no veto | no | no | no | yes | no | yes | **fails** |
+| Live + leaders: entry (a) pullback to 10/20-day, break-even +7%, quality veto | no | no | no | yes | no | yes | **fails** |
+| Live + leaders: entry (a) pullback to 10/20-day, break-even +7%, no veto | no | no | no | yes | no | yes | **fails** |
+| Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +5%, quality veto | yes | no | no | yes | no | yes | **fails** |
+| Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +5%, no veto | no | no | no | yes | no | yes | **fails** |
+| Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +7%, quality veto | yes | no | no | yes | no | yes | **fails** |
+| Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +7%, no veto | no | no | no | yes | yes | yes | **fails** |
+| Leaders alone: entry (a) pullback to 10/20-day, break-even +5%, quality veto | yes | no | no | yes | yes | yes | **fails** |
+| Leaders alone: entry (a) pullback to 10/20-day, break-even +5%, no veto | no | no | no | yes | yes | yes | **fails** |
+| Leaders alone: entry (a) pullback to 10/20-day, break-even +7%, quality veto | no | no | no | yes | yes | yes | **fails** |
+| Leaders alone: entry (a) pullback to 10/20-day, break-even +7%, no veto | no | no | no | yes | yes | yes | **fails** |
+| Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +5%, quality veto | no | no | no | yes | no | no | **fails** |
+| Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +5%, no veto | no | no | no | yes | no | yes | **fails** |
+| Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +7%, quality veto | no | no | no | yes | no | no | **fails** |
+| Leaders alone: entry (b) 52-week high on 1.5x volume, break-even +7%, no veto | no | no | no | yes | no | yes | **fails** |
+
+**RED windows** (full 10 years: 708 RED days in 76 spells). Equity return % of the whole account on RED days only and on the 60 trading days after each RED spell; then each QQQ fall (peak to trough in this data): account return % / max DD % in the window, and trades entered in it (leaders; the live rule's trades bought after a RED close = STRONG only) with their average return %. Shown: the live rules, the best add-on (Live + leaders: entry (b) 52-week high on 1.5x volume, break-even +7%, no veto) and the best stand-alone (Leaders alone: entry (a) pullback to 10/20-day, break-even +5%, quality veto) by the weaker period's CAGR/DD. Under 30 trades = a hint, not proof.
+
+| window | live rules | best add-on | best leaders alone |
+|---|---|---|---|
+| RED days only, return % | -35.81 | -38.58 | -20.01 |
+| 60 days after each RED spell, return % | 102.35 | 92.97 | 28.79 |
+| Aug-Dec 2018 (2018-08-29 to 2018-12-24, QQQ -22.8%) | -7.78 / -10.00; live RED trades 21 (-3.65%) | -8.09 / -9.42; leader trades 3 (0.20%) | -3.51 / -4.34; leader trades 19 (-2.45%) |
+| Feb-Mar 2020 (2020-02-19 to 2020-03-23, QQQ -28.6%) | -8.40 / -11.34; live RED trades 21 (-3.18%) | -10.27 / -13.05; leader trades 4 (-5.95%) | -3.99 / -5.52; leader trades 15 (-2.98%) |
+| Dec 2021-Nov 2022 (2021-11-19 to 2022-11-03, QQQ -35.1%) | 2.88 / -5.42; live RED trades 59 (1.08%) | 3.27 / -5.60; leader trades 16 (-0.72%) | -2.17 / -6.38; leader trades 63 (-0.55%) |
+| Feb-Apr 2025 (2025-02-19 to 2025-04-08, QQQ -22.8%) | -8.81 / -8.81; live RED trades 14 (-5.49%) | -7.55 / -7.55; leader trades 2 (-5.44%) | -4.65 / -4.65; leader trades 7 (-4.71%) |
+
+The live RED rule over each period (trades bought after a RED close, STRONG only): First 7 years 194 trades, avg 0.72%; Last 3 years 81 trades, avg -0.51%; Full 10 years 277 trades, avg 0.46%.
+
+Caveats: RED spells are few, so leader trade counts are small (see the table: under 30 = hint, not proof); the pullback and volume definitions are this test's reading of the doc's words; the scorecard veto uses Yahoo stand-ins (#37) and no verdict = no veto; earnings dates are SEC 8-K 2.02 filings (missing for some delisted names); survivorship caveats above apply; 16 variants on one history, so the best row is partly luck.
