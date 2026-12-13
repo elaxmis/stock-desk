@@ -3,6 +3,7 @@ Pure rendering: s3_dashboard.py passes the data (data/screens.json, data/analyst
 Guest page: held names are removed and the ranks renumbered (no gaps that would hint at a holding). Display only, no orders."""
 import html
 import analysts as AN
+from common import UNTESTED
 import screens as SC
 e=html.escape
 def big(v,cur=None):
@@ -13,6 +14,7 @@ def big(v,cur=None):
     for d,s in ((1e9,'B'),(1e6,'M'),(1e3,'K')):
         if abs(v)>=d: return f"{p}{v/d:,.1f}{s}"
     return f"{p}{v:,.0f}"
+def chart(t,market): return f"<a href='{e(SC.tv_url(t,market))}' target=_blank rel=noopener>chart</a>"
 def _rank(rows,hide):
     return [dict(r,rank=i+1) for i,r in enumerate(x for x in rows if x['ticker'] not in hide)]
 def rows(S,A,market,guest,held):
@@ -21,7 +23,8 @@ def rows(S,A,market,guest,held):
     up=SC.upside_rows([{'Symbol':r['ticker'],'Name':r.get('name'),'Sector':r.get('sector')} for r in S['traded']],A)
     return {'mt':[dict(r,avg_vol_s=big(r['avg_vol']),last_vol_s=big(r['last_vol']),value_s=big(r['avg_value'],cur)) for r in _rank(S['traded'],hide)],
             'au':[dict(r,analysts=AN.cell(A,r['ticker'],cur)) for r in _rank(up,hide)],
-            'bo':[dict(r,vs_hi=-r['below_hi_pct']) for r in _rank(S['breakout'],hide)]}
+            'bo':[dict(r,vs_hi=-r['below_hi_pct'],chart=chart(r['ticker'],market)) for r in _rank(S['breakout'],hide)],
+            'bd':[dict(r,a_grade='A' if r.get('grade')=='A' else '–',gap_s='GAP: wait for retest' if r.get('gap') else '',chart=chart(r['ticker'],market)) for r in _rank(S.get('daily') or [],hide)]}
 NAMES={'mt':'Most traded','au':'Analyst upside','bo':'Breakout watch'}
 def _go_tab(mkt_id,tab_id,text):
     return (f"<button class=lo style='float:none;margin:2px 0 8px;padding:3px 10px;font-size:12px;cursor:pointer' "
@@ -48,7 +51,7 @@ def summary(SS,A,guest,held_by_mkt,table,disp_by_mkt):
     return out
 def tabs(S,A,market,guest,held,table,disp=lambda t:t,id_prefix=''):
     """[(key, label, html)] for one market. S: screens.json[market] (None = not built yet); held: stored tickers to hide on the guest page."""
-    if not S: return [(id_prefix+k,n,"<p class=note>No screen data yet. The next run fills this tab.</p>") for k,n in (('mt','Most traded'),('au','Analyst upside'),('bo','Breakout watch'))]
+    if not S: return [(id_prefix+k,n,(UNTESTED if k=='au' else '')+"<p class=note>No screen data yet. The next run fills this tab.</p>") for k,n in (('mt','Most traded'),('au','Analyst upside'),('bo','Breakout watch'))]
     cur='INR' if market=='IN' else 'USD'; px='₹' if cur=='INR' else '$'
     uni=('S&P 500 + Nasdaq-100' if market=='US' else 'Nifty 500')+f" ({S['n']} names)"
     nm=[] if market=='US' else ['name']; nh=[] if market=='US' else ['company']
@@ -62,7 +65,7 @@ def tabs(S,A,market,guest,held,table,disp=lambda t:t,id_prefix=''):
     # 2. Analyst upside
     cov=sum(1 for r in S['traded'] if (A or {}).get(r['ticker']) and A[r['ticker']].get('target'))
     ur=[show(r) for r in RW['au']]
-    au=(f"<h2>Analyst upside: {e(uni)}</h2><div class=note>Ranked by % upside from the last close to the Yahoo mean analyst price target, best first. "
+    au=UNTESTED+(f"<h2>Analyst upside: {e(uni)}</h2><div class=note>Ranked by % upside from the last close to the Yahoo mean analyst price target, best first. "
         f"Only names with at least {SC.MIN_ANALYSTS} analysts (so one-analyst outliers do not top the list): {len(ur)} names; {cov} of {S['n']} have a Yahoo target today. "
         f"Targets are opinions, often stale after big moves. {e(AN.NOTE)}</div>"
         +table(ur,['rank','ticker']+nm+['sector','upside_pct','analysts','close'],['#','ticker']+nh+['sector','upside to mean target %','analysts','price '+px],market=market,minf=('upside_pct','min upside %')))
@@ -74,6 +77,19 @@ def tabs(S,A,market,guest,held,table,disp=lambda t:t,id_prefix=''):
         f"Qualifies when the close is between {SC.NEAR_BELOW:g}% below and {SC.NEAR_ABOVE:g}% above the range high and above its 50-day average. "
         "Score (0-100) = closeness to the range high (40) + narrow range (25) + base length, full at 10 years (15) + volume pickup, 50-day vs 1-year average volume (20). "
         f"{S.get('breakout_qualified',len(br))} qualify today; the top {SC.TOP_N} are shown (RULES.md 11.3).</div>"
-        +table(br,['rank','ticker']+nm+['sector','score','years','range_lo','range_hi','width_pct','vs_hi','close','drift_pct_yr','vol_ratio'],
-               ['#','ticker']+nh+['sector','score','years in range',f'range low {px}',f'range high {px}','range width %','% vs range high','price '+px,'base trend %/yr','volume 50d/1y'],market=market,minf=('score','min score')))
+        +table(br,['rank','ticker']+nm+['sector','score','years','range_lo','range_hi','width_pct','vs_hi','close','drift_pct_yr','vol_ratio','chart'],
+               ['#','ticker']+nh+['sector','score','years in range',f'range low {px}',f'range high {px}','range width %','% vs range high','price '+px,'base trend %/yr','volume 50d/1y','TradingView'],market=market,minf=('score','min score'),raw=('chart',)))
+    # 3b. Daily breakouts, 60-session base (RULES.md 11.3.1): watchlist only, same tab, under the monthly list
+    dr=[show(r) for r in RW['bd']]
+    bo+=(f"<h3>Daily breakouts (60-day base)</h3><div class=pend><b>{e(SC.DAILY_NOTE)}</b> Not part of the swing rules: no alerts, sizing or ranking.</div>"
+         "<div class=note>Level = highest close of the 60 sessions before the breakout day, set at least 5 sessions earlier; base at most 30% deep. "
+         "Breakout day (last 10 sessions) = first close above the level on at least 1.5× the 50-day average volume (A-grade at 2× or more), close above the 50-day above the 200-day, "
+         "no more than 5% above the level, close over 10 and 50-day average volume over 1M shares. Confirmed = the next 2 closes held above level × 0.97 (not 2 in a row below the level); "
+         "names that failed since (a close more than 3% below the level, or 2 closes in a row below it) drop off. "
+         "Pattern: 're-breakout after pullback' when the level was itself a fresh high (more than 3% above the year of closes before it), i.e. a pause after an advance; "
+         "otherwise 'first breakout from base'. Both count: a new 60-session closing high on volume. GAP = a big candle or a gap of more than 5% on the breakout day: "
+         f"wait for a pullback that holds above the level. Don't buy above = level × 1.05; fail level = level × 0.97. {S.get('daily_found',len(dr))} found; "
+         f"up to {SC.DAILY_TOP} shown, confirmed first, then A-grade, then volume multiple (RULES.md 11.3.1).</div>"
+         +table(dr,['rank','ticker']+nm+['sector','date','pattern','level','close','above_pct','vol_x','a_grade','state','buy_max','fail_level','gap_s','chart'],
+                ['#','ticker']+nh+['sector','breakout date','pattern',f'level {px}',f'close {px}','% above level','volume ×','A-grade (≥2×)','confirmed?',f"don't buy above {px}",f'fail level {px}','note','TradingView'],market=market,raw=('chart',)))
     return [(id_prefix+'mt','Most traded',mt),(id_prefix+'au','Analyst upside',au),(id_prefix+'bo','Breakout watch',bo)]
