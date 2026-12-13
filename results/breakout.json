@@ -1,0 +1,641 @@
+{
+ "variants": {
+  "V1|in_sample": {
+   "cagr": 0.3160265892890646,
+   "max_dd": -12.763638190907,
+   "ret_dd": 0.024759914419558403,
+   "total": 2.2317247108978977,
+   "trades": 375,
+   "win_rate": 39.2,
+   "avg_win": 6.7077523976796245,
+   "avg_loss": -4.589760902578848,
+   "expectancy": -0.16113568887752738,
+   "exp_eur": 0.538730214241709,
+   "profit_factor": 1.0133731063820577,
+   "trades_per_month": 4.467343444227006,
+   "time_invested": 91.65247018739353,
+   "avg_exposure": 48.278041188384236,
+   "hit_pct": 16.0,
+   "exits": {
+    "fail": 211,
+    "time (30 days)": 99,
+    "target +10%": 60,
+    "open at end": 5
+   }
+  },
+  "V1|out_of_sample": {
+   "cagr": 5.2529080774110115,
+   "max_dd": -22.586016184294234,
+   "ret_dd": 0.23257346645592844,
+   "total": 16.588752855511004,
+   "trades": 161,
+   "win_rate": 39.75155279503105,
+   "avg_win": 7.0701025493674585,
+   "avg_loss": -4.08959064978252,
+   "expectancy": 0.3465606840410742,
+   "exp_eur": 10.166141989801819,
+   "profit_factor": 1.2775168300383222,
+   "trades_per_month": 4.475285388127854,
+   "time_invested": 94.82071713147411,
+   "avg_exposure": 47.2954948001116,
+   "hit_pct": 14.285714285714285,
+   "exits": {
+    "fail": 92,
+    "time (30 days)": 42,
+    "target +10%": 23,
+    "open at end": 4
+   }
+  },
+  "V1|full": {
+   "cagr": 1.3844341544006822,
+   "max_dd": -22.92199511140477,
+   "ret_dd": 0.060397628900630086,
+   "total": 14.732985213850935,
+   "trades": 536,
+   "win_rate": 39.17910447761194,
+   "avg_win": 6.873164688900828,
+   "avg_loss": -4.454105572107244,
+   "expectancy": -0.01618252208542418,
+   "exp_eur": 2.707410627224024,
+   "profit_factor": 1.0684871026315452,
+   "trades_per_month": 4.468501780334155,
+   "time_invested": 92.6412092283214,
+   "avg_exposure": 47.91318300659254,
+   "hit_pct": 16.044776119402986,
+   "exits": {
+    "fail": 306,
+    "time (30 days)": 140,
+    "target +10%": 86,
+    "open at end": 4
+   }
+  },
+  "V1g|in_sample": {
+   "cagr": 0.8393201800711347,
+   "max_dd": -18.34081187968668,
+   "ret_dd": 0.045762433286866744,
+   "total": 6.021018601404826,
+   "trades": 386,
+   "win_rate": 39.637305699481864,
+   "avg_win": 7.070763423384097,
+   "avg_loss": -4.593147428994648,
+   "expectancy": 0.030112572077755386,
+   "exp_eur": 1.5034258025121312,
+   "profit_factor": 1.0365608359300384,
+   "trades_per_month": 4.598385518590998,
+   "time_invested": 93.5831913685406,
+   "avg_exposure": 50.819794335569455,
+   "hit_pct": 16.06217616580311,
+   "exits": {
+    "fail": 217,
+    "time (30 days)": 102,
+    "target +10%": 62,
+    "open at end": 5
+   }
+  },
+  "V1g|out_of_sample": {
+   "cagr": -1.1522553761485699,
+   "max_dd": -22.437321770529874,
+   "ret_dd": -0.05135440797849549,
+   "total": -3.4147898658392073,
+   "trades": 188,
+   "win_rate": 34.04255319148936,
+   "avg_win": 7.528017665033933,
+   "avg_loss": -4.141405875873972,
+   "expectancy": -0.16883615982021744,
+   "exp_eur": -1.9086802054519048,
+   "profit_factor": 0.9536689099929498,
+   "trades_per_month": 5.225799086757991,
+   "time_invested": 97.21115537848605,
+   "avg_exposure": 56.42191377148889,
+   "hit_pct": 14.361702127659576,
+   "exits": {
+    "fail": 118,
+    "time (30 days)": 40,
+    "target +10%": 27,
+    "open at end": 3
+   }
+  },
+  "V1g|full": {
+   "cagr": 0.8891379208487038,
+   "max_dd": -18.34081187968668,
+   "ret_dd": 0.048478656598264676,
+   "total": 9.251729988542134,
+   "trades": 568,
+   "win_rate": 38.38028169014084,
+   "avg_win": 7.340637352715359,
+   "avg_loss": -4.459299636368629,
+   "expectancy": 0.06954941930093037,
+   "exp_eur": 1.5982748359386851,
+   "profit_factor": 1.0387770115668469,
+   "trades_per_month": 4.735278006025746,
+   "time_invested": 94.7096260938743,
+   "avg_exposure": 51.162161934543384,
+   "hit_pct": 16.02112676056338,
+   "exits": {
+    "fail": 332,
+    "time (30 days)": 142,
+    "target +10%": 91,
+    "open at end": 3
+   }
+  },
+  "V2|in_sample": {
+   "cagr": -0.09093369728840894,
+   "max_dd": -15.04623325874852,
+   "ret_dd": -0.006043618739961792,
+   "total": -0.6343689163049615,
+   "trades": 218,
+   "win_rate": 40.36697247706422,
+   "avg_win": 6.182778253470557,
+   "avg_loss": -4.531364888240051,
+   "expectancy": -0.20638967507246578,
+   "exp_eur": -0.35066249155701007,
+   "profit_factor": 0.9913762939146712,
+   "trades_per_month": 2.5970156555772994,
+   "time_invested": 74.78705281090289,
+   "avg_exposure": 28.866035025970042,
+   "hit_pct": 17.889908256880734,
+   "exits": {
+    "fail": 126,
+    "time (30 days)": 50,
+    "target +10%": 39,
+    "open at end": 3
+   }
+  },
+  "V2|out_of_sample": {
+   "cagr": 0.19258853081631777,
+   "max_dd": -17.51706793263821,
+   "ret_dd": 0.01099433601313393,
+   "total": 0.5784816521104741,
+   "trades": 96,
+   "win_rate": 33.33333333333333,
+   "avg_win": 7.896256341581245,
+   "avg_loss": -3.993581773828808,
+   "expectancy": -0.030302402025457243,
+   "exp_eur": 0.4680336107376135,
+   "profit_factor": 1.0108113481894654,
+   "trades_per_month": 2.668493150684932,
+   "time_invested": 82.86852589641434,
+   "avg_exposure": 31.390000026375226,
+   "hit_pct": 15.625,
+   "exits": {
+    "fail": 61,
+    "time (30 days)": 18,
+    "target +10%": 15,
+    "open at end": 2
+   }
+  },
+  "V2|full": {
+   "cagr": 0.2115716238978882,
+   "max_dd": -21.029275132385127,
+   "ret_dd": 0.010060813916123406,
+   "total": 2.13508696008311,
+   "trades": 313,
+   "win_rate": 38.977635782747605,
+   "avg_win": 6.5913007243912105,
+   "avg_loss": -4.371297836081837,
+   "expectancy": -0.0983360968559208,
+   "exp_eur": 0.6408682345944818,
+   "profit_factor": 1.0156304389561404,
+   "trades_per_month": 2.6094049575458778,
+   "time_invested": 77.44630071599046,
+   "avg_exposure": 29.66454249936583,
+   "hit_pct": 17.252396166134183,
+   "exits": {
+    "fail": 186,
+    "time (30 days)": 71,
+    "target +10%": 54,
+    "open at end": 2
+   }
+  },
+  "V3|in_sample": {
+   "cagr": 1.489740131100481,
+   "max_dd": -23.796750731364945,
+   "ret_dd": 0.06260266991564321,
+   "total": 10.898127535177359,
+   "trades": 255,
+   "win_rate": 36.86274509803922,
+   "avg_win": 8.295640143052326,
+   "avg_loss": -4.4632350043795554,
+   "expectancy": 0.24003661859533346,
+   "exp_eur": 4.188852583219623,
+   "profit_factor": 1.0964396036826645,
+   "trades_per_month": 3.0377935420743643,
+   "time_invested": 92.84497444633732,
+   "avg_exposure": 49.44596162070653,
+   "hit_pct": 23.137254901960784,
+   "exits": {
+    "trailing stop": 167,
+    "stop": 59,
+    "review (63 days)": 15,
+    "close below 50-day": 10,
+    "open at end": 4
+   }
+  },
+  "V3|out_of_sample": {
+   "cagr": -2.4926545549688983,
+   "max_dd": -23.093850810885108,
+   "ret_dd": -0.10793585597227487,
+   "total": -7.288307267789273,
+   "trades": 124,
+   "win_rate": 37.096774193548384,
+   "avg_win": 6.091057037523808,
+   "avg_loss": -4.15663416726858,
+   "expectancy": -0.35507130097462936,
+   "exp_eur": -6.011692863000809,
+   "profit_factor": 0.861508345261307,
+   "trades_per_month": 3.4468036529680366,
+   "time_invested": 96.54714475431607,
+   "avg_exposure": 58.81865832349876,
+   "hit_pct": 21.774193548387096,
+   "exits": {
+    "trailing stop": 84,
+    "stop": 31,
+    "close below 50-day": 6,
+    "open at end": 3
+   }
+  },
+  "V3|full": {
+   "cagr": 0.45438163895816785,
+   "max_dd": -25.280430578460557,
+   "ret_dd": 0.017973651103288975,
+   "total": 4.635911200280063,
+   "trades": 376,
+   "win_rate": 37.234042553191486,
+   "avg_win": 7.5532870219660095,
+   "avg_loss": -4.402901332390116,
+   "expectancy": 0.04887092721056993,
+   "exp_eur": 1.1887551377522043,
+   "profit_factor": 1.027182912113434,
+   "trades_per_month": 3.1346206518761983,
+   "time_invested": 93.63564041368338,
+   "avg_exposure": 50.26561900298613,
+   "hit_pct": 22.872340425531913,
+   "exits": {
+    "trailing stop": 250,
+    "stop": 92,
+    "review (63 days)": 16,
+    "close below 50-day": 15,
+    "open at end": 3
+   }
+  },
+  "V1s|in_sample": {
+   "cagr": 0.922689232230578,
+   "max_dd": -14.391969443070074,
+   "ret_dd": 0.06411139461353325,
+   "total": 6.635691486111273,
+   "trades": 398,
+   "win_rate": 39.44723618090452,
+   "avg_win": 7.17684936754769,
+   "avg_loss": -4.643240520954057,
+   "expectancy": 0.019458254158441112,
+   "exp_eur": 1.6156975313786681,
+   "profit_factor": 1.0395692023186631,
+   "trades_per_month": 4.741340508806262,
+   "time_invested": 94.20783645655877,
+   "avg_exposure": 53.25745391532802,
+   "hit_pct": 17.839195979899497,
+   "exits": {
+    "fail": 228,
+    "time (30 days)": 94,
+    "target +10%": 71,
+    "open at end": 5
+   }
+  },
+  "V1s|out_of_sample": {
+   "cagr": -2.1927490645644143,
+   "max_dd": -24.514426784719,
+   "ret_dd": -0.08944729092875459,
+   "total": -6.430797252218435,
+   "trades": 191,
+   "win_rate": 34.55497382198953,
+   "avg_win": 7.073944078712232,
+   "avg_loss": -4.234907626579779,
+   "expectancy": -0.3271368802485081,
+   "exp_eur": -3.482420243036044,
+   "profit_factor": 0.9150758928191225,
+   "trades_per_month": 5.309189497716895,
+   "time_invested": 95.3519256308101,
+   "avg_exposure": 55.69260090177522,
+   "hit_pct": 13.612565445026178,
+   "exits": {
+    "fail": 115,
+    "time (30 days)": 45,
+    "target +10%": 26,
+    "open at end": 5
+   }
+  },
+  "V1s|full": {
+   "cagr": -0.012098137225802219,
+   "max_dd": -23.2301782081769,
+   "ret_dd": -0.0005207939912205985,
+   "total": -0.12086590200637293,
+   "trades": 574,
+   "win_rate": 38.153310104529616,
+   "avg_win": 7.163027104225564,
+   "avg_loss": -4.497232828850308,
+   "expectancy": -0.04845769758965287,
+   "exp_eur": -0.059493260276442576,
+   "profit_factor": 0.9985470342369792,
+   "trades_per_month": 4.78529854834292,
+   "time_invested": 94.59029435163086,
+   "avg_exposure": 52.90084997840123,
+   "hit_pct": 16.550522648083625,
+   "exits": {
+    "fail": 332,
+    "time (30 days)": 142,
+    "target +10%": 95,
+    "open at end": 5
+   }
+  },
+  "V3s|in_sample": {
+   "cagr": 1.156304008187914,
+   "max_dd": -25.77874534184176,
+   "ret_dd": 0.04485493738561064,
+   "total": 8.374410526554609,
+   "trades": 286,
+   "win_rate": 36.01398601398601,
+   "avg_win": 8.908493322512657,
+   "avg_loss": -4.5464882579862484,
+   "expectancy": 0.29918692659902085,
+   "exp_eur": 2.84428721634566,
+   "profit_factor": 1.0652494872610794,
+   "trades_per_month": 3.4070939334637966,
+   "time_invested": 95.1731970471323,
+   "avg_exposure": 53.11196395469767,
+   "hit_pct": 23.426573426573427,
+   "exits": {
+    "trailing stop": 183,
+    "stop": 71,
+    "review (63 days)": 16,
+    "close below 50-day": 12,
+    "open at end": 4
+   }
+  },
+  "V3s|out_of_sample": {
+   "cagr": -2.7355784686055706,
+   "max_dd": -32.778691469107244,
+   "ret_dd": -0.08345599979742194,
+   "total": -7.97903998545364,
+   "trades": 146,
+   "win_rate": 33.56164383561644,
+   "avg_win": 7.95089005604165,
+   "avg_loss": -4.816980707725705,
+   "expectancy": -0.5318733965983041,
+   "exp_eur": -5.61234374764731,
+   "profit_factor": 0.8894554779290154,
+   "trades_per_month": 4.058333333333334,
+   "time_invested": 96.94555112881807,
+   "avg_exposure": 55.296636823642864,
+   "hit_pct": 15.753424657534246,
+   "exits": {
+    "trailing stop": 94,
+    "stop": 41,
+    "close below 50-day": 5,
+    "open at end": 4,
+    "review (63 days)": 2
+   }
+  },
+  "V3s|full": {
+   "cagr": -0.8774103887711715,
+   "max_dd": -34.31944367303387,
+   "ret_dd": -0.025565985192836538,
+   "total": -8.43234038135786,
+   "trades": 429,
+   "win_rate": 34.96503496503497,
+   "avg_win": 8.308502654985073,
+   "avg_loss": -4.662408017103932,
+   "expectancy": -0.12712456532455882,
+   "exp_eur": -2.0156928362398947,
+   "profit_factor": 0.95647637632471,
+   "trades_per_month": 3.576468775677897,
+   "time_invested": 95.62450278440731,
+   "avg_exposure": 53.81656606802231,
+   "hit_pct": 20.51282051282051,
+   "exits": {
+    "trailing stop": 280,
+    "stop": 110,
+    "close below 50-day": 18,
+    "review (63 days)": 17,
+    "open at end": 4
+   }
+  },
+  "V4|in_sample": {
+   "cagr": 0.13271432517771853,
+   "max_dd": -10.80191514605282,
+   "ret_dd": 0.012286184753655865,
+   "total": 0.9320658484734068,
+   "trades": 389,
+   "win_rate": 39.0745501285347,
+   "avg_win": 6.655146370577956,
+   "avg_loss": -4.450733378751863,
+   "expectancy": -0.11116082888519821,
+   "exp_eur": 0.2004217566397871,
+   "profit_factor": 1.0060093768735312,
+   "trades_per_month": 4.6341242661448145,
+   "time_invested": 91.76604202157866,
+   "avg_exposure": 41.76785968567454,
+   "hit_pct": 15.938303341902312,
+   "exits": {
+    "fail": 221,
+    "time (30 days)": 101,
+    "target +10%": 62,
+    "open at end": 5
+   }
+  },
+  "V4|out_of_sample": {
+   "cagr": 4.856934950395075,
+   "max_dd": -19.373499525131564,
+   "ret_dd": 0.2506999287400087,
+   "total": 15.278729768429189,
+   "trades": 175,
+   "win_rate": 40.0,
+   "avg_win": 7.0416801116240615,
+   "avg_loss": -4.010361819130093,
+   "expectancy": 0.410454953171568,
+   "exp_eur": 8.6436806660462,
+   "profit_factor": 1.2942534319676855,
+   "trades_per_month": 4.864440639269406,
+   "time_invested": 95.0863213811421,
+   "avg_exposure": 40.24594329411447,
+   "hit_pct": 14.857142857142858,
+   "exits": {
+    "fail": 103,
+    "time (30 days)": 41,
+    "target +10%": 26,
+    "open at end": 5
+   }
+  },
+  "V4|full": {
+   "cagr": 0.9772709505819321,
+   "max_dd": -20.194969633587455,
+   "ret_dd": 0.0483918009441606,
+   "total": 10.209478062346466,
+   "trades": 566,
+   "win_rate": 38.515901060070675,
+   "avg_win": 6.868764670764467,
+   "avg_loss": -4.313375812391501,
+   "expectancy": -0.006473647501039759,
+   "exp_eur": 1.7768885970844481,
+   "profit_factor": 1.0548458903604143,
+   "trades_per_month": 4.718604491920022,
+   "time_invested": 92.80031821797931,
+   "avg_exposure": 41.461408112921085,
+   "hit_pct": 15.547703180212014,
+   "exits": {
+    "fail": 328,
+    "time (30 days)": 145,
+    "target +10%": 88,
+    "open at end": 5
+   }
+  }
+ },
+ "gate": {
+  "V1": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false
+  },
+  "V1g": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false
+  },
+  "V2": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false
+  },
+  "V3": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false
+  },
+  "V1s": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false
+  },
+  "V3s": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false
+  },
+  "V4": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false
+  }
+ },
+ "standalone": {
+  "in_sample": {
+   "open": {
+    "n": 930,
+    "hit_pct": 13.655913978494624,
+    "avg_pct": -0.31912921103481173
+   },
+   "close": {
+    "n": 930,
+    "hit_pct": 13.978494623655912,
+    "avg_pct": -0.33338087258879007
+   },
+   "A": {
+    "n": 291,
+    "hit_pct": 15.807560137457044,
+    "avg_pct": -0.16558602557730104
+   },
+   "gap": {
+    "n": 448,
+    "hit_pct": 14.0625,
+    "avg_pct": 0.2250465101769791
+   }
+  },
+  "out_of_sample": {
+   "open": {
+    "n": 396,
+    "hit_pct": 16.666666666666664,
+    "avg_pct": -0.05228871570575445
+   },
+   "close": {
+    "n": 396,
+    "hit_pct": 17.424242424242426,
+    "avg_pct": 0.022911767795237892
+   },
+   "A": {
+    "n": 126,
+    "hit_pct": 15.873015873015872,
+    "avg_pct": -0.1387918059868051
+   },
+   "gap": {
+    "n": 226,
+    "hit_pct": 19.469026548672566,
+    "avg_pct": 0.4000219604549911
+   }
+  },
+  "full": {
+   "open": {
+    "n": 1329,
+    "hit_pct": 14.597441685477802,
+    "avg_pct": -0.22280011513268874
+   },
+   "close": {
+    "n": 1329,
+    "hit_pct": 15.04890895410083,
+    "avg_pct": -0.2129202158426215
+   },
+   "A": {
+    "n": 419,
+    "hit_pct": 15.75178997613365,
+    "avg_pct": -0.11356886177726025
+   },
+   "gap": {
+    "n": 674,
+    "hit_pct": 16.023738872403563,
+    "avg_pct": 0.2976804222550609
+   }
+  }
+ },
+ "manas_window": {
+  "normal": {
+   "n": 49,
+   "hit_pct": 22.448979591836736,
+   "avg_pct": 1.0846900940146753
+  },
+  "A": {
+   "n": 12,
+   "hit_pct": 41.66666666666667,
+   "avg_pct": 4.627915725685176
+  },
+  "gap": {
+   "n": 23,
+   "hit_pct": 8.695652173913043,
+   "avg_pct": -1.4548919743197453
+  }
+ },
+ "best": "V1",
+ "signals": {
+  "main": 3132,
+  "swing": 3874,
+  "now": 3305
+ }
+}

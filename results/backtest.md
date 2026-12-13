@@ -488,6 +488,166 @@ Live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG 
 
 **Decision:** no threshold helps in both periods, so the score stays display-only (not a swing filter).
 
+## Daily breakout rule (13 Dec 2026)
+
+Manas's 'Breakout scanner prompt: final version' (60-session closing-high level set >= 5 sessions earlier, base <= 30% deep, volume >= 1.5x the 50-day average, close > 50-day > 200-day, close <= 5% above the level, 2 closes holding above level x 0.97, failure = a close > 3% below the level or 2 closes below it; GAP/big-candle breakouts not entered unless the GAP-retest variant). Entry at the next open after the 2nd confirming close. Same data, ECB conversion, costs, periods and fixed EUR 10,000 sizing as above (1% risk to the sizing stop, EUR 2,000 max, 5 positions, 70% invested, 5% open risk, 2 per sector); V1-V3 ignore the market light (it only tightens the V3 trail), V4 applies it. Candidates are taken by breakout volume multiple. Universe 'main' = point-in-time S&P 500 + today's Nasdaq-100; 'swing' adds the point-in-time S&P 400. No earnings block (not part of the rule). Backtest only: not in the dashboard, alerts, rules engine or portfolio.yml. Run with `python backtest/breakout.py` (writes results/breakout.json). Hit = a close >= +10% above entry while held.
+
+| period | variant | trades | hit +10% % | avg %/trade | CAGR % | max DD % | CAGR / DD | exits |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | V1: Manas exits: +10% target / failure / 30 days | 375 | 16.0 | -0.16 | 0.32 | -12.76 | 0.02 | fail 211, time (30 days) 99, target +10% 60, open at end 5 |
+| First 7 years | V1g: V1 + GAP breakouts entered on a retest | 386 | 16.1 | 0.03 | 0.84 | -18.34 | 0.05 | fail 217, time (30 days) 102, target +10% 62, open at end 5 |
+| First 7 years | V2: V1, A-grade only (volume >= 2x) | 218 | 17.9 | -0.21 | -0.09 | -15.05 | -0.01 | fail 126, time (30 days) 50, target +10% 39, open at end 3 |
+| First 7 years | V3: 1-3 month exits: 1x ATR below level (max -8%), trail 3x ATR (2x RED), 50-day exit, 63 days | 255 | 23.1 | 0.24 | 1.49 | -23.80 | 0.06 | trailing stop 167, stop 59, review (63 days) 15, close below 50-day 10, open at end 4 |
+| First 7 years | V1s: V1 on the swing universe (+ S&P 400) | 398 | 17.8 | 0.02 | 0.92 | -14.39 | 0.06 | fail 228, time (30 days) 94, target +10% 71, open at end 5 |
+| First 7 years | V3s: V3 on the swing universe (+ S&P 400) | 286 | 23.4 | 0.30 | 1.16 | -25.78 | 0.04 | trailing stop 183, stop 71, review (63 days) 16, close below 50-day 12, open at end 4 |
+| First 7 years | V4: V1 with market-light sizing (YELLOW/RED half size, RED cap 50%) | 389 | 15.9 | -0.11 | 0.13 | -10.80 | 0.01 | fail 221, time (30 days) 101, target +10% 62, open at end 5 |
+| First 7 years | SPY buy & hold (EUR) | – | – | – | 12.63 | -33.61 | 0.38 | – |
+| First 7 years | current live rules | – | – | – | – | – | 0.41 | – |
+| Last 3 years | V1: Manas exits: +10% target / failure / 30 days | 161 | 14.3 | 0.35 | 5.25 | -22.59 | 0.23 | fail 92, time (30 days) 42, target +10% 23, open at end 4 |
+| Last 3 years | V1g: V1 + GAP breakouts entered on a retest | 188 | 14.4 | -0.17 | -1.15 | -22.44 | -0.05 | fail 118, time (30 days) 40, target +10% 27, open at end 3 |
+| Last 3 years | V2: V1, A-grade only (volume >= 2x) | 96 | 15.6 | -0.03 | 0.19 | -17.52 | 0.01 | fail 61, time (30 days) 18, target +10% 15, open at end 2 |
+| Last 3 years | V3: 1-3 month exits: 1x ATR below level (max -8%), trail 3x ATR (2x RED), 50-day exit, 63 days | 124 | 21.8 | -0.36 | -2.49 | -23.09 | -0.11 | trailing stop 84, stop 31, close below 50-day 6, open at end 3 |
+| Last 3 years | V1s: V1 on the swing universe (+ S&P 400) | 191 | 13.6 | -0.33 | -2.19 | -24.51 | -0.09 | fail 115, time (30 days) 45, target +10% 26, open at end 5 |
+| Last 3 years | V3s: V3 on the swing universe (+ S&P 400) | 146 | 15.8 | -0.53 | -2.74 | -32.78 | -0.08 | trailing stop 94, stop 41, close below 50-day 5, open at end 4, review (63 days) 2 |
+| Last 3 years | V4: V1 with market-light sizing (YELLOW/RED half size, RED cap 50%) | 175 | 14.9 | 0.41 | 4.86 | -19.37 | 0.25 | fail 103, time (30 days) 41, target +10% 26, open at end 5 |
+| Last 3 years | SPY buy & hold (EUR) | – | – | – | 18.32 | -22.76 | 0.80 | – |
+| Last 3 years | current live rules | – | – | – | – | – | 0.35 | – |
+| Full 10 years | V1: Manas exits: +10% target / failure / 30 days | 536 | 16.0 | -0.02 | 1.38 | -22.92 | 0.06 | fail 306, time (30 days) 140, target +10% 86, open at end 4 |
+| Full 10 years | V1g: V1 + GAP breakouts entered on a retest | 568 | 16.0 | 0.07 | 0.89 | -18.34 | 0.05 | fail 332, time (30 days) 142, target +10% 91, open at end 3 |
+| Full 10 years | V2: V1, A-grade only (volume >= 2x) | 313 | 17.3 | -0.10 | 0.21 | -21.03 | 0.01 | fail 186, time (30 days) 71, target +10% 54, open at end 2 |
+| Full 10 years | V3: 1-3 month exits: 1x ATR below level (max -8%), trail 3x ATR (2x RED), 50-day exit, 63 days | 376 | 22.9 | 0.05 | 0.45 | -25.28 | 0.02 | trailing stop 250, stop 92, review (63 days) 16, close below 50-day 15, open at end 3 |
+| Full 10 years | V1s: V1 on the swing universe (+ S&P 400) | 574 | 16.6 | -0.05 | -0.01 | -23.23 | -0.00 | fail 332, time (30 days) 142, target +10% 95, open at end 5 |
+| Full 10 years | V3s: V3 on the swing universe (+ S&P 400) | 429 | 20.5 | -0.13 | -0.88 | -34.32 | -0.03 | trailing stop 280, stop 110, close below 50-day 18, review (63 days) 17, open at end 4 |
+| Full 10 years | V4: V1 with market-light sizing (YELLOW/RED half size, RED cap 50%) | 566 | 15.5 | -0.01 | 0.98 | -20.19 | 0.05 | fail 328, time (30 days) 145, target +10% 88, open at end 5 |
+| Full 10 years | SPY buy & hold (EUR) | – | – | – | 14.36 | -33.61 | 0.43 | – |
+| Full 10 years | current live rules | – | – | – | – | – | 0.25 | – |
+
+**Adoption gate** (first 7 years AND last 3 years): expectancy > 0 after costs; CAGR/DD above SPY's, or failing that above the live rules' (0.41 / 0.35); max DD under 15%; fewer than 30 trades in a period is only a hint.
+
+| variant | expectancy > 0 | CAGR/DD > SPY | CAGR/DD > live | >= 30 trades | max DD < 15% | verdict |
+|---|---|---|---|---|---|---|
+| V1 | no | no | no | yes | no | **fails** |
+| V1g | no | no | no | yes | no | **fails** |
+| V2 | no | no | no | yes | no | **fails** |
+| V3 | no | no | no | yes | no | **fails** |
+| V1s | no | no | no | yes | no | **fails** |
+| V3s | no | no | no | yes | no | **fails** |
+| V4 | no | no | no | yes | no | **fails** |
+
+Every confirmed signal (main universe) traded alone with Manas's exits, no position limits (USD return after costs; n, hit +10% %, avg % per trade):
+
+| period | entry next open | entry at confirmation close (Manas) | A-grade only, next open | GAP retest, next open |
+|---|---|---|---|---|
+| First 7 years | 930, 13.7%, -0.32% | 930, 14.0%, -0.33% | 291, 15.8%, -0.17% | 448, 14.1%, +0.23% |
+| Last 3 years | 396, 16.7%, -0.05% | 396, 17.4%, +0.02% | 126, 15.9%, -0.14% | 226, 19.5%, +0.40% |
+| Full 10 years | 1329, 14.6%, -0.22% | 1329, 15.0%, -0.21% | 419, 15.8%, -0.11% | 674, 16.0%, +0.30% |
+
+Manas's window (12 Jun - 2026-12-04, today's S&P 500 + Nasdaq-100, entry at the confirmation close, costs included): confirmed non-GAP 49, 22.4%, +1.08%; A-grade 12, 41.7%, +4.63%; GAP retest 23, 8.7%, -1.45% (his result, no costs, GAP breakouts included: 70 trades, 20.0% hit, +0.3% per trade; A-grade 24, 29.2%, +1.2%).
+
+**Cross-check (13 Dec 2026):** Manas's examples are detected on the same breakout days: HAS 15 Oct 2026 (level 96.17 on dividend-adjusted closes vs his 97.04, 1.52x volume), TRV 22 Jun 2026 (307.68 vs 310.02, 2.21x), ABNB 28 Jul 2026 (148.93, exact; no dividend), MPC 10 Aug 2026 (318.00; flagged GAP/big candle here). Hand checks against raw cached prices (plain loops, not this module) agree on level, level age, depth, volume multiple, 50/200-day, extension and confirmation: AAPL 1 May 2017 (level 33.40, 1.51x, big candle so GAP), JPM 15 Oct 2019 (99.17, 2.06x, entry 18 Oct open 99.78), COST 31 May 2023 (475.46, 1.85x, entry 5 Jun open 477.54).
+
+**Caveats:** survivorship: 308 past S&P 500/400 members have no free Yahoo history and the Nasdaq-100 part is today's members, which flatters every row; Yahoo closes are dividend-adjusted, so levels sit slightly below unadjusted ones (signals and returns are unaffected in practice); Yahoo volume is consolidated (Manas: about 2.4x IBKR's figure), so the 1M-share floor is looser than it looks; no earnings block; 7 variants on the same history, so the best row is partly luck.
+
+## Fundamentals veto on the live rules (13 Dec 2026)
+
+Review doc fix 8 on the live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG setups only within the 50% cap): skip a rule-D setup that the Fundamentals scorecard (RULES.md 16) rates Avoid or that has a high-severity red flag. The live scorecard code is rebuilt point in time on the first trading day of each month within the point-in-time members: SEC facts cut to filings dated on or before that day (first-filed value per period), governance events over the 3 years before it. Stand-ins for Yahoo inputs with no free history: market cap = close x SEC share count, debt and cash from the SEC balance sheet, trailing P/E for forward P/E, analyst upside N/A. No verdict (Incomplete or no SEC data) = no veto. The two extras use SEC trailing-12-month figures (unknown if the period ended more than 200 days earlier). Same engine, data, costs, ECB conversion, fixed EUR 10,000 sizing and periods as above. Run with `python backtest/edgar_pit.py` (one-time free SEC download) then `python backtest/fund_veto.py` (writes results/fund_veto.json). Backtest only: the live rules and portfolio.yml are unchanged.
+
+| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades | setups vetoed % |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | Current live rules | 4.70 | -11.34 | 0.41 | 47.3 | 1.13 | 317 | – |
+| First 7 years | Veto: scorecard Avoid or a high-severity red flag (fix 8, primary) | 1.99 | -13.18 | 0.15 | 45.7 | 0.59 | 313 | 28.2 |
+| First 7 years | Veto: scorecard Avoid only | 0.70 | -21.44 | 0.03 | 43.8 | 0.40 | 322 | 27.4 |
+| First 7 years | Veto: high-severity red flag only | 4.71 | -11.34 | 0.42 | 47.2 | 1.11 | 316 | 0.8 |
+| First 7 years | Extra: TTM operating income < 0 | 2.76 | -12.04 | 0.23 | 45.6 | 0.69 | 309 | 7.4 |
+| First 7 years | Extra: TTM revenue down vs a year earlier | 3.59 | -10.12 | 0.36 | 46.4 | 0.70 | 308 | 21.0 |
+| First 7 years | Combination: scorecard Avoid or a high-severity red flag or TTM revenue down vs a year earlier (primary + the better extra) | 1.00 | -19.34 | 0.05 | 46.2 | 0.48 | 299 | 40.4 |
+| First 7 years | SPY buy & hold (EUR) | 12.63 | -33.61 | 0.38 | – | – | – | – |
+| Last 3 years | Current live rules | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 139 | – |
+| Last 3 years | Veto: scorecard Avoid or a high-severity red flag (fix 8, primary) | 4.72 | -14.09 | 0.33 | 47.1 | 0.79 | 119 | 34.2 |
+| Last 3 years | Veto: scorecard Avoid only | 4.37 | -14.07 | 0.31 | 45.2 | 0.49 | 126 | 33.1 |
+| Last 3 years | Veto: high-severity red flag only | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 139 | 1.1 |
+| Last 3 years | Extra: TTM operating income < 0 | 2.31 | -14.90 | 0.16 | 45.8 | 0.25 | 144 | 5.0 |
+| Last 3 years | Extra: TTM revenue down vs a year earlier | 7.06 | -9.85 | 0.72 | 45.8 | 1.28 | 144 | 22.0 |
+| Last 3 years | Combination: scorecard Avoid or a high-severity red flag or TTM revenue down vs a year earlier (primary + the better extra) | 5.43 | -12.60 | 0.43 | 44.7 | 0.66 | 132 | 46.8 |
+| Last 3 years | SPY buy & hold (EUR) | 18.32 | -22.76 | 0.80 | – | – | – | – |
+| Full 10 years | Current live rules | 3.88 | -15.33 | 0.25 | 44.4 | 0.95 | 453 | – |
+| Full 10 years | Veto: scorecard Avoid or a high-severity red flag (fix 8, primary) | 2.10 | -18.00 | 0.12 | 45.6 | 0.59 | 432 | 30.4 |
+| Full 10 years | Veto: scorecard Avoid only | 0.96 | -21.44 | 0.04 | 42.0 | 0.39 | 457 | 29.5 |
+| Full 10 years | Veto: high-severity red flag only | 3.79 | -16.45 | 0.23 | 44.4 | 0.91 | 455 | 0.9 |
+| Full 10 years | Extra: TTM operating income < 0 | 2.20 | -18.52 | 0.12 | 44.3 | 0.56 | 445 | 6.5 |
+| Full 10 years | Extra: TTM revenue down vs a year earlier | 4.58 | -10.12 | 0.45 | 46.3 | 1.18 | 430 | 21.4 |
+| Full 10 years | Combination: scorecard Avoid or a high-severity red flag or TTM revenue down vs a year earlier (primary + the better extra) | 1.50 | -19.34 | 0.08 | 45.6 | 0.56 | 425 | 42.8 |
+| Full 10 years | SPY buy & hold (EUR) | 14.36 | -33.61 | 0.43 | – | – | – | – |
+
+**Adoption gate** (first 7 years AND last 3 years): expectancy > 0 after costs; CAGR/DD above SPY's, or failing that above the live rules' (0.41 / 0.35), and then the dashboard must say it trails SPY; at least 30 trades; max DD under 15%; at least 3 actionable setups a week.
+
+| variant | expectancy > 0 | CAGR/DD > SPY | CAGR/DD > live | >= 30 trades | max DD < 15% | verdict |
+|---|---|---|---|---|---|---|
+| Veto: scorecard Avoid or a high-severity red flag (fix 8, primary) | yes | no | no | yes | yes | **fails** |
+| Veto: scorecard Avoid only | yes | no | no | yes | no | **fails** |
+| Veto: high-severity red flag only | yes | no | no | yes | yes | **fails** |
+| Extra: TTM operating income < 0 | yes | no | no | yes | yes | **fails** |
+| Extra: TTM revenue down vs a year earlier | yes | no | no | yes | yes | **fails** |
+| Combination: scorecard Avoid or a high-severity red flag or TTM revenue down vs a year earlier (primary + the better extra) | yes | no | no | yes | no | **fails** |
+
+**Coverage** (share of rule-D setups by scorecard state on the setup day; S&P 400 setups in brackets):
+
+| period | setups | Avoid % | high flag (not Avoid) % | rated, no veto % | no verdict (no veto) % |
+|---|---|---|---|---|---|
+| First 7 years | 89,578 (35,291) | 27.4 (29.1) | 0.8 (1.0) | 50.0 (48.1) | 21.8 (21.8) |
+| Last 3 years | 53,322 (22,738) | 33.1 (33.9) | 1.1 (0.6) | 57.0 (54.1) | 8.9 (11.4) |
+| Full 10 years | 142,900 (58,029) | 29.5 (31.0) | 0.9 (0.8) | 52.6 (50.5) | 17.0 (17.7) |
+
+Caveats: tickers without SEC data (mostly delisted names missing from today's SEC ticker map) are never vetoed; the Yahoo stand-ins differ from the live scorecard (trailing not forward P/E, no analyst upside), so verdicts near a band edge can differ; going-concern and material-weakness flags are off in the live config and stay off; the survivorship caveats above apply; several variants on the same history, so the best row is partly luck.
+
+## Exit and stop fixes on the live rules (13 Dec 2026, re-run to the full review doc)
+
+Review doc fixes 9-11 on the live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG setups only within the 50% cap, 3-decimal fractions), same engine, data, costs, ECB conversion, fixed EUR 10,000 sizing and periods as above. Fix 9: the stop as a resting order (the day's low touching it sells at the stop, or at the open if the stock gapped below it). Fix 10: time stop at 45 or 60 trading days (still only if up less than 5%); exit on a close below the 50-day once the stock has closed above it, with no time stop. Fix 11 (light-based part alone, as in the review doc): after the half is booked at +15%, trail the rest k x ATR(14) below the highest close, k = 2 under RED or with VIX over 25, else 3 (GREEN, and YELLOW, which the doc does not name), instead of 10%; also tested trailing from entry. The combination joins the fixes that beat the live rules on CAGR/DD in both periods (else the best of each group). Run with `python backtest/exit_fixes.py` (writes results/exit_fixes.json). Backtest only: the live rules and portfolio.yml are unchanged.
+
+| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades | exits |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | Live rules (time stop 30, close-based stop, 10% trail) | 4.70 | -11.34 | 0.41 | 47.3 | 1.13 | 317 | time stop 118, stop 95, trailing stop 72, break-even stop 27, open at end 5 |
+| First 7 years | Fix 9: intraday (GTC) stop | 1.01 | -16.36 | 0.06 | 41.6 | 0.07 | 363 | intraday stop 247, time stop 109, open at end 7 |
+| First 7 years | Fix 10: time stop 45 days | 3.21 | -13.55 | 0.24 | 44.6 | 1.13 | 280 | stop 100, trailing stop 77, time stop 57, break-even stop 40, open at end 6 |
+| First 7 years | Fix 10: time stop 60 days | 3.83 | -20.31 | 0.19 | 46.0 | 1.69 | 252 | stop 98, trailing stop 80, break-even stop 35, time stop 31, open at end 8 |
+| First 7 years | Fix 10: exit on a close below the 50-day, no time stop | 4.37 | -15.90 | 0.27 | 35.2 | 0.53 | 457 | close below 50-day 322, stop 50, trailing stop 48, break-even stop 31, open at end 6 |
+| First 7 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x after the half is booked | 3.89 | -14.84 | 0.26 | 44.9 | 0.61 | 350 | time stop 130, stop 109, trailing stop 73, break-even stop 33, open at end 5 |
+| First 7 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x from entry | -0.22 | -21.98 | -0.01 | 36.6 | -0.16 | 494 | stop 269, trailing stop 175, time stop 36, break-even stop 9, open at end 5 |
+| First 7 years | Combination: f9 + f10_50d + f11_book (best of each group; none or one beat live alone) | 4.40 | -14.27 | 0.31 | 35.3 | 0.48 | 501 | close below 50-day 288, intraday stop 208, open at end 5 |
+| First 7 years | SPY buy & hold (EUR) | 12.63 | -33.61 | 0.38 | – | – | – | – |
+| Last 3 years | Live rules (time stop 30, close-based stop, 10% trail) | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 139 | time stop 50, stop 37, trailing stop 29, break-even stop 16, open at end 7 |
+| Last 3 years | Fix 9: intraday (GTC) stop | 4.68 | -20.14 | 0.23 | 40.9 | 0.62 | 149 | intraday stop 111, time stop 30, open at end 8 |
+| Last 3 years | Fix 10: time stop 45 days | 6.06 | -9.24 | 0.66 | 42.6 | 1.33 | 115 | stop 33, trailing stop 30, break-even stop 24, time stop 22, open at end 6 |
+| Last 3 years | Fix 10: time stop 60 days | 0.53 | -21.24 | 0.03 | 38.8 | 0.26 | 121 | stop 41, trailing stop 30, break-even stop 29, time stop 14, open at end 7 |
+| Last 3 years | Fix 10: exit on a close below the 50-day, no time stop | 5.37 | -15.95 | 0.34 | 33.9 | 0.59 | 189 | close below 50-day 117, trailing stop 25, stop 24, break-even stop 16, open at end 7 |
+| Last 3 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x after the half is booked | 0.07 | -21.62 | 0.00 | 38.3 | -0.19 | 162 | time stop 51, stop 50, trailing stop 32, break-even stop 20, open at end 9 |
+| Last 3 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x from entry | 2.80 | -15.60 | 0.18 | 39.9 | 0.04 | 213 | stop 95, trailing stop 85, break-even stop 12, time stop 12, open at end 9 |
+| Last 3 years | Combination: f9 + f10_50d + f11_book (best of each group; none or one beat live alone) | -0.64 | -25.82 | -0.02 | 32.3 | -0.21 | 229 | intraday stop 112, close below 50-day 107, open at end 8, trailing stop 2 |
+| Last 3 years | SPY buy & hold (EUR) | 18.32 | -22.76 | 0.80 | – | – | – | – |
+| Full 10 years | Live rules (time stop 30, close-based stop, 10% trail) | 3.88 | -15.33 | 0.25 | 44.4 | 0.95 | 453 | time stop 163, stop 139, trailing stop 99, break-even stop 45, open at end 7 |
+| Full 10 years | Fix 9: intraday (GTC) stop | 1.65 | -16.36 | 0.10 | 40.9 | 0.27 | 496 | intraday stop 348, time stop 140, open at end 8 |
+| Full 10 years | Fix 10: time stop 45 days | 3.28 | -13.55 | 0.24 | 44.9 | 1.21 | 394 | stop 135, trailing stop 110, time stop 80, break-even stop 62, open at end 7 |
+| Full 10 years | Fix 10: time stop 60 days | 2.68 | -20.31 | 0.13 | 43.9 | 1.28 | 353 | stop 137, trailing stop 109, break-even stop 57, time stop 43, open at end 7 |
+| Full 10 years | Fix 10: exit on a close below the 50-day, no time stop | 4.49 | -15.90 | 0.28 | 34.7 | 0.63 | 639 | close below 50-day 436, stop 73, trailing stop 73, break-even stop 50, open at end 7 |
+| Full 10 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x after the half is booked | 2.29 | -18.33 | 0.12 | 42.2 | 0.41 | 514 | time stop 186, stop 158, trailing stop 108, break-even stop 53, open at end 9 |
+| Full 10 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x from entry | 0.59 | -21.98 | 0.03 | 37.7 | -0.12 | 708 | stop 363, trailing stop 264, time stop 50, break-even stop 22, open at end 9 |
+| Full 10 years | Combination: f9 + f10_50d + f11_book (best of each group; none or one beat live alone) | 2.20 | -22.48 | 0.10 | 34.1 | 0.17 | 728 | close below 50-day 396, intraday stop 322, open at end 8, trailing stop 2 |
+| Full 10 years | SPY buy & hold (EUR) | 14.36 | -33.61 | 0.43 | – | – | – | – |
+
+**Adoption gate** (first 7 years AND last 3 years): expectancy > 0 after costs; CAGR/DD above SPY's, or failing that above the live rules' (0.41 / 0.35 in this run), and then the dashboard must say it trails SPY; at least 30 trades; max DD under 15%; at least 3 actionable setups a week.
+
+| variant | expectancy > 0 | CAGR/DD > SPY | CAGR/DD > live | >= 30 trades | max DD < 15% | verdict |
+|---|---|---|---|---|---|---|
+| Fix 9: intraday (GTC) stop | yes | no | no | yes | no | **fails** |
+| Fix 10: time stop 45 days | yes | no | no | yes | yes | **fails** |
+| Fix 10: time stop 60 days | yes | no | no | yes | no | **fails** |
+| Fix 10: exit on a close below the 50-day, no time stop | yes | no | no | yes | no | **fails** |
+| Fix 11: ATR trail 2x (RED or VIX > 25) / 3x after the half is booked | no | no | no | yes | no | **fails** |
+| Fix 11: ATR trail 2x (RED or VIX > 25) / 3x from entry | no | no | no | yes | no | **fails** |
+| Combination: f9 + f10_50d + f11_book (best of each group; none or one beat live alone) | no | no | no | yes | no | **fails** |
+
+Caveats: daily bars only, so fix 9 assumes a stop that is touched fills exactly at the stop (no slippage beyond the cost assumption) and cannot tell whether the low came before a same-day high; the survivorship caveats above apply; 8 variants on the same history, so the best row is partly luck.
+
 ## RED-market leaders setup (13 Dec 2026, backtest only)
 
 Review doc "New setup: RED-market leaders". Scan only on RED closes: stock/SPY ratio at a 63-day high or down less than a third of SPY's fall since SPY's last 52-week high (or up); close above a rising 50-day (higher than 10 sessions ago) and within 10% of the 52-week closing high; up-day volume above down-day volume over 20 sessions; no earnings within 5 trading days (SEC 8-K 2.02 dates); live liquidity and point-in-time members; quality veto (not Avoid, no high-severity flag; the point-in-time scorecard of `backtest/fund_veto.py`, no verdict = no veto) tested on and off. Entries: (a) low touched the 10- or 20-day (within 1%) on a bounce day with the close above the 20-day; (b) new 52-week closing high on volume >= 1.5x the prior 50-day average. Next open, skipped above signal close +2%. Exits: initial stop the tighter of 2x ATR(14) and -7.5%; break-even after +5% (also +7%); while RED (and until the light turns GREEN) trail 2x ATR below the highest close or exit on a close below the 20-day; once GREEN 3x ATR or a close below the 50-day; always exit when the stock/SPY ratio closes at a 20-day low; no profit booking or time stop. Half size, at most 3 leaders, inside the 50% RED cap with the live positions, sector cap 2, 5% open-risk cap. **Add-on** = live rules + leaders in one EUR 10,000 account; **alone** = leaders only. Same engine loop, costs, ECB conversion, fixed sizing and periods as above. Run `python backtest/leaders.py` (after `backtest/edgar_pit.py`); writes results/leaders.json. Backtest only: the live rules, portfolio.yml and the dashboard are unchanged.

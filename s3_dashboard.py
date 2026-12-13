@@ -1,6 +1,7 @@
 """Static mobile dashboard: dashboard/index.html (owner) and dashboard/guest/index.html (no holdings, share counts,
 cost basis, P&L or sizes). Tabs: Swing, Long-term (owner only; the guest page shows no holding at all), Recovery (watch only, recovery.py; guest without held names), Most traded / Analyst upside / Breakout watch (screens_view.py, guest without held names), Backtest, Market. Guest page is leak-checked before writing."""
-import json, html, os, shutil
+import json, html, os, shutil, yaml
+import rules as RL
 from common import log, ROOT, label, name, tlink, to_end, after, sector_code, sector_legend
 import guest_view as GV
 import recovery as RC
@@ -35,6 +36,7 @@ RI,RCI,BTI=IV.load(ROOT)   # India (RULES.md 10): in_analyze.py, recovery.py --m
 hb=R.get('heartbeat') or json.load(open(f"{ROOT}/data/heartbeat.json"))
 e=html.escape; L=R['light']; col={'GREEN':'#1a7f37','YELLOW':'#b8860b','RED':'#c62828'}[L['today']]; FINAL=R.get('bar_final',True)
 SZ=R['sizing']; fx=R['fx']
+CFG=RL.Cfg.from_yaml(yaml.safe_load(open(f"{ROOT}/portfolio.yml")))   # display labels only (review fixes 4 and 6)
 def fmt(v):
     if v is None: return '–'
     if isinstance(v,bool): return 'yes' if v else 'no'
@@ -72,6 +74,21 @@ def trk(s_,what):
     if not s_.get('enough'): return f"<li>{e(what)}: not enough history ({s_.get('n',0)} trades)</li>"
     return f"<li>{e(what)}: {s_['n']} trades, win rate {s_['win_rate_pct']}%, avg {s_['avg_return_pct']:+.1f}% per trade</li>"
 SETUP={r['ticker']:r for r in R['setups']}
+RED_TAG_TEXT={'actionable':'RED: actionable','watch':'RED: watch'}
+def setup_plan(s):
+    """Review fixes 1, 3, 4 and 6 on the setup card (display only; uses only public setup facts, so it is guest-safe)."""
+    pl=s.get('plan')
+    if not pl: return ''
+    tg=AN.target_below(AV,s['ticker'],s.get('first_profit'))
+    tag=s.get('red_tag')
+    return (f"<div class=plan><b>Order plan</b> (entry {s['entry']} is the signal day's close; orders go in at the next open): "
+            f"<b>don't chase above {s.get('chase_max')}</b> (entry +{CFG.chase_max_pct:g}%) · <b>skip if it opens below the stop {pl['stop']}</b>.<br>"
+            f"Stop {pl['stop']} · break-even trigger +{pl['breakeven_pct']:g}% at {pl['breakeven_trigger']} · "
+            +(f"half-sell {pl['half_name']} at {pl['half_sell']}" if pl.get('half_sell') else 'no fixed profit level')+f" · trail: {e(pl['trail_text'])}.<br>"
+            f"<b>Next action:</b> {e(pl['next_action'])}."
+            +(f"<br><span class='tag {'ok' if tag=='actionable' else 'nt'}'>{RED_TAG_TEXT[tag]}</span> under RED only the top {CFG.red_actionable_top} are actionable (sector cap {CFG.sector_cap} applies); the rest are watch only. Display label, the rules are unchanged." if tag else '')
+            +(f"<br><span class='tag no'>Analyst target below first profit</span> mean target {tg:.2f} is under the first profit {s.get('first_profit'):.2f} (display only)." if tg else '')
+            +"</div>")
 def card(t,guest):
     w=R.get('why',{}).get(t)
     if not w: return ''
@@ -84,10 +101,10 @@ def card(t,guest):
     if w.get('holding') and not guest:
         h=w['holding']
         if h['rule']=='long_term_200dma': hold=f"<p><b>Rule:</b> long-term, alert only when the close crosses below the 200-day. Close {h['close']}, 200-day {h['sma200']} ({h['vs_200d_pct']:+.1f}%). {e(h['status'])}.</p>"
-        else: hold=f"<p><b>Rule:</b> swing. Cost {h['cost_usd']}, close {h['close']} ({h['pnl_pct']:+.1f}%), stop {h['stop']} ({e(h['stop_mode'])}), next profit level {e(fmt(h.get('next_profit')) or '–')}, day {h.get('days_held') if h.get('days_held') is not None else '?'} of the time stop. Status: {e(h['status'])}.</p>"
+        else: hold=f"<p><b>Rule:</b> swing. Cost {h['cost_usd']}, close {h['close']} ({h['pnl_pct']:+.1f}%), stop {h['stop']} ({e(h['stop_mode'])}), next profit level {e(fmt(h.get('next_profit')) or '–')}, day {h.get('days_held') if h.get('days_held') is not None else '?'} of the time stop. Status: {e(h['status'])}.</p>"+(f"<p><b>Exit plan:</b> {e(RL.plan_text(h['plan']))}</p>" if h.get('plan') else '')
     bb=""
     s=SETUP.get(t)
-    if s: bb=f"<p><b>Bull:</b> {e('; '.join(s['bull']))}<br><b>Bear:</b> {e('; '.join(s['bear']))}<br><b>Rules that agree:</b> {e(', '.join(s['agree']) or 'only the entry rule')}</p>"
+    if s: bb=setup_plan(s)+f"<p><b>Bull:</b> {e('; '.join(s['bull']))}<br><b>Bear:</b> {e('; '.join(s['bear']))}<br><b>Rules that agree:</b> {e((s['agree'] if isinstance(s['agree'],str) else ', '.join(s['agree'])) or 'only the entry rule')}</p>"
     tr="<ul>"+trk(w.get('track_ticker'),f"The rules on {label(t)} in the 10-year backtest")+("".join([f"<li>The live rules across the universe (10 years): {w['track_universe']['trades']} trades, win rate {w['track_universe']['win_rate']:.1f}%, expectancy {w['track_universe']['expectancy']:+.2f}% per trade</li>"]) if w.get('track_universe') else '')
     if w.get('track_rule') and not guest:
         r=w['track_rule']
@@ -149,11 +166,18 @@ def _build(guest):
     setups=GV.ranked([dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD])   # guest: renumbered after removing held names
     if guest: setups=[dict(r,status=GUEST_STATUS(r['status'])) for r in setups]
     setups=[dict(r,news=GV.news_cell(r),analysts=AN.cell(AV,r['ticker'])) for r in setups]
+    tags=RL.red_actionable(setups,L['today'],CFG,eligible=('signal','PENDING close') if guest else ('OK','PENDING close'))   # review fix 6 (display only)
+    setups=[dict(r,red_tag=tags.get(r['ticker']),red_label=RED_TAG_TEXT.get(tags.get(r['ticker']))) for r in setups]
+    SETUP.update({r['ticker']:r for r in setups})   # cards show the viewer's own labels
     scol=["ticker","sector","rule","entry","stop","stop_pct","first_profit","agree","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop_pct","eur","shares","risk_eur","first_profit","agree","earnings","status"]
     shdr=["ticker","sector","rule","entry","stop","stop %","first profit","rules agreeing","earnings","status"] if guest else ["ticker","sector","rule","entry","stop","stop %","size €","shares","risk €","first profit","rules agreeing","earnings","status"]
     scol=['rank_label','flag']+scol[:3]+['repeats']+scol[3:-1]+['news','status']; shdr=['rank','']+shdr[:3]+['repeats worked/counted (6 months)']+shdr[3:-1]+['news (last %d trading days)'%R.get('news',{}).get('lookback_tdays',3),'status']
     i=scol.index('first_profit')+1; scol[i:i]=['hi52','lo52','below_hi_pct','above_lo_pct','analysts']; shdr[i:i]=['52-wk high','52-wk low','% below high','% above low','analysts']   # 52-week range beside the first profit target
+    scol+=['chase_max']; shdr+=["don't chase above"]
+    if L['today']=='RED': scol+=['red_label']; shdr+=[f"RED top {CFG.red_actionable_top}"]
     scol,shdr=to_end(scol,shdr)   # rule, then repeats, last (owner, 9 Dec 2026)
+    scol,shdr=after(scol,shdr,'stop_pct',('chase_max',))   # review fix 4
+    scol,shdr=after(scol,shdr,'flag',('red_label',))   # review fix 6
     scol,shdr=after(scol,shdr,'sector',('analysts','news'))   # analysts and news next to the sector (owner, 9 Dec 2026)
     NWS=R.get('news',{}); HOLDS=(R['holdings'],R.get('long_term',{}))
     news_html=(f"<h3>News on the ranked setups</h3><div class=note>Sources: {e(NWS.get('sources',''))}; opinion and promo headlines ignored. "
@@ -161,7 +185,8 @@ def _build(guest):
                f"negative news -{NWS.get('penalty',30):g} points, positive +{NWS.get('bonus',10):g}. Window since {e(str(NWS.get('since_utc')))}. Keyword rules, so read the headline yourself.</div>"
                +GV.news_list(setups,guest,*HOLDS,name,label,link=lambda t:tlink(t,label(t)))) if NWS.get('enabled') else ''
     mkt_banner=GV.market_banner(NWS.get('market'),guest,*HOLDS,name)
-    rank_note=f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} {e(R.get('ranking',{}).get('repeat_text',''))}</div>"
+    red_note=(f"<div class=pend><b>RED: only the top {CFG.red_actionable_top} setups are actionable</b> (at most {CFG.sector_cap} per sector); the rest are marked watch. Display label only: statuses, sizes and alerts follow the rules unchanged.</div>" if L['today']=='RED' else '')
+    rank_note=red_note+f"<div class=note><b>Don't chase above</b> = entry +{CFG.chase_max_pct:g}% (the entry is the signal day's close, orders go in at the next open); skip it if it opens below the stop.</div>"+f"<div class=note><b>Ranked best first</b> (#1 = best buy; capital goes in this order). {e(R.get('ranking',{}).get('formula',''))} {e(R.get('ranking',{}).get('repeat_text',''))}</div>"
     watch=[dict(w,analysts=AN.cell(AV,w['ticker'])) for w in R.get('watchlist',{}).values() if w['ticker'] not in HOLD]
     wcol=["ticker","close","hi52","lo52","below_hi_pct","above_lo_pct","analysts","in_uptrend","valid_entry","blocked_by","stop","factor","rsi","earnings","phase"]+([] if guest else ["eur","shares"])
     secw=[{'sector':s,**x,'analysts':AN.cell(AV,x['ticker'])} for s,lst in R.get('sector_watch',{}).items() for x in lst if x['ticker'] not in HOLD]
@@ -177,8 +202,8 @@ def _build(guest):
     hold_html=""
     if not guest:
         hr=[{**h,'next_profit':fmt(h.get('next_profit')) if h.get('next_profit') else None,'time':f"{h['days_held']}/{h['time_stop_day']}" if h.get('days_held') is not None else '?','analysts':AN.cell(AV,h['ticker'])} for h in R['holdings'].values()]
-        hold_html=f"""<h2>Your swing holdings</h2>{table(hr,['ticker','shares','cost_usd','close','pnl_pct','pnl_eur','value_eur','stop','to_stop_pct','trail','next_profit','to_target_pct','hi52','lo52','below_hi_pct','above_lo_pct','analysts','time','earnings','status'],
-          ['ticker','shares','cost $','close','P&L %','P&L €','value €','stop','to stop %','trail','next profit booking','to it %','52-wk high','52-wk low','% below high','% above low','analysts','days / time stop','earnings','status'])}
+        hold_html=f"""<h2>Your swing holdings</h2>{table(hr,['ticker','shares','cost_usd','close','pnl_pct','pnl_eur','value_eur','stop','to_stop_pct','be_trigger','half_sell','trail','next_action','next_profit','to_target_pct','hi52','lo52','below_hi_pct','above_lo_pct','analysts','time','earnings','status'],
+          ['ticker','shares','cost $','close','P&L %','P&L €','value €','stop','to stop %','break-even trigger','half-sell','trail','next action','next profit booking','to it %','52-wk high','52-wk low','% below high','% above low','analysts','days / time stop','earnings','status'])}
 <div class=note>{e(SZ.get('exits_text',''))} {e(' '.join(h['fx_note'] for h in R['holdings'].values() if h.get('fx_note')))}</div>
 {"".join(card(t,False) for t in R['holdings'])}<img src=holdings.png alt="holdings chart">"""
         T=R.get('tracker',{})
@@ -233,7 +258,7 @@ def _build(guest):
 body{{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0;padding:12px;max-width:960px;margin:auto;color:#222;background:#fafafa}}
 a.tk{{color:#0b57d0;font-weight:600;text-decoration:none;white-space:nowrap}}a.tk:hover{{text-decoration:underline}}
 .light{{background:{col};color:#fff;border-radius:12px;padding:14px;margin:8px 0}} .light b{{font-size:22px}} .pend{{background:#fff4ce;border:1px solid #e0c060;border-radius:10px;padding:10px;margin:8px 0}}
-.strong{{background:#fff8e1;border:3px solid #f9a825;border-radius:12px;padding:12px;margin:10px 0;font-size:16px}} .strong>b{{font-size:20px;color:#e65100}}
+.strong{{background:#fff8e1;border:3px solid #f9a825;border-radius:12px;padding:12px;margin:10px 0;font-size:16px}} .strong>b{{font-size:20px;color:#e65100}} .plan{{background:#eef5ff;border:1px solid #9cc0ef;border-radius:10px;padding:10px;margin:8px 0;line-height:1.5}}
 .miss{{display:none;background:#fde2e1;border:1px solid #c62828;border-radius:10px;padding:10px;margin:8px 0}}
 h2{{margin:22px 0 6px;font-size:18px;border-bottom:1px solid #ddd}} img{{width:100%;height:auto;border:1px solid #eee;border-radius:8px;background:#fff}}
 .tw{{overflow:auto;max-height:80vh}} th{{position:sticky;top:0;z-index:2}} td.stk,th.stk{{position:sticky;left:0;z-index:1;background:#fff;box-shadow:inset -1px 0 #ccc}} th.stk{{z-index:3;background:#f0f0f0}} table{{border-collapse:collapse;font-size:13px;width:100%;background:#fff}} td,th{{border:1px solid #e3e3e3;padding:4px 6px;white-space:nowrap;text-align:left}} th{{background:#f0f0f0}}
