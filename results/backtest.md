@@ -487,3 +487,65 @@ Live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG 
 - **Live + score ≥ 60: does not qualify.** CAGR/DD 0.12 vs 0.41 (first 7 years), -0.10 vs 0.35 (last 3 years); skips 129,425 signals.
 
 **Decision:** no threshold helps in both periods, so the score stays display-only (not a swing filter).
+
+## 1-3 month bucket (13 Dec 2026, backtest only)
+
+Manas's review doc, "Horizon buckets", 1-3 months. **Sources:** (1) Breakout watch confirmed: a month-end close above the range high of a flat monthly base (the Breakout watch logic: the longest run of month-end closes ending the month before with high at most 2x low, at least 60 months), on rising volume (the month's volume above the average of the 12 months before), close above the 50-day; pre-2014 months from Yahoo monthly bars (`backtest/monthly_data.py`) scaled to the daily cache; (2) RED-market leaders that keep leading: passed the #40 leader scan on the last RED close and still pass it (relative strength, own trend, up-day volume, no earnings within 5 days) on the first GREEN/YELLOW close after the spell; no quality veto; their level is the 20-day average. **Entry:** next open after the confirming close, or the first pullback within 21 sessions to the level (low within 2%, leaders 1% of the 20-day, close above it); skipped above the decision close +2%. **Stop:** 1x ATR(14) below the level, at most -8% from the fill; trail 3x ATR (2x on RED closes), only up; exit on a close below the 50-day; the 63-day review tested as a time stop and as none. **Money:** swing account, fixed EUR 10,000 sizing and caps (rules.allocate), half size and the 50% invested cap under RED; RED never forces a sale. Point-in-time members, live liquidity. Alone = its own sleeve of the EUR 10,000; add-on = shares the account with the live rules (same loop, which reproduces backtest.sim exactly). Gate: expectancy and the 30-trade count are the bucket's own trades; CAGR/DD and max DD are the account's. The 3-setups-a-week rule is for the 1-month bucket only and is not applied. Run `python backtest/monthly_data.py` then `python backtest/bucket13.py` (writes results/bucket13.json). Backtest only: rules.py, portfolio.yml and the dashboard are unchanged. Signals: 1217 monthly breakouts, 9721 leaders kept after RED (whole cached history).
+
+| period | variant | CAGR % | max DD % | CAGR / DD | bucket expectancy %/trade | bucket trades (breakout / leader) | all trades | avg days held |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | Current live rules | 4.70 | -11.34 | 0.41 | – | 0 (0 / 0) | 317 | – |
+| First 7 years | Bucket alone: breakouts + leaders, next open, 63-day review exit | -0.96 | -19.29 | -0.05 | -0.16 | 266 (161 / 105) | 266 | 23 |
+| First 7 years | Bucket alone: breakouts + leaders, next open, no time stop | -0.61 | -21.10 | -0.03 | -0.14 | 257 (155 / 102) | 257 | 24 |
+| First 7 years | Bucket alone: breakouts + leaders, pullback to the level, 63-day review exit | 1.53 | -13.89 | 0.11 | 0.38 | 324 (154 / 170) | 324 | 19 |
+| First 7 years | Bucket alone: breakouts + leaders, pullback to the level, no time stop | 3.42 | -13.43 | 0.25 | 0.79 | 312 (147 / 165) | 312 | 21 |
+| First 7 years | Live + bucket: breakouts + leaders, next open, 63-day review exit | 2.40 | -17.24 | 0.14 | 3.21 | 10 (2 / 8) | 323 | 29 |
+| First 7 years | Live + bucket: breakouts + leaders, next open, no time stop | 3.49 | -13.76 | 0.25 | 1.48 | 11 (4 / 7) | 314 | 31 |
+| First 7 years | Live + bucket: breakouts + leaders, pullback to the level, 63-day review exit | 5.32 | -13.02 | 0.41 | 0.71 | 27 (6 / 21) | 321 | 22 |
+| First 7 years | Live + bucket: breakouts + leaders, pullback to the level, no time stop | 3.77 | -14.37 | 0.26 | 1.06 | 30 (8 / 22) | 335 | 23 |
+| First 7 years | Bucket alone: monthly breakouts only, next open, 63-day review exit | -2.65 | -20.94 | -0.13 | -0.35 | 218 (218 / 0) | 218 | 23 |
+| First 7 years | Bucket alone: leaders after RED only, next open, 63-day review exit | -0.17 | -24.64 | -0.01 | -0.09 | 139 (0 / 139) | 139 | 22 |
+| First 7 years | SPY buy & hold (EUR) | 12.63 | -33.61 | 0.38 | – | – | – | – |
+| Last 3 years | Current live rules | 4.71 | -13.57 | 0.35 | – | 0 (0 / 0) | 139 | – |
+| Last 3 years | Bucket alone: breakouts + leaders, next open, 63-day review exit | 2.31 | -11.77 | 0.20 | 0.19 | 115 (78 / 37) | 115 | 23 |
+| Last 3 years | Bucket alone: breakouts + leaders, next open, no time stop | 2.23 | -11.90 | 0.19 | 0.28 | 106 (73 / 33) | 106 | 25 |
+| Last 3 years | Bucket alone: breakouts + leaders, pullback to the level, 63-day review exit | -3.83 | -24.61 | -0.16 | -0.25 | 169 (68 / 101) | 169 | 16 |
+| Last 3 years | Bucket alone: breakouts + leaders, pullback to the level, no time stop | -3.71 | -26.22 | -0.14 | -0.37 | 168 (65 / 103) | 168 | 16 |
+| Last 3 years | Live + bucket: breakouts + leaders, next open, 63-day review exit | 4.71 | -13.57 | 0.35 | – | 0 (0 / 0) | 139 | – |
+| Last 3 years | Live + bucket: breakouts + leaders, next open, no time stop | 4.71 | -13.57 | 0.35 | – | 0 (0 / 0) | 139 | – |
+| Last 3 years | Live + bucket: breakouts + leaders, pullback to the level, 63-day review exit | 2.04 | -17.48 | 0.12 | -1.54 | 5 (2 / 3) | 147 | 12 |
+| Last 3 years | Live + bucket: breakouts + leaders, pullback to the level, no time stop | 2.04 | -17.48 | 0.12 | -1.54 | 5 (2 / 3) | 147 | 12 |
+| Last 3 years | Bucket alone: monthly breakouts only, next open, 63-day review exit | 3.99 | -10.49 | 0.38 | 0.48 | 96 (96 / 0) | 96 | 24 |
+| Last 3 years | Bucket alone: leaders after RED only, next open, 63-day review exit | -7.37 | -23.45 | -0.31 | -2.14 | 71 (0 / 71) | 71 | 16 |
+| Last 3 years | SPY buy & hold (EUR) | 18.32 | -22.76 | 0.80 | – | – | – | – |
+| Full 10 years | Current live rules | 3.88 | -15.33 | 0.25 | – | 0 (0 / 0) | 453 | – |
+| Full 10 years | Bucket alone: breakouts + leaders, next open, 63-day review exit | -0.40 | -22.59 | -0.02 | -0.12 | 379 (238 / 141) | 379 | 23 |
+| Full 10 years | Bucket alone: breakouts + leaders, next open, no time stop | -0.26 | -23.93 | -0.01 | -0.10 | 362 (227 / 135) | 362 | 24 |
+| Full 10 years | Bucket alone: breakouts + leaders, pullback to the level, 63-day review exit | -0.43 | -27.88 | -0.02 | 0.13 | 493 (224 / 269) | 493 | 18 |
+| Full 10 years | Bucket alone: breakouts + leaders, pullback to the level, no time stop | 1.22 | -22.73 | 0.05 | 0.29 | 479 (212 / 267) | 479 | 19 |
+| Full 10 years | Live + bucket: breakouts + leaders, next open, 63-day review exit | 2.60 | -17.24 | 0.15 | 3.21 | 10 (2 / 8) | 464 | 29 |
+| Full 10 years | Live + bucket: breakouts + leaders, next open, no time stop | 3.30 | -13.76 | 0.24 | 1.48 | 11 (4 / 7) | 455 | 31 |
+| Full 10 years | Live + bucket: breakouts + leaders, pullback to the level, 63-day review exit | 3.32 | -14.39 | 0.23 | 0.01 | 35 (8 / 27) | 471 | 19 |
+| Full 10 years | Live + bucket: breakouts + leaders, pullback to the level, no time stop | 2.21 | -15.81 | 0.14 | 0.34 | 38 (10 / 28) | 485 | 21 |
+| Full 10 years | Bucket alone: monthly breakouts only, next open, 63-day review exit | -0.57 | -20.94 | -0.03 | -0.12 | 313 (313 / 0) | 313 | 24 |
+| Full 10 years | Bucket alone: leaders after RED only, next open, 63-day review exit | -2.91 | -40.76 | -0.07 | -0.89 | 210 (0 / 210) | 210 | 20 |
+| Full 10 years | SPY buy & hold (EUR) | 14.36 | -33.61 | 0.43 | – | – | – | – |
+
+**Adoption gate** (first 7 years AND last 3 years):
+
+| variant | expectancy > 0 | CAGR/DD > SPY | CAGR/DD > live | >= 30 trades | max DD < 15% | verdict |
+|---|---|---|---|---|---|---|
+| Bucket alone: breakouts + leaders, next open, 63-day review exit | no | no | no | yes | no | **fails** |
+| Bucket alone: breakouts + leaders, next open, no time stop | no | no | no | yes | no | **fails** |
+| Bucket alone: breakouts + leaders, pullback to the level, 63-day review exit | no | no | no | yes | no | **fails** |
+| Bucket alone: breakouts + leaders, pullback to the level, no time stop | no | no | no | yes | no | **fails** |
+| Live + bucket: breakouts + leaders, next open, 63-day review exit | no | no | no | no | no | **fails** |
+| Live + bucket: breakouts + leaders, next open, no time stop | no | no | no | no | yes | **fails** |
+| Live + bucket: breakouts + leaders, pullback to the level, 63-day review exit | no | no | no | no | no | **fails** |
+| Live + bucket: breakouts + leaders, pullback to the level, no time stop | no | no | no | no | no | **fails** |
+| Bucket alone: monthly breakouts only, next open, 63-day review exit | no | no | no | yes | no | **fails** |
+| Bucket alone: leaders after RED only, next open, 63-day review exit | no | no | no | yes | no | **fails** |
+
+**Verdict:** 0 of 10 variants pass the gate. No variant has positive bucket expectancy in both periods: next-open entries lose in the first 7 years and pullback entries lose in the last 3 years, the leaders-after-RED source loses in both, and monthly breakouts alone only work in the last 3 years. Nothing changes live.
+
+Caveats: the doc's sources needed readings (above); 220 of 1142 tickers have no Yahoo monthly history before 2014 (listed later, delisted or not served), so their 60-month bases can only complete from 2019; survivorship caveats above apply; no earnings block on breakouts (the doc lists none); in the add-on the live rules fill the 5 slots and the invested cap first, so the bucket gets only 0-38 trades and its account effect is mostly displacement of live trades (hint only, < 30 trades); 10 variants on one history, so the best row is partly luck.

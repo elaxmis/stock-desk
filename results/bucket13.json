@@ -1,0 +1,4881 @@
+{
+ "variants": {
+  "Current live rules|in_sample": {
+   "cagr": 4.702018071008762,
+   "max_dd": -11.338999126749949,
+   "ret_dd": 0.41467664107286006,
+   "total": 37.90809466931224,
+   "trades": 317,
+   "win_rate": 47.3186119873817,
+   "avg_win": 9.829279354127554,
+   "avg_loss": -6.675477577276699,
+   "expectancy": 1.1343443145549656,
+   "exp_eur": 11.93093471907292,
+   "profit_factor": 1.3937273273567192,
+   "trades_per_month": 3.776394324853229,
+   "time_invested": 99.88642816581488,
+   "avg_exposure": 40.01776964226073,
+   "bucket_trades": 0,
+   "bucket_exp": NaN,
+   "bucket_win": NaN,
+   "bucket_days": NaN,
+   "bucket_src": {
+    "bo": 0,
+    "ld": 0
+   },
+   "bucket_exits": {}
+  },
+  "Current live rules|out_of_sample": {
+   "cagr": 4.713682089011684,
+   "max_dd": -13.56828112160966,
+   "ret_dd": 0.3474045125365504,
+   "total": 14.80722468892015,
+   "trades": 139,
+   "win_rate": 43.884892086330936,
+   "avg_win": 10.067138718288218,
+   "avg_loss": -6.827027587418522,
+   "expectancy": 0.5869590647261623,
+   "exp_eur": 10.548618223463173,
+   "profit_factor": 1.3174207070687387,
+   "trades_per_month": 3.8637557077625573,
+   "time_invested": 99.867197875166,
+   "avg_exposure": 43.75945372890585,
+   "bucket_trades": 0,
+   "bucket_exp": NaN,
+   "bucket_win": NaN,
+   "bucket_days": NaN,
+   "bucket_src": {
+    "bo": 0,
+    "ld": 0
+   },
+   "bucket_exits": {}
+  },
+  "Current live rules|full": {
+   "cagr": 3.8828526177283162,
+   "max_dd": -15.330323583237915,
+   "ret_dd": 0.25327923423441656,
+   "total": 46.342586393087615,
+   "trades": 453,
+   "win_rate": 44.370860927152314,
+   "avg_win": 10.533624429424716,
+   "avg_loss": -6.698646059164972,
+   "expectancy": 0.9474607139178706,
+   "exp_eur": 10.199157658775757,
+   "profit_factor": 1.3135972216832579,
+   "trades_per_month": 3.77655094494659,
+   "time_invested": 99.92044550517105,
+   "avg_exposure": 37.66786285572618,
+   "bucket_trades": 0,
+   "bucket_exp": NaN,
+   "bucket_win": NaN,
+   "bucket_days": NaN,
+   "bucket_src": {
+    "bo": 0,
+    "ld": 0
+   },
+   "bucket_exits": {}
+  },
+  "Bucket alone: breakouts + leaders, next open, 63-day review exit|in_sample": {
+   "cagr": -0.955826918977698,
+   "max_dd": -19.29128379307872,
+   "ret_dd": -0.04954708713168314,
+   "total": -6.497656159171072,
+   "trades": 266,
+   "win_rate": 36.84210526315789,
+   "avg_win": 7.324582683847177,
+   "avg_loss": -4.530448390383798,
+   "expectancy": -0.1628053630355442,
+   "exp_eur": -2.5277712141076485,
+   "profit_factor": 0.9309830608463624,
+   "trades_per_month": 3.1688356164383564,
+   "time_invested": 92.39068710959683,
+   "avg_exposure": 46.302255089997466,
+   "bucket_trades": 266,
+   "bucket_exp": -0.1628053630355442,
+   "bucket_win": 36.84210526315789,
+   "bucket_days": 22.962406015037594,
+   "bucket_src": {
+    "bo": 161,
+    "ld": 105
+   },
+   "bucket_exits": {
+    "trailing stop": 196,
+    "close below 50-day": 29,
+    "stop": 20,
+    "review (63 days)": 16,
+    "open at end": 5
+   }
+  },
+  "Bucket alone: breakouts + leaders, next open, 63-day review exit|out_of_sample": {
+   "cagr": 2.305993944783302,
+   "max_dd": -11.772535614615832,
+   "ret_dd": 0.19587912241440714,
+   "total": 7.073723722077752,
+   "trades": 115,
+   "win_rate": 40.0,
+   "avg_win": 8.023346341974223,
+   "avg_loss": -5.027934147186232,
+   "expectancy": 0.19257804847794868,
+   "exp_eur": 6.03848935768775,
+   "profit_factor": 1.1758245474216296,
+   "trades_per_month": 3.1966324200913245,
+   "time_invested": 91.50066401062416,
+   "avg_exposure": 43.652989972851,
+   "bucket_trades": 115,
+   "bucket_exp": 0.19257804847794868,
+   "bucket_win": 40.0,
+   "bucket_days": 22.843478260869563,
+   "bucket_src": {
+    "bo": 78,
+    "ld": 37
+   },
+   "bucket_exits": {
+    "trailing stop": 78,
+    "stop": 13,
+    "close below 50-day": 10,
+    "review (63 days)": 9,
+    "open at end": 5
+   }
+  },
+  "Bucket alone: breakouts + leaders, next open, 63-day review exit|full": {
+   "cagr": -0.4023058421519399,
+   "max_dd": -22.585201813698564,
+   "ret_dd": -0.017812807052621952,
+   "total": -3.949411693291527,
+   "trades": 379,
+   "win_rate": 37.994722955145114,
+   "avg_win": 7.361502392431805,
+   "avg_loss": -4.7049259384187625,
+   "expectancy": -0.12031992353094788,
+   "exp_eur": -1.0762196976327962,
+   "profit_factor": 0.9701579771628669,
+   "trades_per_month": 3.159630923034785,
+   "time_invested": 92.84009546539379,
+   "avg_exposure": 47.25714691281869,
+   "bucket_trades": 379,
+   "bucket_exp": -0.12031992353094788,
+   "bucket_win": 37.994722955145114,
+   "bucket_days": 23.19788918205805,
+   "bucket_src": {
+    "bo": 238,
+    "ld": 141
+   },
+   "bucket_exits": {
+    "trailing stop": 277,
+    "close below 50-day": 40,
+    "stop": 33,
+    "review (63 days)": 24,
+    "open at end": 5
+   }
+  },
+  "Bucket alone: breakouts + leaders, next open, no time stop|in_sample": {
+   "cagr": -0.6074631664756636,
+   "max_dd": -21.100692643621176,
+   "ret_dd": -0.02878877848871478,
+   "total": -4.172732046557681,
+   "trades": 257,
+   "win_rate": 35.797665369649806,
+   "avg_win": 7.706304427306912,
+   "avg_loss": -4.519797593782479,
+   "expectancy": -0.143138504520907,
+   "exp_eur": -1.7116526524953408,
+   "profit_factor": 0.9539243822552567,
+   "trades_per_month": 3.0616193737769084,
+   "time_invested": 91.87961385576378,
+   "avg_exposure": 45.03268539328552,
+   "bucket_trades": 257,
+   "bucket_exp": -0.143138504520907,
+   "bucket_win": 35.797665369649806,
+   "bucket_days": 23.50194552529183,
+   "bucket_src": {
+    "bo": 155,
+    "ld": 102
+   },
+   "bucket_exits": {
+    "trailing stop": 202,
+    "close below 50-day": 31,
+    "stop": 19,
+    "open at end": 5
+   }
+  },
+  "Bucket alone: breakouts + leaders, next open, no time stop|out_of_sample": {
+   "cagr": 2.2268169957216477,
+   "max_dd": -11.901680077747256,
+   "ret_dd": 0.18710106314193067,
+   "total": 6.825485486190597,
+   "trades": 106,
+   "win_rate": 41.509433962264154,
+   "avg_win": 7.913951750304925,
+   "avg_loss": -5.13581350815013,
+   "expectancy": 0.2810701840387606,
+   "exp_eur": 6.317004269295932,
+   "profit_factor": 1.1831324698638093,
+   "trades_per_month": 2.946461187214612,
+   "time_invested": 91.50066401062416,
+   "avg_exposure": 42.70055625462157,
+   "bucket_trades": 106,
+   "bucket_exp": 0.2810701840387606,
+   "bucket_win": 41.509433962264154,
+   "bucket_days": 24.90566037735849,
+   "bucket_src": {
+    "bo": 73,
+    "ld": 33
+   },
+   "bucket_exits": {
+    "trailing stop": 77,
+    "stop": 13,
+    "close below 50-day": 11,
+    "open at end": 5
+   }
+  },
+  "Bucket alone: breakouts + leaders, next open, no time stop|full": {
+   "cagr": -0.25815229110045523,
+   "max_dd": -23.93292943432487,
+   "ret_dd": -0.010786489460425618,
+   "total": -2.550704793978109,
+   "trades": 362,
+   "win_rate": 37.569060773480665,
+   "avg_win": 7.567336589021346,
+   "avg_loss": -4.7110135866954,
+   "expectancy": -0.0981527471996054,
+   "exp_eur": -0.7403772803079897,
+   "profit_factor": 0.9797433299589339,
+   "trades_per_month": 3.017906053136127,
+   "time_invested": 92.48210023866349,
+   "avg_exposure": 45.752795727557086,
+   "bucket_trades": 362,
+   "bucket_exp": -0.0981527471996054,
+   "bucket_win": 37.569060773480665,
+   "bucket_days": 24.12707182320442,
+   "bucket_src": {
+    "bo": 227,
+    "ld": 135
+   },
+   "bucket_exits": {
+    "trailing stop": 282,
+    "close below 50-day": 43,
+    "stop": 32,
+    "open at end": 5
+   }
+  },
+  "Bucket alone: breakouts + leaders, pullback to the level, 63-day review exit|in_sample": {
+   "cagr": 1.5329479101239052,
+   "max_dd": -13.891434975950489,
+   "ret_dd": 0.1103520199876987,
+   "total": 11.228815946577587,
+   "trades": 324,
+   "win_rate": 38.2716049382716,
+   "avg_win": 6.299601731076904,
+   "avg_loss": -3.285404438440908,
+   "expectancy": 0.3829312560659086,
+   "exp_eur": 3.3994352947699027,
+   "profit_factor": 1.1249686110215105,
+   "trades_per_month": 3.8597847358121333,
+   "time_invested": 94.83248154457694,
+   "avg_exposure": 46.982462700790286,
+   "bucket_trades": 324,
+   "bucket_exp": 0.3829312560659086,
+   "bucket_win": 38.2716049382716,
+   "bucket_days": 19.496913580246915,
+   "bucket_src": {
+    "bo": 154,
+    "ld": 170
+   },
+   "bucket_exits": {
+    "trailing stop": 153,
+    "close below 50-day": 94,
+    "stop": 56,
+    "review (63 days)": 16,
+    "open at end": 5
+   }
+  },
+  "Bucket alone: breakouts + leaders, pullback to the level, 63-day review exit|out_of_sample": {
+   "cagr": -3.8332130610797877,
+   "max_dd": -24.6092529990796,
+   "ret_dd": -0.1557630807088355,
+   "total": -11.057327687873709,
+   "trades": 169,
+   "win_rate": 30.76923076923077,
+   "avg_win": 8.203909781906868,
+   "avg_loss": -4.00991881391192,
+   "expectancy": -0.2518177075061389,
+   "exp_eur": -6.617828467642963,
+   "profit_factor": 0.8220887413277655,
+   "trades_per_month": 4.697659817351599,
+   "time_invested": 98.67197875166002,
+   "avg_exposure": 54.56900667773924,
+   "bucket_trades": 169,
+   "bucket_exp": -0.2518177075061389,
+   "bucket_win": 30.76923076923077,
+   "bucket_days": 16.27810650887574,
+   "bucket_src": {
+    "bo": 68,
+    "ld": 101
+   },
+   "bucket_exits": {
+    "trailing stop": 81,
+    "stop": 41,
+    "close below 50-day": 38,
+    "review (63 days)": 5,
+    "open at end": 4
+   }
+  },
+  "Bucket alone: breakouts + leaders, pullback to the level, 63-day review exit|full": {
+   "cagr": -0.43301758355457354,
+   "max_dd": -27.87553778851598,
+   "ret_dd": -0.015533963392554381,
+   "total": -4.245059401350049,
+   "trades": 493,
+   "win_rate": 35.09127789046653,
+   "avg_win": 7.029630788787514,
+   "avg_loss": -3.596909701797044,
+   "expectancy": 0.13207915189692798,
+   "exp_eur": -0.8875189366304369,
+   "profit_factor": 0.9718833501304704,
+   "trades_per_month": 4.110021227061079,
+   "time_invested": 96.10182975338107,
+   "avg_exposure": 47.535625604794376,
+   "bucket_trades": 493,
+   "bucket_exp": 0.13207915189692798,
+   "bucket_win": 35.09127789046653,
+   "bucket_days": 18.468559837728193,
+   "bucket_src": {
+    "bo": 224,
+    "ld": 269
+   },
+   "bucket_exits": {
+    "trailing stop": 236,
+    "close below 50-day": 136,
+    "stop": 95,
+    "review (63 days)": 22,
+    "open at end": 4
+   }
+  },
+  "Bucket alone: breakouts + leaders, pullback to the level, no time stop|in_sample": {
+   "cagr": 3.4199984058050914,
+   "max_dd": -13.431926231137082,
+   "ret_dd": 0.2546171224404924,
+   "total": 26.520737099183677,
+   "trades": 312,
+   "win_rate": 37.82051282051282,
+   "avg_win": 7.423503342982815,
+   "avg_loss": -3.251606155865018,
+   "expectancy": 0.7857750007505087,
+   "exp_eur": 8.431439585788612,
+   "profit_factor": 1.3124189974981924,
+   "trades_per_month": 3.7168297455968693,
+   "time_invested": 94.83248154457694,
+   "avg_exposure": 43.647242917061895,
+   "bucket_trades": 312,
+   "bucket_exp": 0.7857750007505087,
+   "bucket_win": 37.82051282051282,
+   "bucket_days": 20.608974358974358,
+   "bucket_src": {
+    "bo": 147,
+    "ld": 165
+   },
+   "bucket_exits": {
+    "trailing stop": 162,
+    "close below 50-day": 93,
+    "stop": 52,
+    "open at end": 5
+   }
+  },
+  "Bucket alone: breakouts + leaders, pullback to the level, no time stop|out_of_sample": {
+   "cagr": -3.713139307216995,
+   "max_dd": -26.216779947912418,
+   "ret_dd": -0.14163216514744648,
+   "total": -10.723979083866887,
+   "trades": 168,
+   "win_rate": 29.761904761904763,
+   "avg_win": 8.435497382953779,
+   "avg_loss": -4.102704189614009,
+   "expectancy": -0.3710965787307386,
+   "exp_eur": -6.458798515660576,
+   "profit_factor": 0.8301767608072219,
+   "trades_per_month": 4.66986301369863,
+   "time_invested": 98.93758300132802,
+   "avg_exposure": 53.73541305483748,
+   "bucket_trades": 168,
+   "bucket_exp": -0.3710965787307386,
+   "bucket_win": 29.761904761904763,
+   "bucket_days": 16.49404761904762,
+   "bucket_src": {
+    "bo": 65,
+    "ld": 103
+   },
+   "bucket_exits": {
+    "trailing stop": 81,
+    "stop": 47,
+    "close below 50-day": 36,
+    "open at end": 4
+   }
+  },
+  "Bucket alone: breakouts + leaders, pullback to the level, no time stop|full": {
+   "cagr": 1.2245505506776944,
+   "max_dd": -22.73157063982316,
+   "ret_dd": 0.05387003696666781,
+   "total": 12.937160249274049,
+   "trades": 479,
+   "win_rate": 34.44676409185804,
+   "avg_win": 7.698232692371549,
+   "avg_loss": -3.59607095098012,
+   "expectancy": 0.2944511808633567,
+   "exp_eur": 2.671509195622025,
+   "profit_factor": 1.0858750962793533,
+   "trades_per_month": 3.993306628321008,
+   "time_invested": 96.10182975338107,
+   "avg_exposure": 43.58946132249709,
+   "bucket_trades": 479,
+   "bucket_exp": 0.2944511808633567,
+   "bucket_win": 34.44676409185804,
+   "bucket_days": 19.19624217118998,
+   "bucket_src": {
+    "bo": 212,
+    "ld": 267
+   },
+   "bucket_exits": {
+    "trailing stop": 245,
+    "close below 50-day": 131,
+    "stop": 98,
+    "open at end": 5
+   }
+  },
+  "Live + bucket: breakouts + leaders, next open, 63-day review exit|in_sample": {
+   "cagr": 2.396750996732999,
+   "max_dd": -17.24352982785381,
+   "ret_dd": 0.13899422105916392,
+   "total": 18.019550085148484,
+   "trades": 323,
+   "win_rate": 47.05882352941176,
+   "avg_win": 9.657672017913846,
+   "avg_loss": -7.0139256106021275,
+   "expectancy": 0.8315320969348012,
+   "exp_eur": 5.550299713506902,
+   "profit_factor": 1.1708826492216589,
+   "trades_per_month": 3.8478718199608615,
+   "time_invested": 99.94321408290745,
+   "avg_exposure": 44.67544588359076,
+   "bucket_trades": 10,
+   "bucket_exp": 3.211309049129775,
+   "bucket_win": 30.0,
+   "bucket_days": 29.0,
+   "bucket_src": {
+    "bo": 2,
+    "ld": 8
+   },
+   "bucket_exits": {
+    "trailing stop": 5,
+    "review (63 days)": 2,
+    "stop": 2,
+    "close below 50-day": 1
+   }
+  },
+  "Live + bucket: breakouts + leaders, next open, 63-day review exit|out_of_sample": {
+   "cagr": 4.713682089011684,
+   "max_dd": -13.56828112160966,
+   "ret_dd": 0.3474045125365504,
+   "total": 14.80722468892015,
+   "trades": 139,
+   "win_rate": 43.884892086330936,
+   "avg_win": 10.067138718288218,
+   "avg_loss": -6.827027587418522,
+   "expectancy": 0.5869590647261623,
+   "exp_eur": 10.548618223463173,
+   "profit_factor": 1.3174207070687387,
+   "trades_per_month": 3.8637557077625573,
+   "time_invested": 99.867197875166,
+   "avg_exposure": 43.75945372890585,
+   "bucket_trades": 0,
+   "bucket_exp": NaN,
+   "bucket_win": NaN,
+   "bucket_days": NaN,
+   "bucket_src": {
+    "bo": 0,
+    "ld": 0
+   },
+   "bucket_exits": {}
+  },
+  "Live + bucket: breakouts + leaders, next open, 63-day review exit|full": {
+   "cagr": 2.5996204050623417,
+   "max_dd": -17.24352982785381,
+   "ret_dd": 0.15075917929884194,
+   "total": 29.244409536591466,
+   "trades": 464,
+   "win_rate": 45.043103448275865,
+   "avg_win": 9.972976734621454,
+   "avg_loss": -6.868493067701492,
+   "expectancy": 0.7174275975689733,
+   "exp_eur": 6.271500900492524,
+   "profit_factor": 1.1960062757017804,
+   "trades_per_month": 3.8682552725280748,
+   "time_invested": 99.96022275258552,
+   "avg_exposure": 42.060797024463845,
+   "bucket_trades": 10,
+   "bucket_exp": 3.211309049129775,
+   "bucket_win": 30.0,
+   "bucket_days": 29.0,
+   "bucket_src": {
+    "bo": 2,
+    "ld": 8
+   },
+   "bucket_exits": {
+    "trailing stop": 5,
+    "review (63 days)": 2,
+    "stop": 2,
+    "close below 50-day": 1
+   }
+  },
+  "Live + bucket: breakouts + leaders, next open, no time stop|in_sample": {
+   "cagr": 3.4903384114485903,
+   "max_dd": -13.760889244784224,
+   "ret_dd": 0.2536419230880395,
+   "total": 27.123915525641685,
+   "trades": 314,
+   "win_rate": 46.496815286624205,
+   "avg_win": 10.376081927016308,
+   "avg_loss": -6.7337259303962504,
+   "expectancy": 1.221789824961181,
+   "exp_eur": 8.608864176789968,
+   "profit_factor": 1.277128550651009,
+   "trades_per_month": 3.740655577299413,
+   "time_invested": 99.94321408290745,
+   "avg_exposure": 40.62149907501231,
+   "bucket_trades": 11,
+   "bucket_exp": 1.477682098192931,
+   "bucket_win": 18.181818181818183,
+   "bucket_days": 31.09090909090909,
+   "bucket_src": {
+    "bo": 4,
+    "ld": 7
+   },
+   "bucket_exits": {
+    "trailing stop": 8,
+    "stop": 2,
+    "close below 50-day": 1
+   }
+  },
+  "Live + bucket: breakouts + leaders, next open, no time stop|out_of_sample": {
+   "cagr": 4.713682089011684,
+   "max_dd": -13.56828112160966,
+   "ret_dd": 0.3474045125365504,
+   "total": 14.80722468892015,
+   "trades": 139,
+   "win_rate": 43.884892086330936,
+   "avg_win": 10.067138718288218,
+   "avg_loss": -6.827027587418522,
+   "expectancy": 0.5869590647261623,
+   "exp_eur": 10.548618223463173,
+   "profit_factor": 1.3174207070687387,
+   "trades_per_month": 3.8637557077625573,
+   "time_invested": 99.867197875166,
+   "avg_exposure": 43.75945372890585,
+   "bucket_trades": 0,
+   "bucket_exp": NaN,
+   "bucket_win": NaN,
+   "bucket_days": NaN,
+   "bucket_src": {
+    "bo": 0,
+    "ld": 0
+   },
+   "bucket_exits": {}
+  },
+  "Live + bucket: breakouts + leaders, next open, no time stop|full": {
+   "cagr": 3.3007140965945148,
+   "max_dd": -13.760889244784224,
+   "ret_dd": 0.23986197678653515,
+   "total": 38.34877497708473,
+   "trades": 455,
+   "win_rate": 44.61538461538462,
+   "avg_win": 10.498984985996849,
+   "avg_loss": -6.679961941101137,
+   "expectancy": 0.9844913032964256,
+   "exp_eur": 8.396512004127146,
+   "profit_factor": 1.27076880482824,
+   "trades_per_month": 3.7932244590523148,
+   "time_invested": 99.96022275258552,
+   "avg_exposure": 38.507836856175246,
+   "bucket_trades": 11,
+   "bucket_exp": 1.477682098192931,
+   "bucket_win": 18.181818181818183,
+   "bucket_days": 31.09090909090909,
+   "bucket_src": {
+    "bo": 4,
+    "ld": 7
+   },
+   "bucket_exits": {
+    "trailing stop": 8,
+    "stop": 2,
+    "close below 50-day": 1
+   }
+  },
+  "Live + bucket: breakouts + leaders, pullback to the level, 63-day review exit|in_sample": {
+   "cagr": 5.321203340895142,
+   "max_dd": -13.015350777460988,
+   "ret_dd": 0.40884056310721983,
+   "total": 43.715234756060454,
+   "trades": 321,
+   "win_rate": 48.28660436137071,
+   "avg_win": 10.165725428694051,
+   "avg_loss": -6.54990477155954,
+   "expectancy": 1.5215054497467104,
+   "exp_eur": 13.585245691100425,
+   "profit_factor": 1.473464757373214,
+   "trades_per_month": 3.8240459882583173,
+   "time_invested": 99.88642816581488,
+   "avg_exposure": 40.03667951567728,
+   "bucket_trades": 27,
+   "bucket_exp": 0.7094183216110489,
+   "bucket_win": 44.44444444444444,
+   "bucket_days": 21.85185185185185,
+   "bucket_src": {
+    "bo": 6,
+    "ld": 21
+   },
+   "bucket_exits": {
+    "trailing stop": 14,
+    "close below 50-day": 7,
+    "stop": 5,
+    "review (63 days)": 1
+   }
+  },
+  "Live + bucket: breakouts + leaders, pullback to the level, 63-day review exit|out_of_sample": {
+   "cagr": 2.042026967816124,
+   "max_dd": -17.47902928078662,
+   "ret_dd": 0.11682725253288355,
+   "total": 6.247618371141783,
+   "trades": 147,
+   "win_rate": 38.095238095238095,
+   "avg_win": 9.867487734336375,
+   "avg_loss": -6.144200876530865,
+   "expectancy": -0.044509977152868654,
+   "exp_eur": 4.154717468451924,
+   "profit_factor": 1.1268278845519197,
+   "trades_per_month": 4.086130136986301,
+   "time_invested": 99.867197875166,
+   "avg_exposure": 44.19618344491929,
+   "bucket_trades": 5,
+   "bucket_exp": -1.535361607128387,
+   "bucket_win": 20.0,
+   "bucket_days": 11.8,
+   "bucket_src": {
+    "bo": 2,
+    "ld": 3
+   },
+   "bucket_exits": {
+    "trailing stop": 3,
+    "close below 50-day": 1,
+    "stop": 1
+   }
+  },
+  "Live + bucket: breakouts + leaders, pullback to the level, 63-day review exit|full": {
+   "cagr": 3.3192306956135287,
+   "max_dd": -14.385350960269673,
+   "ret_dd": 0.23073685896025617,
+   "total": 38.59686254556676,
+   "trades": 471,
+   "win_rate": 43.31210191082803,
+   "avg_win": 10.308581560291657,
+   "avg_loss": -6.380711290870797,
+   "expectancy": 0.8477722370212217,
+   "exp_eur": 8.16489996880021,
+   "profit_factor": 1.2618657314109012,
+   "trades_per_month": 3.92661257189811,
+   "time_invested": 99.92044550517105,
+   "avg_exposure": 38.42396934527761,
+   "bucket_trades": 35,
+   "bucket_exp": 0.0060385717323877385,
+   "bucket_win": 37.142857142857146,
+   "bucket_days": 19.457142857142856,
+   "bucket_src": {
+    "bo": 8,
+    "ld": 27
+   },
+   "bucket_exits": {
+    "trailing stop": 17,
+    "stop": 9,
+    "close below 50-day": 8,
+    "review (63 days)": 1
+   }
+  },
+  "Live + bucket: breakouts + leaders, pullback to the level, no time stop|in_sample": {
+   "cagr": 3.771154182212255,
+   "max_dd": -14.371650846406991,
+   "ret_dd": 0.26240229619515626,
+   "total": 29.55658831927721,
+   "trades": 335,
+   "win_rate": 46.56716417910447,
+   "avg_win": 9.765504783803088,
+   "avg_loss": -6.606884814421028,
+   "expectancy": 1.0172727298266202,
+   "exp_eur": 8.791042457208729,
+   "profit_factor": 1.282703365549862,
+   "trades_per_month": 3.9908268101761255,
+   "time_invested": 99.94321408290745,
+   "avg_exposure": 45.65427190897591,
+   "bucket_trades": 30,
+   "bucket_exp": 1.059344083158751,
+   "bucket_win": 46.666666666666664,
+   "bucket_days": 23.266666666666666,
+   "bucket_src": {
+    "bo": 8,
+    "ld": 22
+   },
+   "bucket_exits": {
+    "trailing stop": 15,
+    "close below 50-day": 11,
+    "stop": 4
+   }
+  },
+  "Live + bucket: breakouts + leaders, pullback to the level, no time stop|out_of_sample": {
+   "cagr": 2.042026967816124,
+   "max_dd": -17.47902928078662,
+   "ret_dd": 0.11682725253288355,
+   "total": 6.247618371141783,
+   "trades": 147,
+   "win_rate": 38.095238095238095,
+   "avg_win": 9.867487734336375,
+   "avg_loss": -6.144200876530865,
+   "expectancy": -0.044509977152868654,
+   "exp_eur": 4.154717468451924,
+   "profit_factor": 1.1268278845519197,
+   "trades_per_month": 4.086130136986301,
+   "time_invested": 99.867197875166,
+   "avg_exposure": 44.19618344491929,
+   "bucket_trades": 5,
+   "bucket_exp": -1.535361607128387,
+   "bucket_win": 20.0,
+   "bucket_days": 11.8,
+   "bucket_src": {
+    "bo": 2,
+    "ld": 3
+   },
+   "bucket_exits": {
+    "trailing stop": 3,
+    "close below 50-day": 1,
+    "stop": 1
+   }
+  },
+  "Live + bucket: breakouts + leaders, pullback to the level, no time stop|full": {
+   "cagr": 2.2113863260805333,
+   "max_dd": -15.809562700228453,
+   "ret_dd": 0.13987650183699124,
+   "total": 24.43821610878354,
+   "trades": 485,
+   "win_rate": 42.2680412371134,
+   "avg_win": 10.003326551830254,
+   "avg_loss": -6.424993229874938,
+   "expectancy": 0.5189357500210702,
+   "exp_eur": 5.009903590982652,
+   "profit_factor": 1.1528909971391978,
+   "trades_per_month": 4.0433271706381815,
+   "time_invested": 99.96022275258552,
+   "avg_exposure": 43.48127524188509,
+   "bucket_trades": 38,
+   "bucket_exp": 0.33782573215520495,
+   "bucket_win": 39.473684210526315,
+   "bucket_days": 20.763157894736842,
+   "bucket_src": {
+    "bo": 10,
+    "ld": 28
+   },
+   "bucket_exits": {
+    "trailing stop": 18,
+    "close below 50-day": 12,
+    "stop": 8
+   }
+  },
+  "Bucket alone: monthly breakouts only, next open, 63-day review exit|in_sample": {
+   "cagr": -2.646426263773616,
+   "max_dd": -20.935481347379348,
+   "ret_dd": -0.12640866574127702,
+   "total": -17.10676305345007,
+   "trades": 218,
+   "win_rate": 36.69724770642202,
+   "avg_win": 6.633201791993598,
+   "avg_loss": -4.403612957235765,
+   "expectancy": -0.3534057098121459,
+   "exp_eur": -7.940802571023953,
+   "profit_factor": 0.7751988204558958,
+   "trades_per_month": 2.5970156555772994,
+   "time_invested": 86.93923906871096,
+   "avg_exposure": 40.14481879047531,
+   "bucket_trades": 218,
+   "bucket_exp": -0.3534057098121459,
+   "bucket_win": 36.69724770642202,
+   "bucket_days": 23.165137614678898,
+   "bucket_src": {
+    "bo": 218,
+    "ld": 0
+   },
+   "bucket_exits": {
+    "trailing stop": 165,
+    "close below 50-day": 25,
+    "stop": 13,
+    "review (63 days)": 10,
+    "open at end": 5
+   }
+  },
+  "Bucket alone: monthly breakouts only, next open, 63-day review exit|out_of_sample": {
+   "cagr": 3.9861612863983042,
+   "max_dd": -10.492829115365632,
+   "ret_dd": 0.37989385346617294,
+   "total": 12.432477688711717,
+   "trades": 96,
+   "win_rate": 46.875,
+   "avg_win": 6.916163625051662,
+   "avg_loss": -5.195421481060254,
+   "expectancy": 0.4818840374297067,
+   "exp_eur": 12.841938315199448,
+   "profit_factor": 1.4610491945371809,
+   "trades_per_month": 2.668493150684932,
+   "time_invested": 88.04780876494024,
+   "avg_exposure": 35.54651681637452,
+   "bucket_trades": 96,
+   "bucket_exp": 0.4818840374297067,
+   "bucket_win": 46.875,
+   "bucket_days": 23.833333333333332,
+   "bucket_src": {
+    "bo": 96,
+    "ld": 0
+   },
+   "bucket_exits": {
+    "trailing stop": 64,
+    "review (63 days)": 10,
+    "stop": 10,
+    "close below 50-day": 8,
+    "open at end": 4
+   }
+  },
+  "Bucket alone: monthly breakouts only, next open, 63-day review exit|full": {
+   "cagr": -0.5721126549776856,
+   "max_dd": -20.935481347379348,
+   "ret_dd": -0.027327418246789022,
+   "total": -5.573835599394494,
+   "trades": 313,
+   "win_rate": 38.65814696485623,
+   "avg_win": 7.002611528991785,
+   "avg_loss": -4.615169453135481,
+   "expectancy": -0.12395060700960536,
+   "exp_eur": -1.8140742829120635,
+   "profit_factor": 0.9462250724019134,
+   "trades_per_month": 2.6094049575458778,
+   "time_invested": 88.14638027048528,
+   "avg_exposure": 41.31255441176547,
+   "bucket_trades": 313,
+   "bucket_exp": -0.12395060700960536,
+   "bucket_win": 38.65814696485623,
+   "bucket_days": 23.74121405750799,
+   "bucket_src": {
+    "bo": 313,
+    "ld": 0
+   },
+   "bucket_exits": {
+    "trailing stop": 232,
+    "close below 50-day": 34,
+    "stop": 23,
+    "review (63 days)": 20,
+    "open at end": 4
+   }
+  },
+  "Bucket alone: leaders after RED only, next open, 63-day review exit|in_sample": {
+   "cagr": -0.17285665426600705,
+   "max_dd": -24.635592389820104,
+   "ret_dd": -0.0070165414141790524,
+   "total": -1.2029210072640684,
+   "trades": 139,
+   "win_rate": 38.1294964028777,
+   "avg_win": 7.224656282158713,
+   "avg_loss": -4.605086562632067,
+   "expectancy": -0.09446519015788434,
+   "exp_eur": -1.0235908141632435,
+   "profit_factor": 0.974482605468622,
+   "trades_per_month": 1.6558953033268102,
+   "time_invested": 56.38841567291312,
+   "avg_exposure": 24.644217737103308,
+   "bucket_trades": 139,
+   "bucket_exp": -0.09446519015788434,
+   "bucket_win": 38.1294964028777,
+   "bucket_days": 22.0,
+   "bucket_src": {
+    "bo": 0,
+    "ld": 139
+   },
+   "bucket_exits": {
+    "trailing stop": 103,
+    "stop": 15,
+    "close below 50-day": 10,
+    "review (63 days)": 7,
+    "open at end": 4
+   }
+  },
+  "Bucket alone: leaders after RED only, next open, 63-day review exit|out_of_sample": {
+   "cagr": -7.366142313761415,
+   "max_dd": -23.448797489107733,
+   "ret_dd": -0.31413731630302505,
+   "total": -20.498104054334465,
+   "trades": 71,
+   "win_rate": 19.718309859154928,
+   "avg_win": 10.243942602778395,
+   "avg_loss": -5.18053542351041,
+   "expectancy": -2.1390890521295187,
+   "exp_eur": -28.870569090611895,
+   "profit_factor": 0.48758308645509296,
+   "trades_per_month": 1.9735730593607308,
+   "time_invested": 51.527224435590966,
+   "avg_exposure": 24.039068894366807,
+   "bucket_trades": 71,
+   "bucket_exp": -2.1390890521295187,
+   "bucket_win": 19.718309859154928,
+   "bucket_days": 16.408450704225352,
+   "bucket_src": {
+    "bo": 0,
+    "ld": 71
+   },
+   "bucket_exits": {
+    "trailing stop": 53,
+    "stop": 12,
+    "close below 50-day": 6
+   }
+  },
+  "Bucket alone: leaders after RED only, next open, 63-day review exit|full": {
+   "cagr": -2.910213962230701,
+   "max_dd": -40.758437962622764,
+   "ret_dd": -0.07140150868636065,
+   "total": -25.56312789054188,
+   "trades": 210,
+   "win_rate": 31.9047619047619,
+   "avg_win": 7.576886959610661,
+   "avg_loss": -4.852439056837069,
+   "expectancy": -0.8868921849227928,
+   "exp_eur": -12.172918043115223,
+   "profit_factor": 0.7343351052297135,
+   "trades_per_month": 1.7507189811010682,
+   "time_invested": 55.72792362768496,
+   "avg_exposure": 25.304480276010544,
+   "bucket_trades": 210,
+   "bucket_exp": -0.8868921849227928,
+   "bucket_win": 31.9047619047619,
+   "bucket_days": 20.4,
+   "bucket_src": {
+    "bo": 0,
+    "ld": 210
+   },
+   "bucket_exits": {
+    "trailing stop": 160,
+    "stop": 27,
+    "close below 50-day": 16,
+    "review (63 days)": 7
+   }
+  }
+ },
+ "gate": {
+  "Bucket alone: breakouts + leaders, next open, 63-day review exit": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false,
+   "proof": false
+  },
+  "Bucket alone: breakouts + leaders, next open, no time stop": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false,
+   "proof": false
+  },
+  "Bucket alone: breakouts + leaders, pullback to the level, 63-day review exit": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false,
+   "proof": false
+  },
+  "Bucket alone: breakouts + leaders, pullback to the level, no time stop": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false,
+   "proof": false
+  },
+  "Live + bucket: breakouts + leaders, next open, 63-day review exit": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": false,
+   "maxDD<15%": false,
+   "pass": false,
+   "proof": false
+  },
+  "Live + bucket: breakouts + leaders, next open, no time stop": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": false,
+   "maxDD<15%": true,
+   "pass": false,
+   "proof": false
+  },
+  "Live + bucket: breakouts + leaders, pullback to the level, 63-day review exit": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": false,
+   "maxDD<15%": false,
+   "pass": false,
+   "proof": false
+  },
+  "Live + bucket: breakouts + leaders, pullback to the level, no time stop": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": false,
+   "maxDD<15%": false,
+   "pass": false,
+   "proof": false
+  },
+  "Bucket alone: monthly breakouts only, next open, 63-day review exit": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false,
+   "proof": false
+  },
+  "Bucket alone: leaders after RED only, next open, 63-day review exit": {
+   "expectancy>0": false,
+   "CAGR/DD>SPY": false,
+   "CAGR/DD>live": false,
+   ">=30 trades": true,
+   "maxDD<15%": false,
+   "pass": false,
+   "proof": false
+  }
+ },
+ "spy": {
+  "in_sample": {
+   "cagr": 12.63059309366501,
+   "max_dd": -33.61277356444363,
+   "ret_dd": 0.37576765480091007,
+   "total": 129.79845224524905
+  },
+  "out_of_sample": {
+   "cagr": 18.320315814921774,
+   "max_dd": -22.76256357488686,
+   "ret_dd": 0.804844136059171,
+   "total": 65.58764950196334
+  },
+  "full": {
+   "cagr": 14.355525224929245,
+   "max_dd": -33.61277356444363,
+   "ret_dd": 0.4270854113661971,
+   "total": 282.23660937449756
+  }
+ },
+ "sources": {
+  "monthly_breakouts": 1217,
+  "leaders_after_red": 9721,
+  "tickers_with_pre2014_monthly": 922
+ },
+ "trades_alone_both_N_63": [
+  {
+   "ticker": "BBY",
+   "src": "ld",
+   "entry_date": "2016-12-08",
+   "exit_date": "2016-12-23",
+   "days": 11,
+   "ret": -0.049789408142779434,
+   "pnl": -62.23615448937812,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GS",
+   "src": "ld",
+   "entry_date": "2016-12-08",
+   "exit_date": "2017-01-20",
+   "days": 28,
+   "ret": -0.016174984250385327,
+   "pnl": -20.21730816389254,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "THO",
+   "src": "ld",
+   "entry_date": "2016-12-08",
+   "exit_date": "2017-01-23",
+   "days": 29,
+   "ret": -0.06964200423654565,
+   "pnl": -87.04742109780045,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "BAC",
+   "src": "ld",
+   "entry_date": "2016-12-08",
+   "exit_date": "2017-03-13",
+   "days": 63,
+   "ret": 0.11712963020445977,
+   "pnl": 146.41135811901972,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "URI",
+   "src": "ld",
+   "entry_date": "2016-12-08",
+   "exit_date": "2017-03-13",
+   "days": 63,
+   "ret": 0.12787881608567941,
+   "pnl": 159.84165581925163,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "NSC",
+   "src": "bo",
+   "entry_date": "2017-02-01",
+   "exit_date": "2017-03-16",
+   "days": 30,
+   "ret": 0.00019987440902302644,
+   "pnl": 0.2498285686328927,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "BIO",
+   "src": "bo",
+   "entry_date": "2017-01-03",
+   "exit_date": "2017-03-21",
+   "days": 53,
+   "ret": 0.030018732976114793,
+   "pnl": 47.84145526527914,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "HWC",
+   "src": "bo",
+   "entry_date": "2017-02-01",
+   "exit_date": "2017-03-22",
+   "days": 34,
+   "ret": -0.07997127293887918,
+   "pnl": -99.96220592639406,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TKR",
+   "src": "bo",
+   "entry_date": "2017-04-03",
+   "exit_date": "2017-04-04",
+   "days": 1,
+   "ret": -0.023702541810826983,
+   "pnl": -47.40471141630701,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "SLAB",
+   "src": "bo",
+   "entry_date": "2017-04-03",
+   "exit_date": "2017-04-06",
+   "days": 3,
+   "ret": -0.055050373473380265,
+   "pnl": -68.8128312597496,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "PM",
+   "src": "bo",
+   "entry_date": "2017-04-03",
+   "exit_date": "2017-04-21",
+   "days": 13,
+   "ret": -0.03688478297855646,
+   "pnl": -71.01853244510698,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DHC",
+   "src": "bo",
+   "entry_date": "2017-05-01",
+   "exit_date": "2017-05-04",
+   "days": 3,
+   "ret": -0.03350029235949403,
+   "pnl": -67.00051830437633,
+   "why": "stop"
+  },
+  {
+   "ticker": "JBL",
+   "src": "bo",
+   "entry_date": "2017-04-03",
+   "exit_date": "2017-05-19",
+   "days": 33,
+   "ret": -0.07007206074402395,
+   "pnl": -87.58968456369485,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TKR",
+   "src": "bo",
+   "entry_date": "2017-05-01",
+   "exit_date": "2017-05-23",
+   "days": 16,
+   "ret": -0.08220123708207994,
+   "pnl": -102.74988049172225,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "XEL",
+   "src": "bo",
+   "entry_date": "2017-04-03",
+   "exit_date": "2017-06-28",
+   "days": 60,
+   "ret": -0.0026491600414390026,
+   "pnl": -1.5220331646369232,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ESS",
+   "src": "bo",
+   "entry_date": "2017-06-01",
+   "exit_date": "2017-06-28",
+   "days": 19,
+   "ret": -0.001536258304004945,
+   "pnl": -2.4815986235730634,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CMI",
+   "src": "bo",
+   "entry_date": "2017-06-01",
+   "exit_date": "2017-06-28",
+   "days": 19,
+   "ret": -0.013002152926128274,
+   "pnl": -20.514831567439387,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TNL",
+   "src": "bo",
+   "entry_date": "2017-05-01",
+   "exit_date": "2017-06-30",
+   "days": 43,
+   "ret": 0.01344791965689418,
+   "pnl": 16.80969154868717,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ADBE",
+   "src": "ld",
+   "entry_date": "2017-07-13",
+   "exit_date": "2017-08-11",
+   "days": 21,
+   "ret": -0.03975246436308788,
+   "pnl": -45.957826540195356,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ALGN",
+   "src": "ld",
+   "entry_date": "2017-06-29",
+   "exit_date": "2017-08-18",
+   "days": 35,
+   "ret": 0.08407139778398087,
+   "pnl": 168.13723464803797,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RCL",
+   "src": "ld",
+   "entry_date": "2017-08-23",
+   "exit_date": "2017-09-08",
+   "days": 11,
+   "ret": -0.055353993703490145,
+   "pnl": -110.70761290224823,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PYPL",
+   "src": "ld",
+   "entry_date": "2017-06-29",
+   "exit_date": "2017-09-28",
+   "days": 63,
+   "ret": 0.13880916483954242,
+   "pnl": 277.6150313155556,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "IPGP",
+   "src": "ld",
+   "entry_date": "2017-06-29",
+   "exit_date": "2017-09-28",
+   "days": 63,
+   "ret": 0.21564889818708344,
+   "pnl": 365.8545794261954,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "LYV",
+   "src": "ld",
+   "entry_date": "2017-08-14",
+   "exit_date": "2017-10-13",
+   "days": 43,
+   "ret": 0.08017458282072609,
+   "pnl": 68.44451441639649,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CORT",
+   "src": "ld",
+   "entry_date": "2017-09-28",
+   "exit_date": "2017-10-16",
+   "days": 12,
+   "ret": -0.06513990548430049,
+   "pnl": -81.42414115441738,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "WERN",
+   "src": "ld",
+   "entry_date": "2017-09-28",
+   "exit_date": "2017-10-17",
+   "days": 13,
+   "ret": -0.05625177851776042,
+   "pnl": -82.6867577156263,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CDNS",
+   "src": "ld",
+   "entry_date": "2017-09-28",
+   "exit_date": "2017-11-30",
+   "days": 44,
+   "ret": 0.10556781510112345,
+   "pnl": 211.1349305225899,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ETR",
+   "src": "bo",
+   "entry_date": "2017-11-01",
+   "exit_date": "2017-12-06",
+   "days": 24,
+   "ret": -0.046730493038491194,
+   "pnl": -58.413095670661505,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TOL",
+   "src": "bo",
+   "entry_date": "2017-12-01",
+   "exit_date": "2017-12-06",
+   "days": 3,
+   "ret": -0.06828167882504366,
+   "pnl": -85.35177193402819,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "BRO",
+   "src": "bo",
+   "entry_date": "2017-10-02",
+   "exit_date": "2018-01-02",
+   "days": 63,
+   "ret": 0.03783861174944225,
+   "pnl": 47.29794124793466,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "PEG",
+   "src": "bo",
+   "entry_date": "2017-11-01",
+   "exit_date": "2018-01-04",
+   "days": 43,
+   "ret": -0.07291757459602877,
+   "pnl": -70.07901175914276,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AEO",
+   "src": "bo",
+   "entry_date": "2018-01-02",
+   "exit_date": "2018-01-10",
+   "days": 6,
+   "ret": -0.07231256912661888,
+   "pnl": -90.39022350449022,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "WMT",
+   "src": "bo",
+   "entry_date": "2017-11-01",
+   "exit_date": "2018-02-02",
+   "days": 63,
+   "ret": 0.12173607171671441,
+   "pnl": 152.16811797080345,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "LIN",
+   "src": "bo",
+   "entry_date": "2018-01-02",
+   "exit_date": "2018-02-05",
+   "days": 23,
+   "ret": -0.040560987838725415,
+   "pnl": -81.12010900835935,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SF",
+   "src": "bo",
+   "entry_date": "2018-01-02",
+   "exit_date": "2018-02-06",
+   "days": 24,
+   "ret": -0.02335638955988628,
+   "pnl": -32.9252062746782,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ABT",
+   "src": "bo",
+   "entry_date": "2018-02-01",
+   "exit_date": "2018-02-06",
+   "days": 3,
+   "ret": -0.05780873817214127,
+   "pnl": -72.26008397730084,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RTX",
+   "src": "bo",
+   "entry_date": "2018-02-01",
+   "exit_date": "2018-02-06",
+   "days": 3,
+   "ret": -0.08958323650944577,
+   "pnl": -68.38703169103849,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AMZN",
+   "src": "ld",
+   "entry_date": "2018-02-07",
+   "exit_date": "2018-02-09",
+   "days": 2,
+   "ret": -0.05279665680769341,
+   "pnl": -65.9949604833389,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CHDN",
+   "src": "ld",
+   "entry_date": "2018-02-07",
+   "exit_date": "2018-02-12",
+   "days": 3,
+   "ret": -0.037709779997001425,
+   "pnl": -75.41833627824485,
+   "why": "stop"
+  },
+  {
+   "ticker": "BA",
+   "src": "ld",
+   "entry_date": "2018-02-15",
+   "exit_date": "2018-03-15",
+   "days": 19,
+   "ret": -0.04043739505795485,
+   "pnl": -26.01394607920281,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CME",
+   "src": "ld",
+   "entry_date": "2018-02-07",
+   "exit_date": "2018-03-23",
+   "days": 31,
+   "ret": 0.008952184744768,
+   "pnl": 17.90367415821811,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TKO",
+   "src": "ld",
+   "entry_date": "2018-02-07",
+   "exit_date": "2018-03-23",
+   "days": 31,
+   "ret": 0.03638634935141494,
+   "pnl": 63.67571719156308,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NOC",
+   "src": "ld",
+   "entry_date": "2018-02-15",
+   "exit_date": "2018-03-23",
+   "days": 25,
+   "ret": -0.025987629271731705,
+   "pnl": -32.48406538250015,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AMZN",
+   "src": "ld",
+   "entry_date": "2018-02-15",
+   "exit_date": "2018-03-26",
+   "days": 26,
+   "ret": 0.04362847464829356,
+   "pnl": 54.533505821133986,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CBSH",
+   "src": "bo",
+   "entry_date": "2018-04-02",
+   "exit_date": "2018-04-03",
+   "days": 1,
+   "ret": -0.02139968775564627,
+   "pnl": -21.399126154641863,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "AJG",
+   "src": "bo",
+   "entry_date": "2018-04-02",
+   "exit_date": "2018-04-03",
+   "days": 1,
+   "ret": -0.025664216467788825,
+   "pnl": -20.36621843689602,
+   "why": "stop"
+  },
+  {
+   "ticker": "EMN",
+   "src": "bo",
+   "entry_date": "2018-04-02",
+   "exit_date": "2018-04-30",
+   "days": 20,
+   "ret": 0.009116984017044194,
+   "pnl": 6.439692893245933,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "PVH",
+   "src": "ld",
+   "entry_date": "2018-04-18",
+   "exit_date": "2018-05-02",
+   "days": 10,
+   "ret": -0.02395580457421742,
+   "pnl": -30.207415559560786,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "YUM",
+   "src": "bo",
+   "entry_date": "2018-04-02",
+   "exit_date": "2018-05-03",
+   "days": 23,
+   "ret": -0.03540113876930373,
+   "pnl": -35.40108028308782,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "LW",
+   "src": "ld",
+   "entry_date": "2018-04-18",
+   "exit_date": "2018-05-03",
+   "days": 11,
+   "ret": 0.008047922351037684,
+   "pnl": 10.0596201081853,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "LW",
+   "src": "ld",
+   "entry_date": "2018-05-07",
+   "exit_date": "2018-05-23",
+   "days": 12,
+   "ret": 0.002135939165526235,
+   "pnl": 4.27186716728238,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PSX",
+   "src": "ld",
+   "entry_date": "2018-05-07",
+   "exit_date": "2018-06-18",
+   "days": 29,
+   "ret": 0.010446452321766664,
+   "pnl": 13.05734173033693,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PTC",
+   "src": "ld",
+   "entry_date": "2018-05-07",
+   "exit_date": "2018-06-26",
+   "days": 35,
+   "ret": 0.10685815152258371,
+   "pnl": 193.70132856882947,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PANW",
+   "src": "ld",
+   "entry_date": "2018-04-18",
+   "exit_date": "2018-06-28",
+   "days": 50,
+   "ret": 0.10314351108351394,
+   "pnl": 185.36851160265792,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "PEG",
+   "src": "bo",
+   "entry_date": "2018-07-02",
+   "exit_date": "2018-07-10",
+   "days": 5,
+   "ret": -0.06731329779527628,
+   "pnl": -134.62526365927488,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RYN",
+   "src": "bo",
+   "entry_date": "2018-06-01",
+   "exit_date": "2018-07-16",
+   "days": 30,
+   "ret": -0.022784695273487587,
+   "pnl": -38.58071992566988,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "CUZ",
+   "src": "bo",
+   "entry_date": "2018-07-02",
+   "exit_date": "2018-07-23",
+   "days": 14,
+   "ret": -0.03620289731590831,
+   "pnl": -72.40572322719618,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "LIN",
+   "src": "bo",
+   "entry_date": "2018-08-01",
+   "exit_date": "2018-08-07",
+   "days": 4,
+   "ret": -0.04466675359871075,
+   "pnl": -70.57889080857012,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "WAB",
+   "src": "bo",
+   "entry_date": "2018-08-01",
+   "exit_date": "2018-08-31",
+   "days": 22,
+   "ret": -0.017015575615823675,
+   "pnl": -21.26901177774903,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GATX",
+   "src": "bo",
+   "entry_date": "2018-08-01",
+   "exit_date": "2018-09-13",
+   "days": 30,
+   "ret": 0.012343526913349834,
+   "pnl": 15.42911751807469,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "MKC",
+   "src": "bo",
+   "entry_date": "2018-07-02",
+   "exit_date": "2018-10-01",
+   "days": 63,
+   "ret": 0.13768265265192525,
+   "pnl": 172.10242379971032,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "RPM",
+   "src": "bo",
+   "entry_date": "2018-08-01",
+   "exit_date": "2018-10-01",
+   "days": 42,
+   "ret": 0.01795592816580216,
+   "pnl": 22.44445841231459,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "QCOM",
+   "src": "bo",
+   "entry_date": "2018-10-01",
+   "exit_date": "2018-10-10",
+   "days": 7,
+   "ret": -0.04791128172701575,
+   "pnl": -80.53085711770336,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CCEP",
+   "src": "bo",
+   "entry_date": "2018-10-01",
+   "exit_date": "2018-10-10",
+   "days": 7,
+   "ret": -0.03140938692772355,
+   "pnl": -15.051766364026264,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "J",
+   "src": "bo",
+   "entry_date": "2018-09-04",
+   "exit_date": "2018-10-11",
+   "days": 27,
+   "ret": -0.005852174848059999,
+   "pnl": -8.16348344995913,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CLH",
+   "src": "bo",
+   "entry_date": "2018-10-01",
+   "exit_date": "2018-10-11",
+   "days": 8,
+   "ret": -0.07003577648570836,
+   "pnl": -113.92752713545337,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PFE",
+   "src": "bo",
+   "entry_date": "2018-09-04",
+   "exit_date": "2018-10-12",
+   "days": 28,
+   "ret": 0.02386316720781334,
+   "pnl": 39.3038474040718,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VZ",
+   "src": "bo",
+   "entry_date": "2018-11-01",
+   "exit_date": "2018-12-04",
+   "days": 22,
+   "ret": 0.012129838506440782,
+   "pnl": 7.5809947855087785,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CCEP",
+   "src": "bo",
+   "entry_date": "2018-11-01",
+   "exit_date": "2018-12-10",
+   "days": 25,
+   "ret": 0.03137606885582778,
+   "pnl": 31.375924028297277,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CINF",
+   "src": "bo",
+   "entry_date": "2018-11-01",
+   "exit_date": "2018-12-11",
+   "days": 26,
+   "ret": 0.01781139039268065,
+   "pnl": 17.81078720308426,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MRK",
+   "src": "bo",
+   "entry_date": "2018-11-01",
+   "exit_date": "2018-12-18",
+   "days": 31,
+   "ret": 0.026837392181919606,
+   "pnl": 22.851401705705598,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CHD",
+   "src": "bo",
+   "entry_date": "2018-12-03",
+   "exit_date": "2018-12-18",
+   "days": 10,
+   "ret": -0.01633740738589129,
+   "pnl": -10.21026933554856,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AZO",
+   "src": "bo",
+   "entry_date": "2019-01-02",
+   "exit_date": "2019-01-09",
+   "days": 5,
+   "ret": -0.02773942934160256,
+   "pnl": -24.54642630812134,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "VZ",
+   "src": "ld",
+   "entry_date": "2019-01-16",
+   "exit_date": "2019-01-17",
+   "days": 1,
+   "ret": -0.01980179521621872,
+   "pnl": -33.00313536512817,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "TDS",
+   "src": "bo",
+   "entry_date": "2019-02-01",
+   "exit_date": "2019-02-25",
+   "days": 15,
+   "ret": -0.0954192328771245,
+   "pnl": -138.4950667142391,
+   "why": "stop"
+  },
+  {
+   "ticker": "CIEN",
+   "src": "bo",
+   "entry_date": "2019-01-02",
+   "exit_date": "2019-03-06",
+   "days": 43,
+   "ret": 0.22850977565600972,
+   "pnl": 148.29915492905116,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "WELL",
+   "src": "ld",
+   "entry_date": "2019-01-16",
+   "exit_date": "2019-04-09",
+   "days": 57,
+   "ret": 0.07134790272872271,
+   "pnl": 101.88994976246795,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "DOC",
+   "src": "ld",
+   "entry_date": "2019-01-16",
+   "exit_date": "2019-04-10",
+   "days": 58,
+   "ret": 0.0705797447532106,
+   "pnl": 108.15492582821685,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "LLY",
+   "src": "ld",
+   "entry_date": "2019-01-16",
+   "exit_date": "2019-04-15",
+   "days": 61,
+   "ret": 0.06442242746855764,
+   "pnl": 105.77975798528837,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GPC",
+   "src": "bo",
+   "entry_date": "2019-03-01",
+   "exit_date": "2019-04-22",
+   "days": 35,
+   "ret": -0.028060750215716967,
+   "pnl": -36.331774907378986,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SON",
+   "src": "bo",
+   "entry_date": "2019-04-01",
+   "exit_date": "2019-04-23",
+   "days": 15,
+   "ret": -0.028789901899672787,
+   "pnl": -15.90440540754571,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CSL",
+   "src": "bo",
+   "entry_date": "2019-05-01",
+   "exit_date": "2019-05-14",
+   "days": 9,
+   "ret": -0.05347786328552895,
+   "pnl": -66.84427045610619,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VSAT",
+   "src": "bo",
+   "entry_date": "2019-05-01",
+   "exit_date": "2019-05-14",
+   "days": 9,
+   "ret": -0.03563401794412213,
+   "pnl": -44.539915326519804,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DIS",
+   "src": "bo",
+   "entry_date": "2019-05-01",
+   "exit_date": "2019-05-14",
+   "days": 9,
+   "ret": -0.03537684927776241,
+   "pnl": -44.218037231705466,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "QCOM",
+   "src": "bo",
+   "entry_date": "2019-05-01",
+   "exit_date": "2019-05-17",
+   "days": 12,
+   "ret": -0.0783809792371788,
+   "pnl": -97.9738552868032,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MKTX",
+   "src": "ld",
+   "entry_date": "2019-05-16",
+   "exit_date": "2019-05-29",
+   "days": 8,
+   "ret": -0.031174975592111687,
+   "pnl": -51.97184450551708,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ALLE",
+   "src": "bo",
+   "entry_date": "2019-05-01",
+   "exit_date": "2019-05-30",
+   "days": 20,
+   "ret": -0.011894997966614418,
+   "pnl": -14.868355599118559,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ED",
+   "src": "bo",
+   "entry_date": "2019-06-03",
+   "exit_date": "2019-06-12",
+   "days": 7,
+   "ret": -0.009341870148403597,
+   "pnl": -6.967114156788284,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CABO",
+   "src": "ld",
+   "entry_date": "2019-05-16",
+   "exit_date": "2019-06-17",
+   "days": 21,
+   "ret": 0.015494972511536309,
+   "pnl": 23.20053143761379,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FICO",
+   "src": "ld",
+   "entry_date": "2019-05-16",
+   "exit_date": "2019-06-26",
+   "days": 28,
+   "ret": 0.006791435107242227,
+   "pnl": 9.060501436484628,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "HSY",
+   "src": "bo",
+   "entry_date": "2019-06-03",
+   "exit_date": "2019-06-27",
+   "days": 18,
+   "ret": -0.007929668173709326,
+   "pnl": -5.462464603618969,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RNR",
+   "src": "bo",
+   "entry_date": "2019-06-03",
+   "exit_date": "2019-07-23",
+   "days": 35,
+   "ret": 0.021232580864745554,
+   "pnl": 13.267891320272838,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GPN",
+   "src": "ld",
+   "entry_date": "2019-06-18",
+   "exit_date": "2019-08-05",
+   "days": 33,
+   "ret": -0.019559654919624636,
+   "pnl": -35.54831221860263,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CPRT",
+   "src": "ld",
+   "entry_date": "2019-06-18",
+   "exit_date": "2019-08-05",
+   "days": 33,
+   "ret": 0.01566786286813393,
+   "pnl": 31.335517603733933,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "APD",
+   "src": "bo",
+   "entry_date": "2019-07-01",
+   "exit_date": "2019-08-05",
+   "days": 24,
+   "ret": -0.01961039995442515,
+   "pnl": -24.512841805408016,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ECL",
+   "src": "bo",
+   "entry_date": "2019-07-01",
+   "exit_date": "2019-08-06",
+   "days": 25,
+   "ret": -0.0025448238427260295,
+   "pnl": -3.1808858877429884,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CTAS",
+   "src": "ld",
+   "entry_date": "2019-08-09",
+   "exit_date": "2019-08-26",
+   "days": 11,
+   "ret": -0.02431154165435989,
+   "pnl": -48.62174157786308,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SMG",
+   "src": "ld",
+   "entry_date": "2019-08-09",
+   "exit_date": "2019-08-26",
+   "days": 11,
+   "ret": -0.05672014010686188,
+   "pnl": -84.14911845045367,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "HSY",
+   "src": "bo",
+   "entry_date": "2019-08-01",
+   "exit_date": "2019-09-10",
+   "days": 27,
+   "ret": 0.01649360330091354,
+   "pnl": 7.134513115360676,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FISV",
+   "src": "ld",
+   "entry_date": "2019-08-09",
+   "exit_date": "2019-09-11",
+   "days": 22,
+   "ret": -0.005507134374095335,
+   "pnl": -6.88657847060631,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "WRB",
+   "src": "ld",
+   "entry_date": "2019-08-09",
+   "exit_date": "2019-10-03",
+   "days": 38,
+   "ret": 0.002235144759218599,
+   "pnl": 3.6089039538235284,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "NEE",
+   "src": "ld",
+   "entry_date": "2019-10-07",
+   "exit_date": "2019-10-16",
+   "days": 7,
+   "ret": -0.03341156194375938,
+   "pnl": -54.78653741918015,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ESS",
+   "src": "bo",
+   "entry_date": "2019-09-03",
+   "exit_date": "2019-10-29",
+   "days": 40,
+   "ret": -0.006718903217587058,
+   "pnl": -4.479222032972416,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "DG",
+   "src": "ld",
+   "entry_date": "2019-09-26",
+   "exit_date": "2019-11-05",
+   "days": 28,
+   "ret": -0.028003619848287364,
+   "pnl": -50.24563686908937,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "SO",
+   "src": "bo",
+   "entry_date": "2019-09-03",
+   "exit_date": "2019-11-08",
+   "days": 48,
+   "ret": 0.02449613723583166,
+   "pnl": 20.164783201032947,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "CPB",
+   "src": "ld",
+   "entry_date": "2019-09-26",
+   "exit_date": "2019-11-11",
+   "days": 32,
+   "ret": -0.02200595951399109,
+   "pnl": -44.01156498135174,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "SGI",
+   "src": "bo",
+   "entry_date": "2019-11-01",
+   "exit_date": "2019-11-21",
+   "days": 14,
+   "ret": -0.07867064460132822,
+   "pnl": -33.32663571896353,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DIS",
+   "src": "bo",
+   "entry_date": "2019-12-02",
+   "exit_date": "2019-12-24",
+   "days": 16,
+   "ret": -0.059555015731298955,
+   "pnl": -78.8552565091411,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "WU",
+   "src": "bo",
+   "entry_date": "2019-12-02",
+   "exit_date": "2020-01-03",
+   "days": 22,
+   "ret": -0.04484634232670204,
+   "pnl": -56.057717045931895,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "XRX",
+   "src": "bo",
+   "entry_date": "2019-12-02",
+   "exit_date": "2020-01-06",
+   "days": 23,
+   "ret": -0.08692656457963044,
+   "pnl": -108.65735615949643,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SWKS",
+   "src": "bo",
+   "entry_date": "2020-01-02",
+   "exit_date": "2020-01-28",
+   "days": 17,
+   "ret": -0.021322098945248058,
+   "pnl": -26.65262264843318,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ACM",
+   "src": "bo",
+   "entry_date": "2019-11-01",
+   "exit_date": "2020-02-04",
+   "days": 63,
+   "ret": 0.20815264859470917,
+   "pnl": 416.30145385937294,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "LAMR",
+   "src": "bo",
+   "entry_date": "2019-12-02",
+   "exit_date": "2020-02-25",
+   "days": 57,
+   "ret": 0.12054593871166741,
+   "pnl": 118.7316712901212,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SNX",
+   "src": "bo",
+   "entry_date": "2020-02-03",
+   "exit_date": "2020-02-25",
+   "days": 15,
+   "ret": 0.0062596401340673236,
+   "pnl": 3.8454966217741458,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "LEN",
+   "src": "bo",
+   "entry_date": "2020-02-03",
+   "exit_date": "2020-02-26",
+   "days": 16,
+   "ret": -0.00434507984916066,
+   "pnl": -5.673828723597808,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "KO",
+   "src": "bo",
+   "entry_date": "2020-02-03",
+   "exit_date": "2020-02-26",
+   "days": 16,
+   "ret": -0.0017856347704303666,
+   "pnl": -2.7785177895400466,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FCN",
+   "src": "ld",
+   "entry_date": "2020-04-15",
+   "exit_date": "2020-05-01",
+   "days": 12,
+   "ret": -0.09719095940657407,
+   "pnl": -121.48534312132779,
+   "why": "stop"
+  },
+  {
+   "ticker": "WMT",
+   "src": "ld",
+   "entry_date": "2020-04-15",
+   "exit_date": "2020-05-28",
+   "days": 30,
+   "ret": -0.052300771356882936,
+   "pnl": -65.3743880771674,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VRTX",
+   "src": "ld",
+   "entry_date": "2020-04-15",
+   "exit_date": "2020-06-09",
+   "days": 38,
+   "ret": -0.016933992250646512,
+   "pnl": -21.167148643827204,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "SLGN",
+   "src": "bo",
+   "entry_date": "2020-05-01",
+   "exit_date": "2020-06-12",
+   "days": 29,
+   "ret": -0.09670979412749159,
+   "pnl": -120.88722158126711,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CLX",
+   "src": "bo",
+   "entry_date": "2020-04-01",
+   "exit_date": "2020-07-01",
+   "days": 63,
+   "ret": 0.23914034443192045,
+   "pnl": 149.45878387116147,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "REGN",
+   "src": "ld",
+   "entry_date": "2020-04-15",
+   "exit_date": "2020-07-15",
+   "days": 63,
+   "ret": 0.15739352953003705,
+   "pnl": 196.68451714087496,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "EFX",
+   "src": "bo",
+   "entry_date": "2020-07-01",
+   "exit_date": "2020-07-29",
+   "days": 19,
+   "ret": -0.10755366189513038,
+   "pnl": -134.43204127482772,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "EBAY",
+   "src": "bo",
+   "entry_date": "2020-07-01",
+   "exit_date": "2020-08-11",
+   "days": 28,
+   "ret": -0.028281271540300135,
+   "pnl": -35.35068815314207,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "WSM",
+   "src": "bo",
+   "entry_date": "2020-06-01",
+   "exit_date": "2020-08-28",
+   "days": 63,
+   "ret": 0.03610218054266512,
+   "pnl": 45.12770887046963,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "WSO",
+   "src": "bo",
+   "entry_date": "2020-08-03",
+   "exit_date": "2020-09-09",
+   "days": 26,
+   "ret": -0.02375701425095955,
+   "pnl": -29.695237471345308,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SLGN",
+   "src": "bo",
+   "entry_date": "2020-08-03",
+   "exit_date": "2020-09-09",
+   "days": 26,
+   "ret": -0.03152912412092557,
+   "pnl": -39.41108057158749,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RRX",
+   "src": "bo",
+   "entry_date": "2020-07-01",
+   "exit_date": "2020-09-14",
+   "days": 51,
+   "ret": 0.054074167879441415,
+   "pnl": 85.9927668251305,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DAR",
+   "src": "ld",
+   "entry_date": "2020-09-15",
+   "exit_date": "2020-09-22",
+   "days": 5,
+   "ret": -0.06106652912363686,
+   "pnl": -76.33206084988797,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RUN",
+   "src": "ld",
+   "entry_date": "2020-09-15",
+   "exit_date": "2020-10-09",
+   "days": 18,
+   "ret": 0.21155678465001082,
+   "pnl": 264.43683405038314,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TGT",
+   "src": "ld",
+   "entry_date": "2020-09-15",
+   "exit_date": "2020-10-27",
+   "days": 30,
+   "ret": 0.0662375051450752,
+   "pnl": 132.4691544388122,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CPRT",
+   "src": "ld",
+   "entry_date": "2020-09-29",
+   "exit_date": "2020-10-27",
+   "days": 20,
+   "ret": 0.03648433811641705,
+   "pnl": 28.122410153340184,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DE",
+   "src": "ld",
+   "entry_date": "2020-09-15",
+   "exit_date": "2020-10-28",
+   "days": 31,
+   "ret": 0.035344773337813384,
+   "pnl": 48.52146057436448,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TMO",
+   "src": "ld",
+   "entry_date": "2020-09-15",
+   "exit_date": "2020-11-10",
+   "days": 40,
+   "ret": 0.1038719278746949,
+   "pnl": 117.07079007711263,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "POOL",
+   "src": "ld",
+   "entry_date": "2020-10-28",
+   "exit_date": "2020-11-10",
+   "days": 9,
+   "ret": -0.1209480649878436,
+   "pnl": -153.03548807681386,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DHR",
+   "src": "ld",
+   "entry_date": "2020-10-28",
+   "exit_date": "2020-11-11",
+   "days": 10,
+   "ret": -0.04702952086355494,
+   "pnl": -58.78104893634327,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MSTR",
+   "src": "bo",
+   "entry_date": "2020-12-01",
+   "exit_date": "2020-12-09",
+   "days": 6,
+   "ret": -0.13848638405623448,
+   "pnl": -173.10643392253246,
+   "why": "stop"
+  },
+  {
+   "ticker": "BALL",
+   "src": "ld",
+   "entry_date": "2020-10-28",
+   "exit_date": "2020-12-14",
+   "days": 32,
+   "ret": -0.004626745138362476,
+   "pnl": -9.25322556134006,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "ZD",
+   "src": "bo",
+   "entry_date": "2021-01-04",
+   "exit_date": "2021-01-14",
+   "days": 8,
+   "ret": -0.02740889547299119,
+   "pnl": -51.39161280459439,
+   "why": "stop"
+  },
+  {
+   "ticker": "MAT",
+   "src": "ld",
+   "entry_date": "2020-10-28",
+   "exit_date": "2021-01-27",
+   "days": 61,
+   "ret": 0.19574161300236548,
+   "pnl": 238.01407656786296,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AGCO",
+   "src": "bo",
+   "entry_date": "2020-12-01",
+   "exit_date": "2021-01-28",
+   "days": 39,
+   "ret": 0.11278056805045744,
+   "pnl": 140.96923685374486,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RRX",
+   "src": "bo",
+   "entry_date": "2020-12-01",
+   "exit_date": "2021-01-28",
+   "days": 39,
+   "ret": 0.029500688601331815,
+   "pnl": 32.10095807408584,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DIS",
+   "src": "bo",
+   "entry_date": "2021-01-04",
+   "exit_date": "2021-01-28",
+   "days": 17,
+   "ret": -0.07837356832659792,
+   "pnl": -97.959464812119,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TR",
+   "src": "bo",
+   "entry_date": "2021-02-01",
+   "exit_date": "2021-02-03",
+   "days": 2,
+   "ret": -0.202331891795558,
+   "pnl": -252.91187141042474,
+   "why": "stop"
+  },
+  {
+   "ticker": "COR",
+   "src": "bo",
+   "entry_date": "2021-02-01",
+   "exit_date": "2021-02-26",
+   "days": 18,
+   "ret": -0.022931576991693126,
+   "pnl": -33.577276273127154,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "JNJ",
+   "src": "bo",
+   "entry_date": "2021-02-01",
+   "exit_date": "2021-03-01",
+   "days": 19,
+   "ret": -0.02063115465757137,
+   "pnl": -36.839481491272636,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VMI",
+   "src": "bo",
+   "entry_date": "2021-02-01",
+   "exit_date": "2021-03-05",
+   "days": 23,
+   "ret": 0.19103748151120392,
+   "pnl": 238.78861144820803,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AMAT",
+   "src": "ld",
+   "entry_date": "2021-03-02",
+   "exit_date": "2021-03-05",
+   "days": 3,
+   "ret": -0.08274663682156458,
+   "pnl": -103.42650685628382,
+   "why": "stop"
+  },
+  {
+   "ticker": "THO",
+   "src": "ld",
+   "entry_date": "2021-03-18",
+   "exit_date": "2021-03-24",
+   "days": 4,
+   "ret": -0.10645562077067217,
+   "pnl": -133.06242827106553,
+   "why": "stop"
+  },
+  {
+   "ticker": "NXPI",
+   "src": "ld",
+   "entry_date": "2021-03-18",
+   "exit_date": "2021-03-25",
+   "days": 5,
+   "ret": -0.10233331633283249,
+   "pnl": -127.9133687828189,
+   "why": "stop"
+  },
+  {
+   "ticker": "VLY",
+   "src": "bo",
+   "entry_date": "2021-04-01",
+   "exit_date": "2021-04-21",
+   "days": 13,
+   "ret": -0.06592255664840374,
+   "pnl": -41.20149537885459,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "IRM",
+   "src": "bo",
+   "entry_date": "2021-02-01",
+   "exit_date": "2021-05-03",
+   "days": 63,
+   "ret": 0.20335068106380594,
+   "pnl": 254.1842778898838,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "AFG",
+   "src": "bo",
+   "entry_date": "2021-03-01",
+   "exit_date": "2021-05-28",
+   "days": 63,
+   "ret": 0.21698765327612146,
+   "pnl": 201.35988641459903,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "SNA",
+   "src": "bo",
+   "entry_date": "2021-03-01",
+   "exit_date": "2021-05-28",
+   "days": 63,
+   "ret": 0.2211401518489744,
+   "pnl": 138.19639117598763,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "RYN",
+   "src": "bo",
+   "entry_date": "2021-06-01",
+   "exit_date": "2021-06-07",
+   "days": 4,
+   "ret": -0.042567655653270475,
+   "pnl": -60.100237542544164,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NUE",
+   "src": "bo",
+   "entry_date": "2021-04-01",
+   "exit_date": "2021-06-16",
+   "days": 52,
+   "ret": 0.23048045503312586,
+   "pnl": 144.042655099459,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PPG",
+   "src": "bo",
+   "entry_date": "2021-05-03",
+   "exit_date": "2021-06-17",
+   "days": 32,
+   "ret": 0.018758371166294197,
+   "pnl": 23.447470945120585,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ORI",
+   "src": "bo",
+   "entry_date": "2021-05-03",
+   "exit_date": "2021-06-18",
+   "days": 33,
+   "ret": 0.01872670004832866,
+   "pnl": 23.408154821658854,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FHI",
+   "src": "bo",
+   "entry_date": "2021-07-01",
+   "exit_date": "2021-07-20",
+   "days": 12,
+   "ret": -0.0633523217801637,
+   "pnl": -70.65282103532263,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PM",
+   "src": "bo",
+   "entry_date": "2021-07-01",
+   "exit_date": "2021-07-21",
+   "days": 13,
+   "ret": -0.03253812520422694,
+   "pnl": -64.44487327172214,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CVLT",
+   "src": "bo",
+   "entry_date": "2021-06-01",
+   "exit_date": "2021-07-28",
+   "days": 40,
+   "ret": 0.011164133760684036,
+   "pnl": 13.954726235111366,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "UHS",
+   "src": "bo",
+   "entry_date": "2021-08-02",
+   "exit_date": "2021-08-05",
+   "days": 3,
+   "ret": -0.0387951884883837,
+   "pnl": -77.58648704907864,
+   "why": "stop"
+  },
+  {
+   "ticker": "UDR",
+   "src": "bo",
+   "entry_date": "2021-08-02",
+   "exit_date": "2021-08-19",
+   "days": 13,
+   "ret": -0.03827434956718967,
+   "pnl": -47.84225231412347,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CPT",
+   "src": "bo",
+   "entry_date": "2021-07-01",
+   "exit_date": "2021-08-25",
+   "days": 38,
+   "ret": 0.08057083384720998,
+   "pnl": 107.22755056282995,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AFG",
+   "src": "ld",
+   "entry_date": "2021-06-07",
+   "exit_date": "2021-09-03",
+   "days": 63,
+   "ret": 0.1428747946730049,
+   "pnl": 178.5850375846319,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "FTV",
+   "src": "bo",
+   "entry_date": "2021-08-02",
+   "exit_date": "2021-09-20",
+   "days": 34,
+   "ret": -0.01649306581402632,
+   "pnl": -15.678023681189188,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PSA",
+   "src": "bo",
+   "entry_date": "2021-09-01",
+   "exit_date": "2021-09-20",
+   "days": 12,
+   "ret": -0.03229168294484208,
+   "pnl": -64.57712947643608,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AMCR",
+   "src": "bo",
+   "entry_date": "2021-09-01",
+   "exit_date": "2021-09-20",
+   "days": 12,
+   "ret": -0.07061920861611293,
+   "pnl": -88.27382695576284,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CB",
+   "src": "bo",
+   "entry_date": "2021-09-01",
+   "exit_date": "2021-09-22",
+   "days": 14,
+   "ret": -0.02793995473406452,
+   "pnl": -34.92103708910918,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ASML",
+   "src": "ld",
+   "entry_date": "2021-09-23",
+   "exit_date": "2021-09-28",
+   "days": 3,
+   "ret": -0.09665658035043789,
+   "pnl": -193.29695907098812,
+   "why": "stop"
+  },
+  {
+   "ticker": "INTU",
+   "src": "ld",
+   "entry_date": "2021-09-23",
+   "exit_date": "2021-09-29",
+   "days": 4,
+   "ret": -0.031315651764634245,
+   "pnl": -62.62784925885603,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CROX",
+   "src": "ld",
+   "entry_date": "2021-09-23",
+   "exit_date": "2021-09-30",
+   "days": 5,
+   "ret": -0.04659677748283886,
+   "pnl": -58.23978143457043,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PWR",
+   "src": "ld",
+   "entry_date": "2021-09-23",
+   "exit_date": "2021-10-06",
+   "days": 9,
+   "ret": -0.03572114529534065,
+   "pnl": -58.485436080870386,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "HIG",
+   "src": "bo",
+   "entry_date": "2021-10-01",
+   "exit_date": "2021-11-17",
+   "days": 33,
+   "ret": 0.02821645511624271,
+   "pnl": 22.469335386281273,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "JEF",
+   "src": "ld",
+   "entry_date": "2021-10-19",
+   "exit_date": "2021-11-17",
+   "days": 21,
+   "ret": 0.006077691544153607,
+   "pnl": 7.597086959186527,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "OXY",
+   "src": "ld",
+   "entry_date": "2021-10-19",
+   "exit_date": "2021-11-18",
+   "days": 22,
+   "ret": -0.04512764366334299,
+   "pnl": -56.409174182372226,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "HUBS",
+   "src": "ld",
+   "entry_date": "2021-10-19",
+   "exit_date": "2021-11-24",
+   "days": 26,
+   "ret": -0.033854436815680344,
+   "pnl": -42.298138756489834,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CF",
+   "src": "ld",
+   "entry_date": "2021-10-19",
+   "exit_date": "2021-12-01",
+   "days": 30,
+   "ret": 0.04785586422810528,
+   "pnl": 59.818698671780794,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PFE",
+   "src": "bo",
+   "entry_date": "2021-12-01",
+   "exit_date": "2022-01-04",
+   "days": 23,
+   "ret": 0.0683593491592549,
+   "pnl": 85.44815391125394,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DLTR",
+   "src": "bo",
+   "entry_date": "2021-12-01",
+   "exit_date": "2022-01-11",
+   "days": 28,
+   "ret": -0.010398120835182656,
+   "pnl": -12.997211875625908,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ASH",
+   "src": "bo",
+   "entry_date": "2021-12-01",
+   "exit_date": "2022-01-19",
+   "days": 33,
+   "ret": -0.017380951071274797,
+   "pnl": -22.69683633607474,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MCK",
+   "src": "bo",
+   "entry_date": "2021-12-01",
+   "exit_date": "2022-01-26",
+   "days": 38,
+   "ret": 0.11711427803442676,
+   "pnl": 234.2263219154254,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FLO",
+   "src": "bo",
+   "entry_date": "2021-12-01",
+   "exit_date": "2022-01-27",
+   "days": 39,
+   "ret": 0.10395685766409168,
+   "pnl": 124.13790436392583,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "EXC",
+   "src": "bo",
+   "entry_date": "2022-02-01",
+   "exit_date": "2022-02-16",
+   "days": 11,
+   "ret": 0.00415874925199522,
+   "pnl": 4.1587487950913555,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NI",
+   "src": "bo",
+   "entry_date": "2022-02-01",
+   "exit_date": "2022-02-16",
+   "days": 11,
+   "ret": -0.03811492488314572,
+   "pnl": -27.635571272019547,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TSN",
+   "src": "bo",
+   "entry_date": "2022-02-01",
+   "exit_date": "2022-02-16",
+   "days": 11,
+   "ret": 0.013677236051420127,
+   "pnl": 13.427979185452614,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AFL",
+   "src": "bo",
+   "entry_date": "2022-02-01",
+   "exit_date": "2022-02-23",
+   "days": 15,
+   "ret": -0.0005055587115900817,
+   "pnl": -0.084990723107353,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "EG",
+   "src": "bo",
+   "entry_date": "2022-03-01",
+   "exit_date": "2022-03-02",
+   "days": 1,
+   "ret": -0.03287739576011761,
+   "pnl": -21.350078672421432,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "GD",
+   "src": "bo",
+   "entry_date": "2022-03-01",
+   "exit_date": "2022-03-09",
+   "days": 6,
+   "ret": 0.009208482392058404,
+   "pnl": 5.753620036713528,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RTX",
+   "src": "bo",
+   "entry_date": "2022-03-01",
+   "exit_date": "2022-03-09",
+   "days": 6,
+   "ret": -0.06455853264497324,
+   "pnl": -40.34390294431353,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CVX",
+   "src": "bo",
+   "entry_date": "2022-02-01",
+   "exit_date": "2022-03-16",
+   "days": 30,
+   "ret": 0.24860899475907017,
+   "pnl": 155.37430036049875,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CW",
+   "src": "ld",
+   "entry_date": "2022-03-23",
+   "exit_date": "2022-04-11",
+   "days": 13,
+   "ret": -0.047618542884535375,
+   "pnl": -69.60803551856748,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "EXC",
+   "src": "bo",
+   "entry_date": "2022-03-01",
+   "exit_date": "2022-04-12",
+   "days": 30,
+   "ret": 0.17163294797035045,
+   "pnl": 144.1870060521436,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CVX",
+   "src": "ld",
+   "entry_date": "2022-03-23",
+   "exit_date": "2022-04-22",
+   "days": 21,
+   "ret": -0.000400229844797928,
+   "pnl": -0.5496207048706765,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TRGP",
+   "src": "ld",
+   "entry_date": "2022-03-23",
+   "exit_date": "2022-04-25",
+   "days": 22,
+   "ret": 0.04595258748392639,
+   "pnl": 57.439714584948206,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GD",
+   "src": "ld",
+   "entry_date": "2022-03-23",
+   "exit_date": "2022-04-27",
+   "days": 24,
+   "ret": 0.03268004939634417,
+   "pnl": 65.35495120989594,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "JNJ",
+   "src": "bo",
+   "entry_date": "2022-05-02",
+   "exit_date": "2022-05-09",
+   "days": 5,
+   "ret": -0.036840015338786225,
+   "pnl": -36.838715404859386,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "BMY",
+   "src": "bo",
+   "entry_date": "2022-05-02",
+   "exit_date": "2022-06-01",
+   "days": 21,
+   "ret": -0.023821021503662387,
+   "pnl": -23.755323074483158,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "WEC",
+   "src": "bo",
+   "entry_date": "2022-05-02",
+   "exit_date": "2022-06-09",
+   "days": 27,
+   "ret": 0.0029393624404427943,
+   "pnl": 2.4351783004243543,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AMCR",
+   "src": "bo",
+   "entry_date": "2022-06-01",
+   "exit_date": "2022-06-13",
+   "days": 8,
+   "ret": -0.02213429866992378,
+   "pnl": -13.833726685283864,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SWX",
+   "src": "bo",
+   "entry_date": "2022-05-02",
+   "exit_date": "2022-06-14",
+   "days": 30,
+   "ret": -0.007619669460609435,
+   "pnl": -5.137522226546366,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "POST",
+   "src": "bo",
+   "entry_date": "2022-06-01",
+   "exit_date": "2022-06-14",
+   "days": 9,
+   "ret": -0.043525636029503434,
+   "pnl": -27.203069363624536,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AVT",
+   "src": "bo",
+   "entry_date": "2022-06-01",
+   "exit_date": "2022-06-14",
+   "days": 9,
+   "ret": -0.06351812874771068,
+   "pnl": -39.69721283738238,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "BMY",
+   "src": "bo",
+   "entry_date": "2022-07-01",
+   "exit_date": "2022-07-08",
+   "days": 4,
+   "ret": -0.00950166750743453,
+   "pnl": -9.50158082111875,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "FCN",
+   "src": "ld",
+   "entry_date": "2022-07-20",
+   "exit_date": "2022-07-29",
+   "days": 7,
+   "ret": -0.12900258064797954,
+   "pnl": -252.3262337034589,
+   "why": "stop"
+  },
+  {
+   "ticker": "TAP",
+   "src": "ld",
+   "entry_date": "2022-07-20",
+   "exit_date": "2022-08-03",
+   "days": 10,
+   "ret": -0.08948172398292142,
+   "pnl": -35.127801871505824,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "HALO",
+   "src": "ld",
+   "entry_date": "2022-07-20",
+   "exit_date": "2022-08-05",
+   "days": 12,
+   "ret": -0.10996280277120785,
+   "pnl": -137.4514302974992,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "UNH",
+   "src": "ld",
+   "entry_date": "2022-07-20",
+   "exit_date": "2022-08-31",
+   "days": 30,
+   "ret": -0.010208855892329893,
+   "pnl": -14.304195755885985,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "HR",
+   "src": "bo",
+   "entry_date": "2022-08-01",
+   "exit_date": "2022-08-31",
+   "days": 22,
+   "ret": -0.03025471803770219,
+   "pnl": -37.81833975521886,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GIS",
+   "src": "ld",
+   "entry_date": "2022-07-20",
+   "exit_date": "2022-09-07",
+   "days": 34,
+   "ret": 0.039229333595716565,
+   "pnl": 78.45806999731212,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CHRW",
+   "src": "bo",
+   "entry_date": "2022-09-01",
+   "exit_date": "2022-09-14",
+   "days": 8,
+   "ret": -0.02911670032738367,
+   "pnl": -13.123364599534284,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CAH",
+   "src": "ld",
+   "entry_date": "2022-09-12",
+   "exit_date": "2022-09-14",
+   "days": 2,
+   "ret": -0.031646655902634824,
+   "pnl": -63.291965277989675,
+   "why": "stop"
+  },
+  {
+   "ticker": "CSL",
+   "src": "ld",
+   "entry_date": "2022-09-12",
+   "exit_date": "2022-09-19",
+   "days": 5,
+   "ret": -0.05806854447011689,
+   "pnl": -116.13496266395555,
+   "why": "stop"
+  },
+  {
+   "ticker": "CI",
+   "src": "bo",
+   "entry_date": "2022-09-01",
+   "exit_date": "2022-09-23",
+   "days": 15,
+   "ret": 0.008491193285515397,
+   "pnl": 8.490914507864431,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SJM",
+   "src": "bo",
+   "entry_date": "2022-09-01",
+   "exit_date": "2022-09-28",
+   "days": 18,
+   "ret": 0.020942144680603514,
+   "pnl": 20.9417066998451,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GL",
+   "src": "bo",
+   "entry_date": "2022-11-01",
+   "exit_date": "2022-11-14",
+   "days": 9,
+   "ret": -0.09394294556431526,
+   "pnl": -58.713808648951726,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CAH",
+   "src": "bo",
+   "entry_date": "2022-11-01",
+   "exit_date": "2022-11-14",
+   "days": 9,
+   "ret": -0.04736906422976883,
+   "pnl": -29.60484575204407,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CI",
+   "src": "bo",
+   "entry_date": "2022-11-01",
+   "exit_date": "2022-11-14",
+   "days": 9,
+   "ret": -0.09153854935622885,
+   "pnl": -57.2072673765357,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "UBSI",
+   "src": "bo",
+   "entry_date": "2022-11-01",
+   "exit_date": "2022-12-07",
+   "days": 25,
+   "ret": -0.09246218337962131,
+   "pnl": -57.78562560763271,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NBIX",
+   "src": "bo",
+   "entry_date": "2022-12-01",
+   "exit_date": "2022-12-07",
+   "days": 4,
+   "ret": -0.06980027593360016,
+   "pnl": -139.59362843198483,
+   "why": "stop"
+  },
+  {
+   "ticker": "CW",
+   "src": "bo",
+   "entry_date": "2022-11-01",
+   "exit_date": "2022-12-16",
+   "days": 32,
+   "ret": -0.09415287991760735,
+   "pnl": -58.84375260887202,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MZTI",
+   "src": "bo",
+   "entry_date": "2022-12-01",
+   "exit_date": "2022-12-16",
+   "days": 11,
+   "ret": -0.07762610736777165,
+   "pnl": -97.02287174402068,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PCAR",
+   "src": "bo",
+   "entry_date": "2022-12-01",
+   "exit_date": "2022-12-16",
+   "days": 11,
+   "ret": -0.07971721374790741,
+   "pnl": -99.64269152673751,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SAIC",
+   "src": "bo",
+   "entry_date": "2023-01-03",
+   "exit_date": "2023-01-05",
+   "days": 2,
+   "ret": -0.016854889338808743,
+   "pnl": -16.85355953602641,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "CPB",
+   "src": "bo",
+   "entry_date": "2023-01-03",
+   "exit_date": "2023-01-13",
+   "days": 8,
+   "ret": -0.056450094090809255,
+   "pnl": -49.00878617475303,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GL",
+   "src": "bo",
+   "entry_date": "2023-01-03",
+   "exit_date": "2023-01-19",
+   "days": 11,
+   "ret": -0.045186058526906714,
+   "pnl": -45.185064185177566,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NJR",
+   "src": "bo",
+   "entry_date": "2023-01-03",
+   "exit_date": "2023-01-20",
+   "days": 12,
+   "ret": -0.04131235168811975,
+   "pnl": -26.099744437519917,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CMC",
+   "src": "ld",
+   "entry_date": "2023-01-12",
+   "exit_date": "2023-01-20",
+   "days": 5,
+   "ret": -0.08356881398068805,
+   "pnl": -104.46052968636559,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RLI",
+   "src": "ld",
+   "entry_date": "2023-01-12",
+   "exit_date": "2023-01-23",
+   "days": 6,
+   "ret": -0.03517287491674159,
+   "pnl": -65.73609260897774,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AMKR",
+   "src": "ld",
+   "entry_date": "2023-01-23",
+   "exit_date": "2023-02-13",
+   "days": 15,
+   "ret": -0.05013725561491866,
+   "pnl": -62.67116632486909,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "LECO",
+   "src": "ld",
+   "entry_date": "2023-01-23",
+   "exit_date": "2023-02-22",
+   "days": 21,
+   "ret": 0.06409733844727783,
+   "pnl": 108.15131046457668,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "IRDM",
+   "src": "ld",
+   "entry_date": "2023-01-23",
+   "exit_date": "2023-03-09",
+   "days": 32,
+   "ret": 0.01943303809998298,
+   "pnl": 24.29122475013355,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PRI",
+   "src": "bo",
+   "entry_date": "2023-03-01",
+   "exit_date": "2023-03-09",
+   "days": 6,
+   "ret": -0.0682904462280276,
+   "pnl": -85.35669919284055,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "LW",
+   "src": "ld",
+   "entry_date": "2023-01-23",
+   "exit_date": "2023-03-13",
+   "days": 34,
+   "ret": 0.010407314816450297,
+   "pnl": 19.378502281771034,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "OMC",
+   "src": "bo",
+   "entry_date": "2023-03-01",
+   "exit_date": "2023-03-13",
+   "days": 8,
+   "ret": -0.04678971169281276,
+   "pnl": -65.87696226145636,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "JBL",
+   "src": "ld",
+   "entry_date": "2023-01-23",
+   "exit_date": "2023-03-14",
+   "days": 35,
+   "ret": 0.051419037664700795,
+   "pnl": 48.876857463811916,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RS",
+   "src": "ld",
+   "entry_date": "2023-03-14",
+   "exit_date": "2023-03-20",
+   "days": 4,
+   "ret": -0.03935982762269219,
+   "pnl": -78.71893827770668,
+   "why": "stop"
+  },
+  {
+   "ticker": "AXON",
+   "src": "ld",
+   "entry_date": "2023-03-14",
+   "exit_date": "2023-05-01",
+   "days": 33,
+   "ret": -0.04364165538656317,
+   "pnl": -70.25654339012772,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NVR",
+   "src": "ld",
+   "entry_date": "2023-03-14",
+   "exit_date": "2023-05-24",
+   "days": 50,
+   "ret": 0.04728391440564583,
+   "pnl": 94.344232459149,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CCEP",
+   "src": "bo",
+   "entry_date": "2023-04-03",
+   "exit_date": "2023-05-25",
+   "days": 37,
+   "ret": 0.09447972385834058,
+   "pnl": 188.95487905913683,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "BSX",
+   "src": "bo",
+   "entry_date": "2023-04-03",
+   "exit_date": "2023-05-30",
+   "days": 39,
+   "ret": 0.03062088774024896,
+   "pnl": 38.27558526888538,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VSH",
+   "src": "bo",
+   "entry_date": "2023-06-01",
+   "exit_date": "2023-07-25",
+   "days": 36,
+   "ret": 0.054715703824781636,
+   "pnl": 68.39457049429075,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FISV",
+   "src": "bo",
+   "entry_date": "2023-07-03",
+   "exit_date": "2023-07-28",
+   "days": 18,
+   "ret": -0.023993722306805187,
+   "pnl": -47.985571777215,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MSM",
+   "src": "bo",
+   "entry_date": "2023-05-01",
+   "exit_date": "2023-08-01",
+   "days": 63,
+   "ret": 0.1079268168515286,
+   "pnl": 152.704411909373,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "TAP",
+   "src": "bo",
+   "entry_date": "2023-07-03",
+   "exit_date": "2023-08-02",
+   "days": 21,
+   "ret": -0.0038526386139896562,
+   "pnl": -3.308910866341421,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MDU",
+   "src": "bo",
+   "entry_date": "2023-08-01",
+   "exit_date": "2023-08-07",
+   "days": 4,
+   "ret": -0.05704820877492567,
+   "pnl": -114.09623462749369,
+   "why": "stop"
+  },
+  {
+   "ticker": "WERN",
+   "src": "bo",
+   "entry_date": "2023-08-01",
+   "exit_date": "2023-08-07",
+   "days": 4,
+   "ret": -0.030478780618663714,
+   "pnl": -45.458659718673516,
+   "why": "stop"
+  },
+  {
+   "ticker": "BWXT",
+   "src": "bo",
+   "entry_date": "2023-07-03",
+   "exit_date": "2023-08-17",
+   "days": 32,
+   "ret": 0.011570517212369902,
+   "pnl": 14.462719841234275,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "OC",
+   "src": "ld",
+   "entry_date": "2023-08-11",
+   "exit_date": "2023-08-18",
+   "days": 5,
+   "ret": -0.03624482405384266,
+   "pnl": -72.48579988828033,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MAR",
+   "src": "ld",
+   "entry_date": "2023-08-11",
+   "exit_date": "2023-08-22",
+   "days": 7,
+   "ret": -0.026823169800144875,
+   "pnl": -28.861274455386365,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "BDX",
+   "src": "bo",
+   "entry_date": "2023-08-01",
+   "exit_date": "2023-09-06",
+   "days": 25,
+   "ret": -0.0013706635842244408,
+   "pnl": -1.943209064820394,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CW",
+   "src": "ld",
+   "entry_date": "2023-08-30",
+   "exit_date": "2023-09-08",
+   "days": 6,
+   "ret": -0.023739428419007336,
+   "pnl": -47.47816005648474,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CNX",
+   "src": "ld",
+   "entry_date": "2023-08-11",
+   "exit_date": "2023-09-18",
+   "days": 25,
+   "ret": 0.06702734286615475,
+   "pnl": 83.78355078709501,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TJX",
+   "src": "ld",
+   "entry_date": "2023-08-30",
+   "exit_date": "2023-09-20",
+   "days": 14,
+   "ret": 0.01054858046682794,
+   "pnl": 19.98369247078608,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "LII",
+   "src": "ld",
+   "entry_date": "2023-09-11",
+   "exit_date": "2023-09-21",
+   "days": 8,
+   "ret": -0.04596990975073645,
+   "pnl": -60.61293833657919,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "OLLI",
+   "src": "ld",
+   "entry_date": "2023-09-11",
+   "exit_date": "2023-10-06",
+   "days": 19,
+   "ret": -0.05439230933973027,
+   "pnl": -78.80856608983049,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "J",
+   "src": "ld",
+   "entry_date": "2023-10-11",
+   "exit_date": "2023-10-20",
+   "days": 7,
+   "ret": -0.04949899119491963,
+   "pnl": -90.07987529614297,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AKAM",
+   "src": "ld",
+   "entry_date": "2023-10-11",
+   "exit_date": "2023-10-23",
+   "days": 8,
+   "ret": -0.04866456983524581,
+   "pnl": -97.327247923718,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "OHI",
+   "src": "ld",
+   "entry_date": "2023-10-11",
+   "exit_date": "2023-10-23",
+   "days": 8,
+   "ret": -0.03376643183544681,
+   "pnl": -28.21991510691089,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "BRBR",
+   "src": "ld",
+   "entry_date": "2023-08-30",
+   "exit_date": "2023-10-30",
+   "days": 42,
+   "ret": 0.07630523333802541,
+   "pnl": 25.090589933230262,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "RNR",
+   "src": "bo",
+   "entry_date": "2023-11-01",
+   "exit_date": "2023-11-03",
+   "days": 2,
+   "ret": -0.07509378104684805,
+   "pnl": -75.09310530025516,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CBOE",
+   "src": "ld",
+   "entry_date": "2023-10-11",
+   "exit_date": "2023-12-15",
+   "days": 46,
+   "ret": 0.031540454309341825,
+   "pnl": 63.07844157086652,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AFL",
+   "src": "ld",
+   "entry_date": "2023-11-06",
+   "exit_date": "2023-12-18",
+   "days": 29,
+   "ret": -0.0322131716978481,
+   "pnl": -32.482504009753825,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CHE",
+   "src": "bo",
+   "entry_date": "2023-11-01",
+   "exit_date": "2024-01-04",
+   "days": 43,
+   "ret": -0.018033940750299182,
+   "pnl": -18.024944662306552,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "BRBR",
+   "src": "ld",
+   "entry_date": "2023-11-06",
+   "exit_date": "2024-01-04",
+   "days": 40,
+   "ret": 0.09718785385272044,
+   "pnl": 158.70087939020254,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NOW",
+   "src": "ld",
+   "entry_date": "2023-11-06",
+   "exit_date": "2024-01-04",
+   "days": 40,
+   "ret": 0.08093322267012404,
+   "pnl": 101.16490013400221,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NEU",
+   "src": "bo",
+   "entry_date": "2024-01-02",
+   "exit_date": "2024-01-26",
+   "days": 17,
+   "ret": 0.03694589496813383,
+   "pnl": 73.87860636658911,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AMGN",
+   "src": "bo",
+   "entry_date": "2024-02-01",
+   "exit_date": "2024-02-08",
+   "days": 5,
+   "ret": -0.05641158186385342,
+   "pnl": -70.50653557576925,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "HST",
+   "src": "bo",
+   "entry_date": "2024-01-02",
+   "exit_date": "2024-02-14",
+   "days": 30,
+   "ret": 0.005073367500801895,
+   "pnl": 3.3137923700637657,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "IBM",
+   "src": "bo",
+   "entry_date": "2024-02-01",
+   "exit_date": "2024-04-05",
+   "days": 44,
+   "ret": 0.027603495431816283,
+   "pnl": 34.50030022757869,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SYK",
+   "src": "bo",
+   "entry_date": "2024-02-01",
+   "exit_date": "2024-04-05",
+   "days": 44,
+   "ret": 0.032039978837186345,
+   "pnl": 40.04300466393693,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CL",
+   "src": "bo",
+   "entry_date": "2024-02-01",
+   "exit_date": "2024-04-05",
+   "days": 44,
+   "ret": 0.03544306260879759,
+   "pnl": 64.92226613149114,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "LDOS",
+   "src": "bo",
+   "entry_date": "2024-03-01",
+   "exit_date": "2024-04-10",
+   "days": 27,
+   "ret": -0.031198141453415595,
+   "pnl": -38.996295239124265,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ESAB",
+   "src": "ld",
+   "entry_date": "2024-04-08",
+   "exit_date": "2024-04-15",
+   "days": 5,
+   "ret": -0.032526717815199335,
+   "pnl": -40.65711143063777,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GDDY",
+   "src": "bo",
+   "entry_date": "2024-03-01",
+   "exit_date": "2024-04-16",
+   "days": 31,
+   "ret": 0.07740477652954514,
+   "pnl": 96.752536384515,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VST",
+   "src": "ld",
+   "entry_date": "2024-04-08",
+   "exit_date": "2024-04-16",
+   "days": 6,
+   "ret": -0.07752094921813568,
+   "pnl": -96.8992933912316,
+   "why": "stop"
+  },
+  {
+   "ticker": "LDOS",
+   "src": "bo",
+   "entry_date": "2024-05-01",
+   "exit_date": "2024-05-31",
+   "days": 21,
+   "ret": 0.021722335602408993,
+   "pnl": 13.574311593423886,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NRG",
+   "src": "ld",
+   "entry_date": "2024-04-08",
+   "exit_date": "2024-07-01",
+   "days": 58,
+   "ret": 0.0977141182764909,
+   "pnl": 122.14138397210945,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "EHC",
+   "src": "bo",
+   "entry_date": "2024-05-01",
+   "exit_date": "2024-07-09",
+   "days": 46,
+   "ret": 0.0021654995247080144,
+   "pnl": 2.1653484738267252,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "WMT",
+   "src": "bo",
+   "entry_date": "2024-06-03",
+   "exit_date": "2024-07-31",
+   "days": 40,
+   "ret": 0.05105676695210537,
+   "pnl": 63.81797350145621,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ECL",
+   "src": "bo",
+   "entry_date": "2024-07-01",
+   "exit_date": "2024-07-31",
+   "days": 21,
+   "ret": -0.03259470640245499,
+   "pnl": -65.1876679341276,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CACI",
+   "src": "bo",
+   "entry_date": "2024-05-01",
+   "exit_date": "2024-08-01",
+   "days": 63,
+   "ret": 0.1388904584982864,
+   "pnl": 89.92230518400265,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "PEG",
+   "src": "bo",
+   "entry_date": "2024-05-01",
+   "exit_date": "2024-08-01",
+   "days": 63,
+   "ret": 0.1563762473129926,
+   "pnl": 92.45406624196619,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "ONB",
+   "src": "bo",
+   "entry_date": "2024-08-01",
+   "exit_date": "2024-08-05",
+   "days": 2,
+   "ret": -0.12814063172695944,
+   "pnl": -80.08753339347925,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PM",
+   "src": "bo",
+   "entry_date": "2024-08-01",
+   "exit_date": "2024-08-06",
+   "days": 3,
+   "ret": -0.03630107678638583,
+   "pnl": -22.685866755700545,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "EHC",
+   "src": "bo",
+   "entry_date": "2024-08-01",
+   "exit_date": "2024-08-07",
+   "days": 4,
+   "ret": -0.09372833051158413,
+   "pnl": -58.579602758655255,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "IRM",
+   "src": "ld",
+   "entry_date": "2024-08-16",
+   "exit_date": "2024-09-06",
+   "days": 14,
+   "ret": -0.011303230376415785,
+   "pnl": -16.419423883754916,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PPC",
+   "src": "ld",
+   "entry_date": "2024-08-16",
+   "exit_date": "2024-09-11",
+   "days": 17,
+   "ret": -0.025302562633331194,
+   "pnl": -35.56388775227629,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VTR",
+   "src": "ld",
+   "entry_date": "2024-09-13",
+   "exit_date": "2024-09-20",
+   "days": 5,
+   "ret": -0.0589962116317414,
+   "pnl": -81.13839594268575,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ICE",
+   "src": "bo",
+   "entry_date": "2024-08-01",
+   "exit_date": "2024-09-27",
+   "days": 40,
+   "ret": 0.015072905067067266,
+   "pnl": 9.418594954092782,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TRGP",
+   "src": "ld",
+   "entry_date": "2024-08-16",
+   "exit_date": "2024-09-27",
+   "days": 29,
+   "ret": 0.007840294029325623,
+   "pnl": 9.799688854268425,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ERIE",
+   "src": "ld",
+   "entry_date": "2024-09-13",
+   "exit_date": "2024-10-18",
+   "days": 25,
+   "ret": -0.05889564192305763,
+   "pnl": -95.31304593695518,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CDP",
+   "src": "bo",
+   "entry_date": "2024-08-01",
+   "exit_date": "2024-10-30",
+   "days": 63,
+   "ret": 0.11944422380987008,
+   "pnl": 74.65107923771257,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "SO",
+   "src": "bo",
+   "entry_date": "2024-10-01",
+   "exit_date": "2024-10-30",
+   "days": 21,
+   "ret": 0.017456701040388767,
+   "pnl": 31.36827595127602,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ETR",
+   "src": "bo",
+   "entry_date": "2024-10-01",
+   "exit_date": "2024-11-04",
+   "days": 24,
+   "ret": 0.1045321305713014,
+   "pnl": 130.66442672514086,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CDP",
+   "src": "bo",
+   "entry_date": "2024-11-01",
+   "exit_date": "2024-11-15",
+   "days": 10,
+   "ret": -0.04800032076504501,
+   "pnl": -61.15089808296807,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GMED",
+   "src": "bo",
+   "entry_date": "2024-12-02",
+   "exit_date": "2024-12-17",
+   "days": 11,
+   "ret": -0.0656525992492395,
+   "pnl": -74.77571266895916,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "T",
+   "src": "bo",
+   "entry_date": "2024-10-01",
+   "exit_date": "2024-12-19",
+   "days": 56,
+   "ret": 0.1020972812214671,
+   "pnl": 127.6207737561324,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "STT",
+   "src": "bo",
+   "entry_date": "2024-11-01",
+   "exit_date": "2024-12-19",
+   "days": 33,
+   "ret": 0.07097247664417283,
+   "pnl": 118.14201180725468,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "EXEL",
+   "src": "bo",
+   "entry_date": "2024-11-01",
+   "exit_date": "2024-12-19",
+   "days": 33,
+   "ret": 0.03931251977700634,
+   "pnl": 49.13996644990448,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CME",
+   "src": "bo",
+   "entry_date": "2025-01-02",
+   "exit_date": "2025-01-07",
+   "days": 3,
+   "ret": -0.037584393590149645,
+   "pnl": -75.1623025135209,
+   "why": "stop"
+  },
+  {
+   "ticker": "SEIC",
+   "src": "bo",
+   "entry_date": "2025-01-02",
+   "exit_date": "2025-01-13",
+   "days": 6,
+   "ret": -0.05281873838589335,
+   "pnl": -105.63701470560682,
+   "why": "stop"
+  },
+  {
+   "ticker": "DTM",
+   "src": "ld",
+   "entry_date": "2025-01-16",
+   "exit_date": "2025-01-28",
+   "days": 7,
+   "ret": -0.11349658413417285,
+   "pnl": -141.8615543974713,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "WMB",
+   "src": "ld",
+   "entry_date": "2025-01-16",
+   "exit_date": "2025-01-28",
+   "days": 7,
+   "ret": -0.07395886018255904,
+   "pnl": -98.48820157873024,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CRS",
+   "src": "ld",
+   "entry_date": "2025-01-16",
+   "exit_date": "2025-01-31",
+   "days": 10,
+   "ret": -0.032633295238230775,
+   "pnl": -40.78981595438859,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GMED",
+   "src": "ld",
+   "entry_date": "2025-01-29",
+   "exit_date": "2025-02-07",
+   "days": 7,
+   "ret": -0.058644113681711074,
+   "pnl": -78.42073031388668,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "APD",
+   "src": "bo",
+   "entry_date": "2025-02-03",
+   "exit_date": "2025-02-10",
+   "days": 5,
+   "ret": -0.07077111152573445,
+   "pnl": -89.90732302239053,
+   "why": "stop"
+  },
+  {
+   "ticker": "MMM",
+   "src": "ld",
+   "entry_date": "2025-01-29",
+   "exit_date": "2025-02-24",
+   "days": 17,
+   "ret": -0.05046699236282559,
+   "pnl": -55.03353466620365,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TPR",
+   "src": "ld",
+   "entry_date": "2025-01-16",
+   "exit_date": "2025-03-05",
+   "days": 32,
+   "ret": 0.12222377163626441,
+   "pnl": 226.71413567463264,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FOX",
+   "src": "bo",
+   "entry_date": "2024-12-02",
+   "exit_date": "2025-03-06",
+   "days": 63,
+   "ret": 0.13989870136555926,
+   "pnl": 174.8679062698975,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "G",
+   "src": "bo",
+   "entry_date": "2025-03-03",
+   "exit_date": "2025-03-11",
+   "days": 6,
+   "ret": -0.10216296638331435,
+   "pnl": -78.4745150455717,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GILD",
+   "src": "bo",
+   "entry_date": "2025-03-03",
+   "exit_date": "2025-03-19",
+   "days": 12,
+   "ret": -0.082203146814526,
+   "pnl": -17.274092531051537,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "AEP",
+   "src": "bo",
+   "entry_date": "2025-04-01",
+   "exit_date": "2025-04-07",
+   "days": 4,
+   "ret": -0.061463165593015345,
+   "pnl": -61.46122782535235,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "WEC",
+   "src": "bo",
+   "entry_date": "2025-04-01",
+   "exit_date": "2025-04-07",
+   "days": 4,
+   "ret": -0.0733137116484307,
+   "pnl": -73.30836162138178,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ADC",
+   "src": "bo",
+   "entry_date": "2025-04-01",
+   "exit_date": "2025-04-07",
+   "days": 4,
+   "ret": -0.08529023213235887,
+   "pnl": -85.2848122175676,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VRSN",
+   "src": "bo",
+   "entry_date": "2025-04-01",
+   "exit_date": "2025-04-07",
+   "days": 4,
+   "ret": -0.09879953110959572,
+   "pnl": -49.394957833018,
+   "why": "stop"
+  },
+  {
+   "ticker": "ADC",
+   "src": "bo",
+   "entry_date": "2025-05-01",
+   "exit_date": "2025-05-09",
+   "days": 6,
+   "ret": -0.028688267125133726,
+   "pnl": -13.011077659438001,
+   "why": "stop"
+  },
+  {
+   "ticker": "PPL",
+   "src": "bo",
+   "entry_date": "2025-05-01",
+   "exit_date": "2025-05-13",
+   "days": 8,
+   "ret": -0.03593500726221455,
+   "pnl": -35.934794116510716,
+   "why": "stop"
+  },
+  {
+   "ticker": "RGLD",
+   "src": "bo",
+   "entry_date": "2025-05-01",
+   "exit_date": "2025-05-15",
+   "days": 10,
+   "ret": -0.06040130306191005,
+   "pnl": -37.74904380052635,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DGX",
+   "src": "bo",
+   "entry_date": "2025-05-01",
+   "exit_date": "2025-05-22",
+   "days": 15,
+   "ret": -0.03691519185824088,
+   "pnl": -29.39661196648956,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "VRSN",
+   "src": "bo",
+   "entry_date": "2025-05-01",
+   "exit_date": "2025-05-28",
+   "days": 18,
+   "ret": -0.048760363514877114,
+   "pnl": -30.4648496426787,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "IDA",
+   "src": "bo",
+   "entry_date": "2025-06-02",
+   "exit_date": "2025-06-05",
+   "days": 3,
+   "ret": -0.02551215937611706,
+   "pnl": -51.02193225643714,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "VRSK",
+   "src": "bo",
+   "entry_date": "2025-06-02",
+   "exit_date": "2025-06-20",
+   "days": 13,
+   "ret": -0.025518309815042328,
+   "pnl": -36.792417047351364,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "STE",
+   "src": "bo",
+   "entry_date": "2025-06-02",
+   "exit_date": "2025-06-23",
+   "days": 14,
+   "ret": -0.04140056689172689,
+   "pnl": -82.7950564257876,
+   "why": "stop"
+  },
+  {
+   "ticker": "LH",
+   "src": "bo",
+   "entry_date": "2025-07-01",
+   "exit_date": "2025-07-11",
+   "days": 7,
+   "ret": -0.03137110221238393,
+   "pnl": -62.73576407935093,
+   "why": "stop"
+  },
+  {
+   "ticker": "TXNM",
+   "src": "bo",
+   "entry_date": "2025-06-02",
+   "exit_date": "2025-09-02",
+   "days": 63,
+   "ret": -0.021118721100369497,
+   "pnl": -26.39757771008749,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "NTRS",
+   "src": "bo",
+   "entry_date": "2025-07-01",
+   "exit_date": "2025-09-11",
+   "days": 50,
+   "ret": 0.02275437077282838,
+   "pnl": 28.441840431361925,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "LHX",
+   "src": "bo",
+   "entry_date": "2025-07-01",
+   "exit_date": "2025-09-30",
+   "days": 63,
+   "ret": 0.19174618652463726,
+   "pnl": 383.4881024746553,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "EVRG",
+   "src": "bo",
+   "entry_date": "2025-07-01",
+   "exit_date": "2025-09-30",
+   "days": 63,
+   "ret": 0.09113181534381476,
+   "pnl": 49.526982843178416,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "CHRW",
+   "src": "bo",
+   "entry_date": "2025-09-02",
+   "exit_date": "2025-10-10",
+   "days": 28,
+   "ret": 0.01847344028411979,
+   "pnl": 23.090731727193543,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TDY",
+   "src": "bo",
+   "entry_date": "2025-08-01",
+   "exit_date": "2025-10-16",
+   "days": 53,
+   "ret": 0.012432793702318756,
+   "pnl": 15.537419103214006,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ALLE",
+   "src": "bo",
+   "entry_date": "2025-10-01",
+   "exit_date": "2025-10-24",
+   "days": 17,
+   "ret": -0.013993633244292147,
+   "pnl": -23.40692701060425,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "XEL",
+   "src": "bo",
+   "entry_date": "2025-10-01",
+   "exit_date": "2025-12-02",
+   "days": 43,
+   "ret": -0.007612592612978086,
+   "pnl": -9.515711297905227,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "AEP",
+   "src": "bo",
+   "entry_date": "2025-11-03",
+   "exit_date": "2025-12-03",
+   "days": 21,
+   "ret": -0.017715747311359498,
+   "pnl": -22.14353109202648,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ENS",
+   "src": "bo",
+   "entry_date": "2025-11-03",
+   "exit_date": "2025-12-18",
+   "days": 32,
+   "ret": 0.104494976670372,
+   "pnl": 130.61299034663034,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "JNJ",
+   "src": "bo",
+   "entry_date": "2025-10-01",
+   "exit_date": "2025-12-22",
+   "days": 57,
+   "ret": 0.1066029674297726,
+   "pnl": 159.19475854664574,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ROIV",
+   "src": "ld",
+   "entry_date": "2025-12-22",
+   "exit_date": "2026-01-06",
+   "days": 9,
+   "ret": -0.035552697002626865,
+   "pnl": -44.44053998035156,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "GM",
+   "src": "ld",
+   "entry_date": "2025-12-22",
+   "exit_date": "2026-01-21",
+   "days": 19,
+   "ret": -0.04569327165941939,
+   "pnl": -57.11548805622738,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FIVE",
+   "src": "ld",
+   "entry_date": "2025-12-22",
+   "exit_date": "2026-01-26",
+   "days": 22,
+   "ret": 0.01407857427850212,
+   "pnl": 17.59723651654258,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DG",
+   "src": "ld",
+   "entry_date": "2025-12-22",
+   "exit_date": "2026-01-30",
+   "days": 26,
+   "ret": -0.001280288631730353,
+   "pnl": -1.600289577329022,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CHRW",
+   "src": "bo",
+   "entry_date": "2025-11-03",
+   "exit_date": "2026-02-04",
+   "days": 63,
+   "ret": 0.28773285103626667,
+   "pnl": 359.63943631321354,
+   "why": "review (63 days)"
+  },
+  {
+   "ticker": "AMG",
+   "src": "ld",
+   "entry_date": "2026-01-22",
+   "exit_date": "2026-02-04",
+   "days": 9,
+   "ret": -0.08404360645938724,
+   "pnl": -105.05198056248696,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PNC",
+   "src": "bo",
+   "entry_date": "2026-02-02",
+   "exit_date": "2026-02-13",
+   "days": 9,
+   "ret": 0.012039327183720694,
+   "pnl": 15.048166933777111,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MKSI",
+   "src": "ld",
+   "entry_date": "2026-02-26",
+   "exit_date": "2026-03-04",
+   "days": 4,
+   "ret": -0.06247122593650123,
+   "pnl": -78.07705616170642,
+   "why": "stop"
+  },
+  {
+   "ticker": "WDC",
+   "src": "ld",
+   "entry_date": "2026-02-26",
+   "exit_date": "2026-03-04",
+   "days": 4,
+   "ret": -0.09460156718761137,
+   "pnl": -118.24104725210168,
+   "why": "stop"
+  },
+  {
+   "ticker": "JNJ",
+   "src": "bo",
+   "entry_date": "2026-02-02",
+   "exit_date": "2026-03-06",
+   "days": 23,
+   "ret": 0.06734008483228515,
+   "pnl": 84.17011799613397,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ATI",
+   "src": "ld",
+   "entry_date": "2026-02-26",
+   "exit_date": "2026-03-06",
+   "days": 6,
+   "ret": -0.04828749491448048,
+   "pnl": -60.358486323174475,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FIX",
+   "src": "ld",
+   "entry_date": "2026-01-06",
+   "exit_date": "2026-03-09",
+   "days": 42,
+   "ret": 0.22591312269357022,
+   "pnl": 282.38306387516855,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "BG",
+   "src": "bo",
+   "entry_date": "2026-04-01",
+   "exit_date": "2026-04-16",
+   "days": 10,
+   "ret": -0.08367080711339203,
+   "pnl": -52.286801455263685,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CTVA",
+   "src": "bo",
+   "entry_date": "2026-04-01",
+   "exit_date": "2026-04-16",
+   "days": 10,
+   "ret": -0.04799937917685948,
+   "pnl": -36.11255257368623,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NJR",
+   "src": "bo",
+   "entry_date": "2026-04-01",
+   "exit_date": "2026-05-07",
+   "days": 25,
+   "ret": -0.00506662733449359,
+   "pnl": -5.066445415286012,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "FTI",
+   "src": "ld",
+   "entry_date": "2026-04-09",
+   "exit_date": "2026-05-11",
+   "days": 22,
+   "ret": -0.03466358526262925,
+   "pnl": -43.32883698846172,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "EQIX",
+   "src": "bo",
+   "entry_date": "2026-04-01",
+   "exit_date": "2026-05-20",
+   "days": 34,
+   "ret": 0.059889333000947564,
+   "pnl": 59.84769046591714,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TXN",
+   "src": "bo",
+   "entry_date": "2026-05-01",
+   "exit_date": "2026-06-08",
+   "days": 25,
+   "ret": 0.062386635833389104,
+   "pnl": 77.9758179937844,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "QCOM",
+   "src": "bo",
+   "entry_date": "2026-06-01",
+   "exit_date": "2026-06-10",
+   "days": 7,
+   "ret": -0.13923020138541253,
+   "pnl": -174.03435246467848,
+   "why": "stop"
+  },
+  {
+   "ticker": "KNX",
+   "src": "bo",
+   "entry_date": "2026-06-01",
+   "exit_date": "2026-06-18",
+   "days": 13,
+   "ret": -0.025692349539312542,
+   "pnl": -32.114756376620335,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "FRT",
+   "src": "bo",
+   "entry_date": "2026-06-01",
+   "exit_date": "2026-07-09",
+   "days": 26,
+   "ret": 0.026539412644128957,
+   "pnl": 39.87812320078774,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CRS",
+   "src": "ld",
+   "entry_date": "2026-07-10",
+   "exit_date": "2026-07-17",
+   "days": 5,
+   "ret": -0.08578531375820353,
+   "pnl": -171.56251428904943,
+   "why": "stop"
+  },
+  {
+   "ticker": "LAMR",
+   "src": "bo",
+   "entry_date": "2026-06-01",
+   "exit_date": "2026-08-04",
+   "days": 44,
+   "ret": 0.04613344479948456,
+   "pnl": 57.6648341789039,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "MSM",
+   "src": "bo",
+   "entry_date": "2026-07-01",
+   "exit_date": "2026-08-12",
+   "days": 29,
+   "ret": -0.005191683375646572,
+   "pnl": -6.489253580596369,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CNO",
+   "src": "ld",
+   "entry_date": "2026-07-10",
+   "exit_date": "2026-08-21",
+   "days": 30,
+   "ret": -0.012404377021442703,
+   "pnl": -13.001330352878085,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "NTAP",
+   "src": "ld",
+   "entry_date": "2026-08-05",
+   "exit_date": "2026-08-25",
+   "days": 14,
+   "ret": -0.03395209976061131,
+   "pnl": -42.43866774650883,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "SWK",
+   "src": "ld",
+   "entry_date": "2026-08-05",
+   "exit_date": "2026-08-31",
+   "days": 18,
+   "ret": -0.05471203726704843,
+   "pnl": -68.38665477952145,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "ABNB",
+   "src": "ld",
+   "entry_date": "2026-08-24",
+   "exit_date": "2026-09-09",
+   "days": 11,
+   "ret": -0.08933080829619433,
+   "pnl": -111.66121231085549,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VOYA",
+   "src": "bo",
+   "entry_date": "2026-07-01",
+   "exit_date": "2026-09-17",
+   "days": 54,
+   "ret": 0.10363543093178063,
+   "pnl": 129.53730923385433,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "DBX",
+   "src": "bo",
+   "entry_date": "2026-09-01",
+   "exit_date": "2026-09-23",
+   "days": 15,
+   "ret": -0.019587092355499824,
+   "pnl": -24.48359075848998,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "CNO",
+   "src": "ld",
+   "entry_date": "2026-09-18",
+   "exit_date": "2026-09-23",
+   "days": 3,
+   "ret": -0.029579333275006836,
+   "pnl": -38.50603207365634,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "DELL",
+   "src": "ld",
+   "entry_date": "2026-09-14",
+   "exit_date": "2026-10-15",
+   "days": 23,
+   "ret": -0.10369495728238087,
+   "pnl": -129.58929539164797,
+   "why": "close below 50-day"
+  },
+  {
+   "ticker": "DINO",
+   "src": "ld",
+   "entry_date": "2026-08-24",
+   "exit_date": "2026-10-28",
+   "days": 46,
+   "ret": 0.275104006140505,
+   "pnl": 343.87599835315973,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "PSX",
+   "src": "ld",
+   "entry_date": "2026-08-28",
+   "exit_date": "2026-10-28",
+   "days": 42,
+   "ret": 0.16586120999696496,
+   "pnl": 207.32103984308696,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "QLYS",
+   "src": "ld",
+   "entry_date": "2026-10-29",
+   "exit_date": "2026-11-03",
+   "days": 3,
+   "ret": -0.04815754234663461,
+   "pnl": -60.18873969903552,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "HAS",
+   "src": "ld",
+   "entry_date": "2026-10-29",
+   "exit_date": "2026-11-20",
+   "days": 16,
+   "ret": -0.01989207098864776,
+   "pnl": -24.8644848117126,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "A",
+   "src": "bo",
+   "entry_date": "2026-10-01",
+   "exit_date": "2026-11-23",
+   "days": 37,
+   "ret": 0.06397199252393349,
+   "pnl": 127.94055314833804,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "TMO",
+   "src": "bo",
+   "entry_date": "2026-10-01",
+   "exit_date": "2026-11-23",
+   "days": 37,
+   "ret": 0.053079814889140486,
+   "pnl": 50.474128708870126,
+   "why": "trailing stop"
+  },
+  {
+   "ticker": "VRSN",
+   "src": "ld",
+   "entry_date": "2026-10-29",
+   "exit_date": "open",
+   "days": 25,
+   "ret": 0.1295225067184962,
+   "pnl": 175.3974147566746,
+   "why": "open at end"
+  },
+  {
+   "ticker": "EG",
+   "src": "bo",
+   "entry_date": "2026-12-01",
+   "exit_date": "open",
+   "days": 3,
+   "ret": -0.029423674209713924,
+   "pnl": -21.981469257790422,
+   "why": "open at end"
+  },
+  {
+   "ticker": "AFG",
+   "src": "bo",
+   "entry_date": "2026-12-01",
+   "exit_date": "open",
+   "days": 3,
+   "ret": -0.018706151920358183,
+   "pnl": -13.224422541760077,
+   "why": "open at end"
+  },
+  {
+   "ticker": "WTRG",
+   "src": "bo",
+   "entry_date": "2026-12-01",
+   "exit_date": "open",
+   "days": 3,
+   "ret": 0.03644997485946844,
+   "pnl": 36.44863815368478,
+   "why": "open at end"
+  },
+  {
+   "ticker": "KIM",
+   "src": "bo",
+   "entry_date": "2026-12-01",
+   "exit_date": "open",
+   "days": 3,
+   "ret": 0.010576665629373316,
+   "pnl": 3.3542024584102705,
+   "why": "open at end"
+  }
+ ]
+}
