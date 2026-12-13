@@ -94,6 +94,7 @@ no effect on the rules).
   60, distance to the averages, volume trend, drawdown) and the cycle phase only rank; they never create a trade.
 - Signals are judged on the **finished close**. The ~19:30 Helsinki run sees an unfinished bar, so anything it finds is
   marked **PENDING close** and is confirmed (or dropped) by the next run after the US close. Act at the next open.
+- **Daily breakout rule: tested 13 Dec 2026, not adopted.** Manas's 60-session closing-high breakout (1.5x volume, close > 50-day > 200-day, <= 5% above the level, 2 confirming closes) with his +10% / failure / 30-day exits, A-grade only, the 1-3 month ATR exits, the S&P 400 universe and market-light sizing: every variant fails the gate (CAGR/DD below SPY and the live rules in both periods; expectancy below zero and max drawdown over 15% in at least one period each). Code `backtest/breakout.py`; results/backtest.md, "Daily breakout rule". Live rules unchanged.
 
 ### 4.1 REPEAT history (shown on every setup; filter off)
 
@@ -220,6 +221,9 @@ at -8%, 1/3 + 1/3 scale-outs, close below the 50-day) is fully coded and tested.
 is off. Switch with `swing_rules.exit_style` (`thirds`, `half15`, `trail`) in `portfolio.yml` if a later test favours it.
 - **Exit fixes 9-11 (review doc): tested 13 Dec 2026, not adopted.** On the live rules, as the review doc words them: an intraday (GTC) stop, a 45- or 60-day time stop, an exit on a close below the 50-day with no time stop, and the light-based ATR trail (2x under RED or with VIX over 25, else 3x; after booking or from entry), each alone and the best combination. None passes the gate: each lowers CAGR/DD in the first 7 years and none beats SPY in both periods (the 45-day time stop is the closest: 0.24 / 0.66 vs live 0.41 / 0.35). Code: backtest/exit_fixes.py; results/backtest.md, "Exit and stop fixes on the live rules". Live exits unchanged.
 
+### 6.1 Order plan on every setup and holding (display only, review fixes 1-6, 13 Dec 2026)
+Every setup card and holding shows the stop, the break-even trigger (+7%), the half-sell level (+15%), the current trail level (baseline: not active until the half sale, then 10% below the highest close) and the next action; the ntfy alerts carry the same line. Setups also show "don't chase above" = entry + `swing_rules.chase_max_pct` (2%) and "skip if it opens below the stop", the actual RSI(2)/RSI(14) today and yesterday, and a flag when the mean analyst target is below the first profit. Under RED only the top 3 (`swing_rules.red_actionable_top`) OK setups (at most sector_cap per sector) are labelled actionable; other OK setups and setups blocked only by a fund cap are labelled watch. Recovery and Analyst upside carry an "untested, display only" banner. None of this changes which trades the rules take, sizing or when alerts fire. No "place a GTC stop" line: the intraday stop (fix 9) failed its backtest.
+
 ## 7. Records
 
 - `trades.yml`: closed trades in EUR, the mistakes log, and loss carry-forward. The owner dashboard shows this year's
@@ -322,6 +326,9 @@ Three extra tabs for US (S&P 500 + Nasdaq-100, deduplicated) and India (Nifty 50
 - Qualifies when today's close is between 15% below and 5% above the base's highest close (range high), and above its 50-day average.
 - Score 0-100 = 40 × (1 − % below range high / 15; full 40 at or above the high) + 25 × (1 − range width / 100%) + 15 × min(1, (years in base − 5) / 5) + 20 × min(1, max(0, (50-day avg volume / 1-year avg volume − 1) / 0.5)).
 - The top 50 by score are shown per market, with years in range, range low and high, width, % vs range high, base trend (%/year, log fit) and the volume ratio. A range top often acts as resistance; only a monthly close above it on rising volume confirms a breakout.
+- Both lists carry a TradingView chart link per ticker (link only; no TradingView data is fetched).
+
+11.3.1 **Daily breakouts (60-day base)** (watchlist only, under the monthly list in the same tab, US and India). The detection is the one tested in `backtest/breakout.py` (section 4, 'Daily breakout rule': tested 13 Dec 2026, **not adopted**; over 10 years about 1 in 7 confirmed breakouts reached +10% and the average trade lost about 0.2% after costs). Rows: breakouts in the last 10 sessions that have not failed since (a close more than 3% below the level, or 2 closes in a row below it), with breakout date, level, close, % above the level, volume multiple, A-grade (2x or more), confirmed (2 closes held above level x 0.97) or pending, don't buy above (level x 1.05) and fail level (level x 0.97); GAP/big-candle breakouts are marked 'wait for retest'. Both first breakouts and re-breakouts count (any new 60-session closing high on volume); each row is tagged 're-breakout after pullback' when the level was itself a fresh high more than 3% above the year of closes before it, else 'first breakout from base'. Confirmed first, then A-grade, then volume multiple; up to 30 shown. India uses the same thresholds (close over 10 and 1M shares a day). Never used by alerts, sizing, ranking or the live rules. Check news and fundamentals first.
 
 ## 12. Metals & FX tab (display only; `markets.py`, `markets_view.py`)
 
@@ -336,7 +343,7 @@ A global tab (the same view under US and India, owner and guest), refreshed ever
 
 ## 13. Dividends tab (display only; `dividends.py`, `dividends_view.py`)
 
-Per market (US = S&P 500 + Nasdaq-100, India = Nifty 500), owner and guest (held names removed). Free sources: Yahoo via yfinance (info, dividend history, quarterly cash flow, share counts); NSE corporate actions for India buyback offers.
+Per market (US = the whole swing universe: S&P 500 + Nasdaq-100 + S&P 400, since review fix 7 on 13 Dec 2026, India = Nifty 500), owner and guest (held names removed). Free sources: Yahoo via yfinance (info, dividend history, quarterly cash flow, share counts); NSE corporate actions for India buyback offers.
 - **Cadence:** weekly. Each name is refetched when its data is 7 days old, at most 200 names per run (stalest first; retries with backoff, and a mostly rate-limited pass stops early), so most runs skip it. India buyback offers: daily.
 - **Dividends:** every payer, ranked by forward yield (annual dividend rate ÷ price). Payout ratio, growth years (consecutive calendar years with a higher median payment, so timing shifts and specials do not count), 5-year growth %/yr, last and next ex-dividend date, next earnings, trailing P/E, net cash (cash − total debt).
 - **Possible yield trap:** yield over 10%, payout over 100%, or a cut in the last 2 years (`dividends.cut_in`). Dividend years run back from the latest ex-date (365 days, 60 days' slack), never calendar years, so interim + final timing and a partial current year do not count. Same-day payments are added; one-offs are left out (a payment over 4x the median of the others within 2 years, or over 1.25x both same-season neighbours a year before and after, cut back to the larger). Cut = the year's total under 85% of the year before AND the same-season payments paired one-to-one (300-430 days apart) under 85% of their pairs; latest year vs the one before, and that one vs the year before it if it ended in the last 2 years. Unpaired payments (extras, gaps in Yahoo's history) are ignored. Also a cut: no payment for 15 months after paying in the 2 years before. Yahoo's dividend history is split- and bonus-adjusted.
@@ -378,6 +385,8 @@ Per market (US = S&P 500 + Nasdaq-100, India = Nifty 500), owner and guest (held
 ### 16.4 Score as a swing filter (backtest, US only)
 
 `backtest/fund_filter.py`: live rules + skip rule-D setups with score < X (X = 30, 40, 50, 60). Point in time from SEC filings (a figure is used only after its filing date, first-filed value per fiscal year), score rebuilt monthly within the point-in-time members; trailing P/E stands in for forward P/E and sentiment is neutral (no free point-in-time history). No free point-in-time fundamentals for India, so India is not tested. Adoption only if CAGR/DD does not drop in both the first 7 years and the last 3 years. **Result (10 Dec 2026): no threshold qualifies** (each lowers CAGR/DD in the first 7 years; 40 and 50 help only in the last 3), so the score stays display-only (results/backtest.md).
+
+`backtest/fund_veto.py` (review doc fix 8, 13 Dec 2026): live rules + skip rule-D setups that the point-in-time scorecard rates Avoid or that carry a high-severity red flag (extras: TTM operating income < 0, TTM revenue down YoY). No verdict = no veto. Every variant fails the adoption gate (results/backtest.md); the live rules are unchanged.
 
 ## 17. Market-moving dates box (display only; `macro_dates.py`, `macro_view.py`, `config/macro_dates.yaml`)
 - **What:** a short box on the main page (owner and guest; it holds no holdings) with the next 30 days of high-impact dates only: FOMC decisions and minutes, US CPI, US PCE (BEA personal income and outlays), US jobs report (BLS Employment Situation), ECB monetary policy decisions, euro area flash HICP, RBI MPC decisions, India CPI. Not used by the rules, the ranking, alerts or the backtest; no backtest.

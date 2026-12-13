@@ -104,3 +104,8 @@ def load(root=ROOT):
     try: return json.load(open(f"{root}/data/analysts.json")).get('items') or {}
     except Exception: return {}
 NOTE="Analysts: "+SOURCE+"; display only, not used by the rules or the ranking. '–' = no coverage or fetch failed."
+
+def target_below(A,t,level):
+    """Review fix 3, display only: the mean analyst target if it sits below level (the desk's first profit), else None."""
+    a=(A or {}).get(t) if t else None; tg=(a or {}).get('target')
+    return tg if tg and level and float(tg)<float(level) else None

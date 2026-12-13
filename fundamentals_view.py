@@ -71,7 +71,7 @@ SC_NOTE={
        "from Yahoo (about 4 years, so growth is over 3 years), sanity-bounded; promoter holding and pledge from NSE filings (pledge over 25% = high-severity flag), Yahoo insider % if NSE "
        "has no record. Missing = N/A (area rescaled); over 25% N/A = Incomplete. Two high-severity flags = Avoid. Banks and NBFCs: ROA and equity/assets instead of debt measures. ")}
 def note(F,market):
-    uni='S&P 500 + Nasdaq-100' if market=='US' else 'Nifty 500'; n=((F or {}).get('counts') or {}).get(market,0); N=((F or {}).get('universe') or {}).get(market,0)
+    uni='S&P 500 + Nasdaq-100 + S&P 400 (the swing universe)' if market=='US' else 'Nifty 500'; n=((F or {}).get('counts') or {}).get(market,0); N=((F or {}).get('universe') or {}).get(market,0)
     chk=("Cross-check against SEC EDGAR filings, like for like: the latest fiscal year's revenue and net income (Yahoo passes if it matches any figure the company filed for "
          "that year, within 3%), and cash and debt rebuilt from the same balance sheet under each definition (with or without short-term investments, short-term borrowings "
          "and leases; within 10% or 1% of market cap). When Yahoo's revenue or net income matches none, growth is rebuilt from the filed annual figures (marked °); a cash or debt "
