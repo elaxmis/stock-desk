@@ -487,3 +487,63 @@ Live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG 
 - **Live + score ≥ 60: does not qualify.** CAGR/DD 0.12 vs 0.41 (first 7 years), -0.10 vs 0.35 (last 3 years); skips 129,425 signals.
 
 **Decision:** no threshold helps in both periods, so the score stays display-only (not a swing filter).
+
+## Daily breakout rule (13 Dec 2026)
+
+Manas's 'Breakout scanner prompt: final version' (60-session closing-high level set >= 5 sessions earlier, base <= 30% deep, volume >= 1.5x the 50-day average, close > 50-day > 200-day, close <= 5% above the level, 2 closes holding above level x 0.97, failure = a close > 3% below the level or 2 closes below it; GAP/big-candle breakouts not entered unless the GAP-retest variant). Entry at the next open after the 2nd confirming close. Same data, ECB conversion, costs, periods and fixed EUR 10,000 sizing as above (1% risk to the sizing stop, EUR 2,000 max, 5 positions, 70% invested, 5% open risk, 2 per sector); V1-V3 ignore the market light (it only tightens the V3 trail), V4 applies it. Candidates are taken by breakout volume multiple. Universe 'main' = point-in-time S&P 500 + today's Nasdaq-100; 'swing' adds the point-in-time S&P 400. No earnings block (not part of the rule). Backtest only: not in the dashboard, alerts, rules engine or portfolio.yml. Run with `python backtest/breakout.py` (writes results/breakout.json). Hit = a close >= +10% above entry while held.
+
+| period | variant | trades | hit +10% % | avg %/trade | CAGR % | max DD % | CAGR / DD | exits |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | V1: Manas exits: +10% target / failure / 30 days | 375 | 16.0 | -0.16 | 0.32 | -12.76 | 0.02 | fail 211, time (30 days) 99, target +10% 60, open at end 5 |
+| First 7 years | V1g: V1 + GAP breakouts entered on a retest | 386 | 16.1 | 0.03 | 0.84 | -18.34 | 0.05 | fail 217, time (30 days) 102, target +10% 62, open at end 5 |
+| First 7 years | V2: V1, A-grade only (volume >= 2x) | 218 | 17.9 | -0.21 | -0.09 | -15.05 | -0.01 | fail 126, time (30 days) 50, target +10% 39, open at end 3 |
+| First 7 years | V3: 1-3 month exits: 1x ATR below level (max -8%), trail 3x ATR (2x RED), 50-day exit, 63 days | 255 | 23.1 | 0.24 | 1.49 | -23.80 | 0.06 | trailing stop 167, stop 59, review (63 days) 15, close below 50-day 10, open at end 4 |
+| First 7 years | V1s: V1 on the swing universe (+ S&P 400) | 398 | 17.8 | 0.02 | 0.92 | -14.39 | 0.06 | fail 228, time (30 days) 94, target +10% 71, open at end 5 |
+| First 7 years | V3s: V3 on the swing universe (+ S&P 400) | 286 | 23.4 | 0.30 | 1.16 | -25.78 | 0.04 | trailing stop 183, stop 71, review (63 days) 16, close below 50-day 12, open at end 4 |
+| First 7 years | V4: V1 with market-light sizing (YELLOW/RED half size, RED cap 50%) | 389 | 15.9 | -0.11 | 0.13 | -10.80 | 0.01 | fail 221, time (30 days) 101, target +10% 62, open at end 5 |
+| First 7 years | SPY buy & hold (EUR) | – | – | – | 12.63 | -33.61 | 0.38 | – |
+| First 7 years | current live rules | – | – | – | – | – | 0.41 | – |
+| Last 3 years | V1: Manas exits: +10% target / failure / 30 days | 161 | 14.3 | 0.35 | 5.25 | -22.59 | 0.23 | fail 92, time (30 days) 42, target +10% 23, open at end 4 |
+| Last 3 years | V1g: V1 + GAP breakouts entered on a retest | 188 | 14.4 | -0.17 | -1.15 | -22.44 | -0.05 | fail 118, time (30 days) 40, target +10% 27, open at end 3 |
+| Last 3 years | V2: V1, A-grade only (volume >= 2x) | 96 | 15.6 | -0.03 | 0.19 | -17.52 | 0.01 | fail 61, time (30 days) 18, target +10% 15, open at end 2 |
+| Last 3 years | V3: 1-3 month exits: 1x ATR below level (max -8%), trail 3x ATR (2x RED), 50-day exit, 63 days | 124 | 21.8 | -0.36 | -2.49 | -23.09 | -0.11 | trailing stop 84, stop 31, close below 50-day 6, open at end 3 |
+| Last 3 years | V1s: V1 on the swing universe (+ S&P 400) | 191 | 13.6 | -0.33 | -2.19 | -24.51 | -0.09 | fail 115, time (30 days) 45, target +10% 26, open at end 5 |
+| Last 3 years | V3s: V3 on the swing universe (+ S&P 400) | 146 | 15.8 | -0.53 | -2.74 | -32.78 | -0.08 | trailing stop 94, stop 41, close below 50-day 5, open at end 4, review (63 days) 2 |
+| Last 3 years | V4: V1 with market-light sizing (YELLOW/RED half size, RED cap 50%) | 175 | 14.9 | 0.41 | 4.86 | -19.37 | 0.25 | fail 103, time (30 days) 41, target +10% 26, open at end 5 |
+| Last 3 years | SPY buy & hold (EUR) | – | – | – | 18.32 | -22.76 | 0.80 | – |
+| Last 3 years | current live rules | – | – | – | – | – | 0.35 | – |
+| Full 10 years | V1: Manas exits: +10% target / failure / 30 days | 536 | 16.0 | -0.02 | 1.38 | -22.92 | 0.06 | fail 306, time (30 days) 140, target +10% 86, open at end 4 |
+| Full 10 years | V1g: V1 + GAP breakouts entered on a retest | 568 | 16.0 | 0.07 | 0.89 | -18.34 | 0.05 | fail 332, time (30 days) 142, target +10% 91, open at end 3 |
+| Full 10 years | V2: V1, A-grade only (volume >= 2x) | 313 | 17.3 | -0.10 | 0.21 | -21.03 | 0.01 | fail 186, time (30 days) 71, target +10% 54, open at end 2 |
+| Full 10 years | V3: 1-3 month exits: 1x ATR below level (max -8%), trail 3x ATR (2x RED), 50-day exit, 63 days | 376 | 22.9 | 0.05 | 0.45 | -25.28 | 0.02 | trailing stop 250, stop 92, review (63 days) 16, close below 50-day 15, open at end 3 |
+| Full 10 years | V1s: V1 on the swing universe (+ S&P 400) | 574 | 16.6 | -0.05 | -0.01 | -23.23 | -0.00 | fail 332, time (30 days) 142, target +10% 95, open at end 5 |
+| Full 10 years | V3s: V3 on the swing universe (+ S&P 400) | 429 | 20.5 | -0.13 | -0.88 | -34.32 | -0.03 | trailing stop 280, stop 110, close below 50-day 18, review (63 days) 17, open at end 4 |
+| Full 10 years | V4: V1 with market-light sizing (YELLOW/RED half size, RED cap 50%) | 566 | 15.5 | -0.01 | 0.98 | -20.19 | 0.05 | fail 328, time (30 days) 145, target +10% 88, open at end 5 |
+| Full 10 years | SPY buy & hold (EUR) | – | – | – | 14.36 | -33.61 | 0.43 | – |
+| Full 10 years | current live rules | – | – | – | – | – | 0.25 | – |
+
+**Adoption gate** (first 7 years AND last 3 years): expectancy > 0 after costs; CAGR/DD above SPY's, or failing that above the live rules' (0.41 / 0.35); max DD under 15%; fewer than 30 trades in a period is only a hint.
+
+| variant | expectancy > 0 | CAGR/DD > SPY | CAGR/DD > live | >= 30 trades | max DD < 15% | verdict |
+|---|---|---|---|---|---|---|
+| V1 | no | no | no | yes | no | **fails** |
+| V1g | no | no | no | yes | no | **fails** |
+| V2 | no | no | no | yes | no | **fails** |
+| V3 | no | no | no | yes | no | **fails** |
+| V1s | no | no | no | yes | no | **fails** |
+| V3s | no | no | no | yes | no | **fails** |
+| V4 | no | no | no | yes | no | **fails** |
+
+Every confirmed signal (main universe) traded alone with Manas's exits, no position limits (USD return after costs; n, hit +10% %, avg % per trade):
+
+| period | entry next open | entry at confirmation close (Manas) | A-grade only, next open | GAP retest, next open |
+|---|---|---|---|---|
+| First 7 years | 930, 13.7%, -0.32% | 930, 14.0%, -0.33% | 291, 15.8%, -0.17% | 448, 14.1%, +0.23% |
+| Last 3 years | 396, 16.7%, -0.05% | 396, 17.4%, +0.02% | 126, 15.9%, -0.14% | 226, 19.5%, +0.40% |
+| Full 10 years | 1329, 14.6%, -0.22% | 1329, 15.0%, -0.21% | 419, 15.8%, -0.11% | 674, 16.0%, +0.30% |
+
+Manas's window (12 Jun - 2026-12-04, today's S&P 500 + Nasdaq-100, entry at the confirmation close, costs included): confirmed non-GAP 49, 22.4%, +1.08%; A-grade 12, 41.7%, +4.63%; GAP retest 23, 8.7%, -1.45% (his result, no costs, GAP breakouts included: 70 trades, 20.0% hit, +0.3% per trade; A-grade 24, 29.2%, +1.2%).
+
+**Cross-check (13 Dec 2026):** Manas's examples are detected on the same breakout days: HAS 15 Oct 2026 (level 96.17 on dividend-adjusted closes vs his 97.04, 1.52x volume), TRV 22 Jun 2026 (307.68 vs 310.02, 2.21x), ABNB 28 Jul 2026 (148.93, exact; no dividend), MPC 10 Aug 2026 (318.00; flagged GAP/big candle here). Hand checks against raw cached prices (plain loops, not this module) agree on level, level age, depth, volume multiple, 50/200-day, extension and confirmation: AAPL 1 May 2017 (level 33.40, 1.51x, big candle so GAP), JPM 15 Oct 2019 (99.17, 2.06x, entry 18 Oct open 99.78), COST 31 May 2023 (475.46, 1.85x, entry 5 Jun open 477.54).
+
+**Caveats:** survivorship: 308 past S&P 500/400 members have no free Yahoo history and the Nasdaq-100 part is today's members, which flatters every row; Yahoo closes are dividend-adjusted, so levels sit slightly below unadjusted ones (signals and returns are unaffected in practice); Yahoo volume is consolidated (Manas: about 2.4x IBKR's figure), so the 1M-share floor is looser than it looks; no earnings block; 7 variants on the same history, so the best row is partly luck.
