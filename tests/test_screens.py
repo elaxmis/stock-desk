@@ -63,3 +63,56 @@ def test_summary_shows_top5_and_buttons_for_both_markets():
     h=SV.summary({'US':big,'IN':None},{},False,{},tbl,{})
     assert 'T4' in h and 'T5' not in h and "t_mt" in h and 'No screen data yet' in h
     assert "ti_au" in SV.summary({'IN':big},{},False,{},tbl,{})
+
+
+# ---------------------------------------------------------------- Daily breakouts, 60-session base (RULES.md 11.3.1)
+def daily_frame(after=(), vol_brk=4e6):
+    """260 sessions: uptrend to 95, a 100 high 20 sessions before the end, pullback 96-98, then a 101 breakout on vol_brk and the closes in 'after'."""
+    c=list(np.linspace(40,95,240))+[100.0]+[96.0 if i%2 else 98.0 for i in range(19)]+[101.0]+list(after)
+    v=[2e6]*260+[vol_brk]+[2e6]*len(after)
+    idx=pd.bdate_range(end='2026-12-11',periods=len(c)); c=np.asarray(c,float)
+    return pd.DataFrame({'Open':np.r_[c[0],c[:-1]],'High':c,'Low':c,'Close':c,'Volume':np.asarray(v,float)},index=idx)
+
+def test_daily_confirmed_with_levels():
+    r=SC.daily(daily_frame(after=(101.5,102.0)))
+    assert r['confirmed'] and r['state']=='confirmed' and r['level']==100.0 and r['grade']=='A' and r['vol_x']==2.0
+    assert r['buy_max']==105.0 and r['fail_level']==97.0 and r['close']==102.0 and r['above_pct']==2.0 and r['sessions_ago']==2
+    assert r['pattern']=='re-breakout after pullback'      # the 100 level was a fresh high after the 40->95 advance
+
+def test_daily_first_breakout_from_flat_base():
+    c=[x+(2.9 if i%3==0 else 0.0) for i,x in enumerate(np.linspace(90,97,240))]+[100.0]+[96.0 if i%2 else 98.0 for i in range(19)]+[101.0,101.5,102.0]
+    c=list(np.linspace(60,95,100))+c                       # earlier uptrend so the 50-day is above the 200-day
+    idx=pd.bdate_range(end='2026-12-11',periods=len(c)); c=np.asarray(c,float); v=np.full(len(c),2e6); v[-3]=4e6
+    df=pd.DataFrame({'Open':np.r_[c[0],c[:-1]],'High':c,'Low':c,'Close':c,'Volume':v},index=idx)
+    r=SC.daily(df)
+    assert r is not None and r['pattern']=='first breakout from base'
+
+def test_tradingview_links():
+    assert SC.tv_url('BRK-B','US')=='https://www.tradingview.com/symbols/BRK.B/'
+    assert SC.tv_url('RELIANCE.NS','IN')=='https://www.tradingview.com/chart/?symbol=NSE:RELIANCE'
+
+def test_daily_pending_and_b_grade():
+    r=SC.daily(daily_frame(vol_brk=3.2e6))
+    assert not r['confirmed'] and r['state'].startswith('pending (0/2') and r['grade']=='B'
+
+def test_daily_drops_failed_and_old_breakouts():
+    assert SC.daily(daily_frame(after=(96.5,))) is None                 # a close more than 3% below the level
+    assert SC.daily(daily_frame(after=(99.5,99.0))) is None             # 2 closes in a row below the level
+    assert SC.daily(daily_frame(after=[101.5]*10)) is None              # breakout more than 10 sessions ago
+
+def test_daily_list_in_breakout_tab_guest_safe():
+    d=[{'ticker':'NVDA','date':'2026-12-09','level':1.0,'close':1.0,'above_pct':0.0,'vol_x':2.5,'grade':'A','gap':False,'confirmed':True,'state':'confirmed','buy_max':1.05,'fail_level':0.97},
+       {'ticker':'HAS','date':'2026-12-10','level':1.0,'close':1.0,'above_pct':0.0,'vol_x':1.6,'grade':'B','gap':True,'confirmed':False,'state':'pending (1/2 closes)','buy_max':1.05,'fail_level':0.97}]
+    S2=dict(S,daily=d,daily_found=2)
+    page="".join(h for _,_,h in SV.tabs(S2,A,'US',True,{'NVDA'},tbl))
+    assert 'tradingview.com/symbols/HAS/' in page and 'tradingview.com/symbols/KO/' in page
+    assert 'Daily breakouts (60-day base)' in page and SC.DAILY_NOTE in page and 'HAS' in page and 'NVDA' not in page and 'GAP: wait for retest' in page
+    assert [k for k,_,_ in SV.tabs(S2,A,'US',False,set(),tbl)]==['mt','au','bo']   # no new tab
+    assert 'Daily breakouts' in "".join(h for _,_,h in SV.tabs(S,A,'US',False,set(),tbl))   # older screens.json without the list still renders
+
+def test_daily_never_reaches_the_rules():
+    import pathlib
+    root=pathlib.Path(SC.__file__).parent
+    for f in ('rules.py','s2_analyze.py','gate.py','recovery.py'):
+        src=(root/f).read_text()
+        assert "'daily'" not in src and 'screens' not in src and 'breakout_rule' not in src, f

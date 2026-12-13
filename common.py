@@ -67,3 +67,5 @@ def replace_section(f,tag,md):
         j=old.find("\n## ",i+len(tag)); tail=old[j:] if j>=0 else ''
         new=old[:i].rstrip()+"\n\n"+md.strip()+"\n"+tail
     open(f,"w").write(new.lstrip())
+
+UNTESTED="<div class=pend><b>Untested, display only.</b> This tab has never been backtested: it is not a signal and the swing rules do not use it.</div>"   # review fix 5

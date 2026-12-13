@@ -30,7 +30,7 @@ def strong_banner(setups,light,guest,label=lambda t:t,red_text=None,link=None):
         s=r.get('sector'); return f" · <span title='{e(str(s))}'>{e(sector_code(s))}</span>" if s else ''
     def one(r):
         ag=r['agree'] if isinstance(r['agree'],str) else ', '.join(r['agree'])
-        base=f"<li>{'#'+str(r['rank'])+' ' if r.get('rank') else ''}<b>{link(r['ticker']) if link else e(label(r['ticker']))}</b>{sec(r)} · rule {e(str(r['rule']))} · entry ~{r['entry']} · stop {r['stop']} · {e(ag)}"+(f" · news {e(news_cell(r))}" if r.get('news_tag') else '')
+        base=f"<li>{'#'+str(r['rank'])+' ' if r.get('rank') else ''}<b>{link(r['ticker']) if link else e(label(r['ticker']))}</b>{sec(r)} · rule {e(str(r['rule']))} · entry ~{r['entry']} · stop {r['stop']} · {e(ag)}"+(f" · news {e(news_cell(r))}" if r.get('news_tag') else '')+(f" · <b>{e(r['red_label'])}</b>" if r.get('red_label') else '')
         if guest: return base+"</li>"
         return base+f" · <b>€{r['eur']:,} = {r['shares']:g} sh</b> · {e(r['status'])}</li>"
     head=(f"STRONG opportunity under a {e(light)} light" if light!='GREEN' else "STRONG opportunity")
