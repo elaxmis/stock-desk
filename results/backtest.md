@@ -599,3 +599,51 @@ Review doc fix 8 on the live rules (entry D, baseline exits, ranking order, repe
 | Full 10 years | 142,900 (58,029) | 29.5 (31.0) | 0.9 (0.8) | 52.6 (50.5) | 17.0 (17.7) |
 
 Caveats: tickers without SEC data (mostly delisted names missing from today's SEC ticker map) are never vetoed; the Yahoo stand-ins differ from the live scorecard (trailing not forward P/E, no analyst upside), so verdicts near a band edge can differ; going-concern and material-weakness flags are off in the live config and stay off; the survivorship caveats above apply; several variants on the same history, so the best row is partly luck.
+
+## Exit and stop fixes on the live rules (13 Dec 2026, re-run to the full review doc)
+
+Review doc fixes 9-11 on the live rules (entry D, baseline exits, ranking order, repeat filter, RED = STRONG setups only within the 50% cap, 3-decimal fractions), same engine, data, costs, ECB conversion, fixed EUR 10,000 sizing and periods as above. Fix 9: the stop as a resting order (the day's low touching it sells at the stop, or at the open if the stock gapped below it). Fix 10: time stop at 45 or 60 trading days (still only if up less than 5%); exit on a close below the 50-day once the stock has closed above it, with no time stop. Fix 11 (light-based part alone, as in the review doc): after the half is booked at +15%, trail the rest k x ATR(14) below the highest close, k = 2 under RED or with VIX over 25, else 3 (GREEN, and YELLOW, which the doc does not name), instead of 10%; also tested trailing from entry. The combination joins the fixes that beat the live rules on CAGR/DD in both periods (else the best of each group). Run with `python backtest/exit_fixes.py` (writes results/exit_fixes.json). Backtest only: the live rules and portfolio.yml are unchanged.
+
+| period | variant | CAGR % | max DD % | CAGR / DD | win % | expectancy %/trade | trades | exits |
+|---|---|---|---|---|---|---|---|---|
+| First 7 years | Live rules (time stop 30, close-based stop, 10% trail) | 4.70 | -11.34 | 0.41 | 47.3 | 1.13 | 317 | time stop 118, stop 95, trailing stop 72, break-even stop 27, open at end 5 |
+| First 7 years | Fix 9: intraday (GTC) stop | 1.01 | -16.36 | 0.06 | 41.6 | 0.07 | 363 | intraday stop 247, time stop 109, open at end 7 |
+| First 7 years | Fix 10: time stop 45 days | 3.21 | -13.55 | 0.24 | 44.6 | 1.13 | 280 | stop 100, trailing stop 77, time stop 57, break-even stop 40, open at end 6 |
+| First 7 years | Fix 10: time stop 60 days | 3.83 | -20.31 | 0.19 | 46.0 | 1.69 | 252 | stop 98, trailing stop 80, break-even stop 35, time stop 31, open at end 8 |
+| First 7 years | Fix 10: exit on a close below the 50-day, no time stop | 4.37 | -15.90 | 0.27 | 35.2 | 0.53 | 457 | close below 50-day 322, stop 50, trailing stop 48, break-even stop 31, open at end 6 |
+| First 7 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x after the half is booked | 3.89 | -14.84 | 0.26 | 44.9 | 0.61 | 350 | time stop 130, stop 109, trailing stop 73, break-even stop 33, open at end 5 |
+| First 7 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x from entry | -0.22 | -21.98 | -0.01 | 36.6 | -0.16 | 494 | stop 269, trailing stop 175, time stop 36, break-even stop 9, open at end 5 |
+| First 7 years | Combination: f9 + f10_50d + f11_book (best of each group; none or one beat live alone) | 4.40 | -14.27 | 0.31 | 35.3 | 0.48 | 501 | close below 50-day 288, intraday stop 208, open at end 5 |
+| First 7 years | SPY buy & hold (EUR) | 12.63 | -33.61 | 0.38 | – | – | – | – |
+| Last 3 years | Live rules (time stop 30, close-based stop, 10% trail) | 4.71 | -13.57 | 0.35 | 43.9 | 0.59 | 139 | time stop 50, stop 37, trailing stop 29, break-even stop 16, open at end 7 |
+| Last 3 years | Fix 9: intraday (GTC) stop | 4.68 | -20.14 | 0.23 | 40.9 | 0.62 | 149 | intraday stop 111, time stop 30, open at end 8 |
+| Last 3 years | Fix 10: time stop 45 days | 6.06 | -9.24 | 0.66 | 42.6 | 1.33 | 115 | stop 33, trailing stop 30, break-even stop 24, time stop 22, open at end 6 |
+| Last 3 years | Fix 10: time stop 60 days | 0.53 | -21.24 | 0.03 | 38.8 | 0.26 | 121 | stop 41, trailing stop 30, break-even stop 29, time stop 14, open at end 7 |
+| Last 3 years | Fix 10: exit on a close below the 50-day, no time stop | 5.37 | -15.95 | 0.34 | 33.9 | 0.59 | 189 | close below 50-day 117, trailing stop 25, stop 24, break-even stop 16, open at end 7 |
+| Last 3 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x after the half is booked | 0.07 | -21.62 | 0.00 | 38.3 | -0.19 | 162 | time stop 51, stop 50, trailing stop 32, break-even stop 20, open at end 9 |
+| Last 3 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x from entry | 2.80 | -15.60 | 0.18 | 39.9 | 0.04 | 213 | stop 95, trailing stop 85, break-even stop 12, time stop 12, open at end 9 |
+| Last 3 years | Combination: f9 + f10_50d + f11_book (best of each group; none or one beat live alone) | -0.64 | -25.82 | -0.02 | 32.3 | -0.21 | 229 | intraday stop 112, close below 50-day 107, open at end 8, trailing stop 2 |
+| Last 3 years | SPY buy & hold (EUR) | 18.32 | -22.76 | 0.80 | – | – | – | – |
+| Full 10 years | Live rules (time stop 30, close-based stop, 10% trail) | 3.88 | -15.33 | 0.25 | 44.4 | 0.95 | 453 | time stop 163, stop 139, trailing stop 99, break-even stop 45, open at end 7 |
+| Full 10 years | Fix 9: intraday (GTC) stop | 1.65 | -16.36 | 0.10 | 40.9 | 0.27 | 496 | intraday stop 348, time stop 140, open at end 8 |
+| Full 10 years | Fix 10: time stop 45 days | 3.28 | -13.55 | 0.24 | 44.9 | 1.21 | 394 | stop 135, trailing stop 110, time stop 80, break-even stop 62, open at end 7 |
+| Full 10 years | Fix 10: time stop 60 days | 2.68 | -20.31 | 0.13 | 43.9 | 1.28 | 353 | stop 137, trailing stop 109, break-even stop 57, time stop 43, open at end 7 |
+| Full 10 years | Fix 10: exit on a close below the 50-day, no time stop | 4.49 | -15.90 | 0.28 | 34.7 | 0.63 | 639 | close below 50-day 436, stop 73, trailing stop 73, break-even stop 50, open at end 7 |
+| Full 10 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x after the half is booked | 2.29 | -18.33 | 0.12 | 42.2 | 0.41 | 514 | time stop 186, stop 158, trailing stop 108, break-even stop 53, open at end 9 |
+| Full 10 years | Fix 11: ATR trail 2x (RED or VIX > 25) / 3x from entry | 0.59 | -21.98 | 0.03 | 37.7 | -0.12 | 708 | stop 363, trailing stop 264, time stop 50, break-even stop 22, open at end 9 |
+| Full 10 years | Combination: f9 + f10_50d + f11_book (best of each group; none or one beat live alone) | 2.20 | -22.48 | 0.10 | 34.1 | 0.17 | 728 | close below 50-day 396, intraday stop 322, open at end 8, trailing stop 2 |
+| Full 10 years | SPY buy & hold (EUR) | 14.36 | -33.61 | 0.43 | – | – | – | – |
+
+**Adoption gate** (first 7 years AND last 3 years): expectancy > 0 after costs; CAGR/DD above SPY's, or failing that above the live rules' (0.41 / 0.35 in this run), and then the dashboard must say it trails SPY; at least 30 trades; max DD under 15%; at least 3 actionable setups a week.
+
+| variant | expectancy > 0 | CAGR/DD > SPY | CAGR/DD > live | >= 30 trades | max DD < 15% | verdict |
+|---|---|---|---|---|---|---|
+| Fix 9: intraday (GTC) stop | yes | no | no | yes | no | **fails** |
+| Fix 10: time stop 45 days | yes | no | no | yes | yes | **fails** |
+| Fix 10: time stop 60 days | yes | no | no | yes | no | **fails** |
+| Fix 10: exit on a close below the 50-day, no time stop | yes | no | no | yes | no | **fails** |
+| Fix 11: ATR trail 2x (RED or VIX > 25) / 3x after the half is booked | no | no | no | yes | no | **fails** |
+| Fix 11: ATR trail 2x (RED or VIX > 25) / 3x from entry | no | no | no | yes | no | **fails** |
+| Combination: f9 + f10_50d + f11_book (best of each group; none or one beat live alone) | no | no | no | yes | no | **fails** |
+
+Caveats: daily bars only, so fix 9 assumes a stop that is touched fills exactly at the stop (no slippage beyond the cost assumption) and cannot tell whether the low came before a same-day high; the survivorship caveats above apply; 8 variants on the same history, so the best row is partly luck.
