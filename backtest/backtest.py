@@ -133,9 +133,11 @@ def day_cands(entry,t,rep,nh,order,npx=None):
     if not len(ix): return ix
     key=SCORE[t,ix] if order=='rank' else np.nan_to_num(A['factor'][t,ix],nan=-1)
     return ix[np.argsort(-key,kind='stable')][:40]
-def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,order='factor',npx=None):
+def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,order='factor',npx=None,upd=None,intraday=False):
     """red='slots': the old RED rule (2 dip trades, unrounded fractional shares). red='funds': RED invests up to 50% of
-    equity, STRONG setups first (entry rule + factor top 20% + rule A or RSI oversold + no earnings block), shares rounded down to 3 decimals."""
+    equity, STRONG setups first (entry rule + factor top 20% + rule A or RSI oversold + no earnings block), shares rounded down to 3 decimals.
+    upd / intraday (exit_fixes.py only; defaults = the live engine): upd replaces rules.update; intraday=True makes the stop a resting
+    order: the day's low touching it sells at the stop, or at the open if the stock opened below it."""
     cfg=RL.Cfg(entry=entry,exit_style=style,breakeven_pct=be,time_stop_days=tstop,red_mode={'slots':'slots','funds':'funds','funds_strong':'strong'}[red],**SIMKW)
     q=10**cfg.share_decimals if red!='slots' else None   # red='funds_strong' = the live 'strong' mode: RED allows STRONG setups only
     i0=dates.get_loc(PERIODS[period][0]); i1=dates.get_loc(PERIODS[period][1])
@@ -163,6 +165,13 @@ def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,or
             st=RL.entry_stop(px_,a_,cfg)
             pos[j]={'sh':sh,'sh0':sh,'cost':eur,'proceeds':0.0,'i':t,'rank':RANK.get(j),'P':RL.Position(entry=px_,init_stop=st,stop=st,high=px_),'sec':SEC[j],'stale':0}
         buys=[]; RANK={}
+        if intraday:
+            for j in list(pos):
+                p=pos[j]; st=p['P'].stop; lo_=LA[t,j]
+                if not (np.isfinite(lo_) and 0<lo_<=st): continue   # 0/negative = bad print
+                px_=min(OP[t,j],st) if np.isfinite(OP[t,j]) else st
+                eur=p['sh']*px_*(1-COST)/f*(1-FXC); cash+=eur; p['proceeds']+=eur
+                trades.append({'ticker':tick[j],'rank':p.get('rank'),'entry_date':str(dates[p['i']].date()),'exit_date':str(dates[t].date()),'days':t-p['i'],'ret':p['proceeds']/p['cost']-1,'pnl':p['proceeds']-p['cost'],'why':'intraday stop'}); del pos[j]
         # 2. value at the close
         val=cash; hold=[]
         for j,p in pos.items():
@@ -179,7 +188,7 @@ def sim(entry,style,be,tstop,period,keep=False,red='slots',rep=False,nh=False,or
             if not np.isfinite(c):
                 if p['stale']>5: sells.append((j,p['P'].left,'no price data'))
                 continue
-            acts=RL.update(p['P'],c,A['atr'][t,j],A['rsi14'][t,j],A['s20'][t,j],A['s50'][t,j],lt,VIX[t],earn_soon[t,j],cfg)
+            acts=(upd or RL.update)(p['P'],c,A['atr'][t,j],A['rsi14'][t,j],A['s20'][t,j],A['s50'][t,j],lt,VIX[t],earn_soon[t,j],cfg)
             for frac,why in acts: sells.append((j,frac,why))
         # 4. new entries decided on today's close
         if lt=='RED' and not dip and red=='slots': continue
