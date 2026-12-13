@@ -55,6 +55,8 @@ class Cfg:
     news_proxy_vol_mult: float=3.0 #   or closed down on volume > 3x its 50-day average
     news_proxy_days: int=5
     trend_max_below_high_pct: float|None=35.0   # trend filter: close within this % of the 52-week closing high; None = condition off
+    chase_max_pct: float=2.0       # DISPLAY ONLY (review fix 4): "don't chase above" = entry + 2% (orders go in at the next open)
+    red_actionable_top: int=3      # DISPLAY ONLY (review fix 6): under RED only the top 3 OK setups are labelled actionable, the rest "watch"
     @staticmethod
     def from_yaml(P):
         a=P.get('account',{}); r=P.get('swing_rules',{})
@@ -66,7 +68,8 @@ class Cfg:
             v=r['trend_max_below_high_pct']; c.trend_max_below_high_pct=None if v is None or str(v).strip().lower() in ('null','none','off','') else float(v)
         for k in ('sector_cap','entry','dip_entry','exit_style','breakeven_pct','time_stop_days','time_stop_min_gain_pct','atr_stop_mult','max_stop_pct','tight_k','earnings_block_tdays','min_price','min_dollar_volume','red_mode','red_invested_pct','share_decimals',
                   'repeat_filter','repeat_min_worked','repeat_lookback','repeat_gap','repeat_target_pct','near_high_exclude','near_high_pct',
-                  'news_filter','news_lookback_tdays','news_penalty','news_bonus','news_check_top','news_proxy_filter','news_proxy_gap_pct','news_proxy_vol_mult','news_proxy_days'):
+                  'news_filter','news_lookback_tdays','news_penalty','news_bonus','news_check_top','news_proxy_filter','news_proxy_gap_pct','news_proxy_vol_mult','news_proxy_days',
+                  'chase_max_pct','red_actionable_top'):
             if k not in r: continue
             v=r[k]; t=type(getattr(c,k))
             if t is bool and isinstance(v,str): v=v.strip().lower() in ('1','true','yes','on')
@@ -373,6 +376,64 @@ def next_profit_level(p,cfg):
     for lvl,frac,name in profit_levels(p,cfg):
         if name not in p.booked: return {'price':round(lvl,2),'sell_fraction':round(frac,3),'name':name}
     return None
+
+# ---------------------------------------------------------------- display helpers (review fixes 1, 2, 4, 6): text only, never change a trade
+def be_pct(cfg):
+    """The break-even trigger the exit engine really uses (baseline: fixed +7%)."""
+    return BASE_BE_PCT if cfg.exit_style=='baseline' else cfg.breakeven_pct
+
+def chase_limit(entry,cfg):
+    """Review fix 4: highest next-day open worth buying at (signal-day close + chase_max_pct)."""
+    return round(entry*(1+cfg.chase_max_pct/100),2)
+
+def exit_plan(entry,stop,cfg,p=None,trail=None,exit_due=None):
+    """Review fix 1: stop, break-even trigger, half-sell level, current trail and the next action for a new setup (p None)
+    or a held position (p = its replayed Position, trail = trail_level now). exit_due: the reason when an exit fired."""
+    bp=be_pct(cfg); be=entry*(1+bp/100)
+    pos=p or Position(entry=entry,init_stop=stop,stop=stop,high=entry)
+    lv=profit_levels(pos,cfg); half=lv[0] if lv else None
+    be_done=bool(p is not None and p.stop>=p.entry); booked=bool(p is not None and half and half[2] in p.booked)
+    cur=float(p.stop) if p is not None else float(stop)
+    if trail: trail_txt=f"{trail:.2f}"+(f" ({BASE_TRAIL_PCT:g}% below the highest close {p.high:.2f})" if cfg.exit_style=='baseline' and p is not None else '')
+    elif cfg.exit_style=='baseline': trail_txt=f"not active until the half sale, then {BASE_TRAIL_PCT:g}% below the highest close"
+    else: trail_txt='n/a'
+    if exit_due: nxt=f"Sell at the next open: {exit_due}"
+    elif p is None: nxt=f"Buy at the next open only between the stop {stop:.2f} and {chase_limit(entry,cfg):.2f}; then exit on a close at or below {stop:.2f}"
+    elif not be_done: nxt=f"Hold; stop to break-even {entry:.2f} after a close at or above {be:.2f}"
+    elif half and not booked: nxt=f"Hold; sell {half[1]*100:.0f}% on a close at or above {half[0]:.2f}"
+    elif trail: nxt=f"Hold the rest; exit on a close at or below the trail {trail:.2f}"
+    else: nxt=f"Hold; exit on a close at or below {cur:.2f}"
+    return {'stop':round(cur,2),'breakeven_pct':bp,'breakeven_trigger':round(be,2),'breakeven_done':be_done,
+            'half_name':half[2] if half else None,'half_fraction':round(half[1],3) if half else None,'half_sell':round(half[0],2) if half else None,'half_done':booked,
+            'trail':round(trail,2) if trail else None,'trail_text':trail_txt,'next_action':nxt}
+
+def plan_text(pl):
+    """One line for the card and the ntfy alerts."""
+    be=f"break-even at +{pl['breakeven_pct']:g}% {pl['breakeven_trigger']:.2f}"+(' (done)' if pl['breakeven_done'] else '')
+    hs=(f"sell {pl['half_fraction']*100:.0f}% at {pl['half_name']} {pl['half_sell']:.2f}"+(' (done)' if pl['half_done'] else '')) if pl.get('half_sell') else 'no fixed profit level'
+    return f"stop {pl['stop']:.2f} · {be} · {hs} · trail {pl['trail_text']} · next: {pl['next_action']}"
+
+def last_two(s,nd=1):
+    """Review fix 2: 'today x, yesterday y' from an indicator series (n/a where missing)."""
+    v=[None if x is None or not np.isfinite(x) else round(float(x),nd) for x in list(s.iloc[-2:])] if s is not None and len(s)>=2 else [None,None]
+    f=lambda x:'n/a' if x is None else f"{x:g}"
+    return f"today {f(v[-1])}, yesterday {f(v[0])}"
+
+CAP_BLOCKS=('invested cap','open-risk cap','position limit','sector cap')
+def red_actionable(rows,light,cfg,eligible=('OK','PENDING close')):
+    """Review fix 6, DISPLAY ONLY: under RED, label the first red_actionable_top eligible setups (best first, at most
+    sector_cap per sector among them) 'actionable'; every other eligible setup, and every setup blocked only by a fund cap
+    (invested, open-risk, position or sector cap), 'watch'. Statuses, sizes and alerts are untouched."""
+    if light!='RED': return {}
+    out={}; n=0; secs={}
+    for r in rows:
+        st=r.get('status') or ''
+        if st in eligible:
+            sc=r.get('sector')
+            if n<cfg.red_actionable_top and secs.get(sc,0)<cfg.sector_cap: out[r['ticker']]='actionable'; n+=1; secs[sc]=secs.get(sc,0)+1
+            else: out[r['ticker']]='watch'
+        elif st.startswith('BLOCKED:') and any(k in st for k in CAP_BLOCKS): out[r['ticker']]='watch'
+    return out
 
 def replay(closes,atrs,rsis,s20s,s50s,lights,vixs,earns,entry,cfg,init_atr=None,keep_after_exit=False):
     """Replay a live holding from its purchase day (index 0, bought during that session) through every close since.
