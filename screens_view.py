@@ -3,6 +3,7 @@ Pure rendering: s3_dashboard.py passes the data (data/screens.json, data/analyst
 Guest page: held names are removed and the ranks renumbered (no gaps that would hint at a holding). Display only, no orders."""
 import html
 import analysts as AN
+from common import UNTESTED
 import screens as SC
 e=html.escape
 def big(v,cur=None):
@@ -50,7 +51,7 @@ def summary(SS,A,guest,held_by_mkt,table,disp_by_mkt):
     return out
 def tabs(S,A,market,guest,held,table,disp=lambda t:t,id_prefix=''):
     """[(key, label, html)] for one market. S: screens.json[market] (None = not built yet); held: stored tickers to hide on the guest page."""
-    if not S: return [(id_prefix+k,n,"<p class=note>No screen data yet. The next run fills this tab.</p>") for k,n in (('mt','Most traded'),('au','Analyst upside'),('bo','Breakout watch'))]
+    if not S: return [(id_prefix+k,n,(UNTESTED if k=='au' else '')+"<p class=note>No screen data yet. The next run fills this tab.</p>") for k,n in (('mt','Most traded'),('au','Analyst upside'),('bo','Breakout watch'))]
     cur='INR' if market=='IN' else 'USD'; px='₹' if cur=='INR' else '$'
     uni=('S&P 500 + Nasdaq-100' if market=='US' else 'Nifty 500')+f" ({S['n']} names)"
     nm=[] if market=='US' else ['name']; nh=[] if market=='US' else ['company']
@@ -64,7 +65,7 @@ def tabs(S,A,market,guest,held,table,disp=lambda t:t,id_prefix=''):
     # 2. Analyst upside
     cov=sum(1 for r in S['traded'] if (A or {}).get(r['ticker']) and A[r['ticker']].get('target'))
     ur=[show(r) for r in RW['au']]
-    au=(f"<h2>Analyst upside: {e(uni)}</h2><div class=note>Ranked by % upside from the last close to the Yahoo mean analyst price target, best first. "
+    au=UNTESTED+(f"<h2>Analyst upside: {e(uni)}</h2><div class=note>Ranked by % upside from the last close to the Yahoo mean analyst price target, best first. "
         f"Only names with at least {SC.MIN_ANALYSTS} analysts (so one-analyst outliers do not top the list): {len(ur)} names; {cov} of {S['n']} have a Yahoo target today. "
         f"Targets are opinions, often stale after big moves. {e(AN.NOTE)}</div>"
         +table(ur,['rank','ticker']+nm+['sector','upside_pct','analysts','close'],['#','ticker']+nh+['sector','upside to mean target %','analysts','price '+px],market=market,minf=('upside_pct','min upside %')))

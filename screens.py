@@ -33,6 +33,10 @@ BO=_load_breakout_rule()
 def us_universe(root=ROOT):
     u=pd.read_csv(f"{root}/data/universe.csv"); u=u[u.Index.astype(str).str.contains('SP500|NDX')]
     return u.drop_duplicates('Symbol')[['Symbol','Name','Sector']].fillna('').to_dict('records')
+def swing_us_universe(root=ROOT):
+    """The whole US swing universe (S&P 500 + Nasdaq-100 + S&P 400 index members; portfolio-only names excluded), for the Fundamentals scorecard (review fix 7)."""
+    u=pd.read_csv(f"{root}/data/universe.csv"); u=u[u.Index.astype(str).str.contains('SP500|NDX|SP400')]
+    return u.drop_duplicates('Symbol')[['Symbol','Name','Sector']].fillna('').to_dict('records')
 def in_universe(root=ROOT):
     u=pd.read_csv(f"{root}/data/in/universe.csv"); u=u[u.Index.astype(str)!='Portfolio']
     return u.drop_duplicates('Symbol')[['Symbol','Name','Sector']].fillna('').to_dict('records')

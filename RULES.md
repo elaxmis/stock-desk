@@ -220,6 +220,9 @@ The adaptive ATR trail (k = 3/2.5/2 by light, 1.5 when stretched, near earnings 
 at -8%, 1/3 + 1/3 scale-outs, close below the 50-day) is fully coded and tested. It lost to these exits in the test, so it
 is off. Switch with `swing_rules.exit_style` (`thirds`, `half15`, `trail`) in `portfolio.yml` if a later test favours it.
 
+### 6.1 Order plan on every setup and holding (display only, review fixes 1-6, 13 Dec 2026)
+Every setup card and holding shows the stop, the break-even trigger (+7%), the half-sell level (+15%), the current trail level (baseline: not active until the half sale, then 10% below the highest close) and the next action; the ntfy alerts carry the same line. Setups also show "don't chase above" = entry + `swing_rules.chase_max_pct` (2%) and "skip if it opens below the stop", the actual RSI(2)/RSI(14) today and yesterday, and a flag when the mean analyst target is below the first profit. Under RED only the top 3 (`swing_rules.red_actionable_top`) OK setups (at most sector_cap per sector) are labelled actionable; other OK setups and setups blocked only by a fund cap are labelled watch. Recovery and Analyst upside carry an "untested, display only" banner. None of this changes which trades the rules take, sizing or when alerts fire. No "place a GTC stop" line: the intraday stop (fix 9) failed its backtest.
+
 ## 7. Records
 
 - `trades.yml`: closed trades in EUR, the mistakes log, and loss carry-forward. The owner dashboard shows this year's
@@ -339,7 +342,7 @@ A global tab (the same view under US and India, owner and guest), refreshed ever
 
 ## 13. Dividends tab (display only; `dividends.py`, `dividends_view.py`)
 
-Per market (US = S&P 500 + Nasdaq-100, India = Nifty 500), owner and guest (held names removed). Free sources: Yahoo via yfinance (info, dividend history, quarterly cash flow, share counts); NSE corporate actions for India buyback offers.
+Per market (US = the whole swing universe: S&P 500 + Nasdaq-100 + S&P 400, since review fix 7 on 13 Dec 2026, India = Nifty 500), owner and guest (held names removed). Free sources: Yahoo via yfinance (info, dividend history, quarterly cash flow, share counts); NSE corporate actions for India buyback offers.
 - **Cadence:** weekly. Each name is refetched when its data is 7 days old, at most 200 names per run (stalest first; retries with backoff, and a mostly rate-limited pass stops early), so most runs skip it. India buyback offers: daily.
 - **Dividends:** every payer, ranked by forward yield (annual dividend rate ÷ price). Payout ratio, growth years (consecutive calendar years with a higher median payment, so timing shifts and specials do not count), 5-year growth %/yr, last and next ex-dividend date, next earnings, trailing P/E, net cash (cash − total debt).
 - **Possible yield trap:** yield over 10%, payout over 100%, or a cut in the last 2 years (`dividends.cut_in`). Dividend years run back from the latest ex-date (365 days, 60 days' slack), never calendar years, so interim + final timing and a partial current year do not count. Same-day payments are added; one-offs are left out (a payment over 4x the median of the others within 2 years, or over 1.25x both same-season neighbours a year before and after, cut back to the larger). Cut = the year's total under 85% of the year before AND the same-season payments paired one-to-one (300-430 days apart) under 85% of their pairs; latest year vs the one before, and that one vs the year before it if it ended in the last 2 years. Unpaired payments (extras, gaps in Yahoo's history) are ignored. Also a cut: no payment for 15 months after paying in the 2 years before. Yahoo's dividend history is split- and bonus-adjusted.

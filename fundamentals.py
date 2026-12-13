@@ -1,5 +1,5 @@
 """Fundamentals tab and score (RULES.md 16). Display only: never used by the live rules, the ranking or alerts.
-Universe: S&P 500 + Nasdaq-100 (screens.us_universe) and Nifty 500 (screens.in_universe).
+Universe: the whole US swing universe, S&P 500 + Nasdaq-100 + S&P 400 (screens.swing_us_universe; review fix 7), and Nifty 500 (screens.in_universe).
 Primary source: Yahoo Finance via yfinance (free): Ticker.info (forward P/E, PEG, cash, debt, D/E, margins, ROE, FCF, market cap,
 beta, insider/promoter %) and Ticker.income_stmt (annual revenue and net income for YoY and 3-year CAGR).
 Second source, US: SEC EDGAR companyfacts (edgar_facts.py) for annual revenue and net income, cash and debt. A value that disagrees
@@ -11,6 +11,7 @@ import datetime as dt, json, math, os, time
 from concurrent.futures import ThreadPoolExecutor
 ROOT=os.path.dirname(os.path.abspath(__file__)); D=f"{ROOT}/data"; OUT=f"{D}/fundamentals.json"; EDGAR_DIR=f"{D}/edgar"
 REFRESH_DAYS=7; EARN_LAG_DAYS=2; STALE_DAYS=21; BUDGET=int(os.environ.get('FUND_BUDGET','260')); EDGAR_BUDGET=int(os.environ.get('FUND_EDGAR_BUDGET','300')); WORKERS=3
+CHUNK=60; PAUSE=2; BACKOFF=(20,60)   # Yahoo politeness as in analysts.py: chunks with a pause, failed names retried after a backoff
 WEIGHTS={'growth':35,'valuation':25,'balance':20,'quality':10,'sentiment':10}
 # score components: (field, +1 higher is better / -1 lower is better)
 COMP={'growth':[('rev_yoy',1),('ni_yoy',1),('rev_cagr3',1),('ni_cagr3',1)],'valuation':[('fpe',-1),('peg',-1)],
@@ -184,35 +185,55 @@ def fetch_one(t):
           'totalDebt','freeCashflow','marketCap','beta','heldPercentInsiders','financialCurrency','currency','earningsTimestamp','shortName')}
     return keep,ann
 
-def run(log=print,now=None,fetch=fetch_one,edgar=None):
+def fetch_all(todo,fetch,log=print,sleep=time.sleep):
+    """{ticker: result} for the names that answered; chunked with a pause, failures (rate limits) retried after BACKOFF. Returns (got, failed)."""
+    def one(t):
+        try: return t,fetch(t),None
+        except Exception as ex: return t,None,type(ex).__name__
+    got={}; left=list(todo)
+    for k in range(len(BACKOFF)+1):
+        if not left: break
+        res=[]
+        with ThreadPoolExecutor(WORKERS) as ex:
+            for i in range(0,len(left),CHUNK):
+                if i: sleep(PAUSE)
+                res+=list(ex.map(one,left[i:i+CHUNK]))
+        got.update({t:r for t,r,_ in res if r is not None}); err=[(t,e) for t,r,e in res if r is None]
+        left=[t for t,_ in err]
+        if not left or len(left)<max(3,0.05*len(todo)): break   # a few dead tickers are not a rate limit: no backoff, retried next run
+        if k<len(BACKOFF): log(f"fundamentals: {len(left)} Yahoo fetches failed ({err[0][1]}), retry after {BACKOFF[k]}s"); sleep(BACKOFF[k])
+    return got,left
+
+def run(log=print,now=None,fetch=fetch_one,edgar=None,sleep=time.sleep):
     import screens as SC, analysts as AN
     now=now or dt.datetime.now(dt.timezone.utc)
     try: old=json.load(open(OUT))
     except Exception: old={}
     cache=old.get('cache',{})
-    U={'US':[u['Symbol'] for u in SC.us_universe()],'IN':[u['Symbol'] for u in SC.in_universe()]}
-    names={u['Symbol']:(u.get('Name'),u.get('Sector')) for u in SC.us_universe()+SC.in_universe()}
+    USU=SC.swing_us_universe(); INU=SC.in_universe()   # US: the whole swing universe incl. the S&P 400 (review fix 7)
+    U={'US':[u['Symbol'] for u in USU],'IN':[u['Symbol'] for u in INU]}
+    names={u['Symbol']:(u.get('Name'),u.get('Sector')) for u in USU+INU}
     allt=U['US']+U['IN']
     def due2(t):   # India names without statements for the scorecard yet come right after new names / fresh earnings
         p=due(cache.get(t),now)
         return 1.5 if p is None and t in U['IN'] and 'st' not in (cache.get(t) or {'st':1}) else p
     pri=sorted((p,t) for t in allt for p in [due2(t)] if p is not None)
-    todo=[t for _,t in pri[:BUDGET]]; fails=0
-    def one(t):
-        try: return t,fetch(t),None
-        except Exception as ex: return t,None,type(ex).__name__
-    with ThreadPoolExecutor(WORKERS) as ex:
-        for t,r,err in ex.map(one,todo):
-            if r is None: fails+=1; continue
+    todo=[t for _,t in pri[:BUDGET]]; T0=time.time(); tm={}   # step timings for the run log (runtime watch, review fix 7)
+    got,failed=fetch_all(todo,fetch,log,sleep); fails=len(failed)
+    for t in todo:
+            r=got.get(t)
+            if r is None: continue
             info,ann=r; c=cache.get(t,{}); st=ann.pop('st',None)
             c.update({'at':now.isoformat(),'info':info,'ann':ann,'earn_ts':fnum(info.get('earningsTimestamp'))}); cache[t]=c
             if st is not None: c['st']=st
+    tm['yahoo']=time.time()-T0
     # SEC EDGAR for the US names (weekly per name, limited per run); failures leave the SEC check empty
     if edgar is None:
         import edgar_facts as E
         try: facts=E.fetch_compact(U['US'],EDGAR_DIR,max_age_days=REFRESH_DAYS,log=log,budget=EDGAR_BUDGET)
         except Exception as ex: log(f"fundamentals: SEC EDGAR unavailable ({type(ex).__name__})"); facts={}
     else: facts=edgar
+    tm['sec_facts']=time.time()-T0-sum(tm.values())
     # scorecard inputs (RULES.md 16): SEC governance events + full-text phrases (US), NSE pledge (India)
     import scorecard as SCD
     ev={}; ft=None; pledge={}
@@ -228,10 +249,12 @@ def run(log=print,now=None,fetch=fetch_one,edgar=None):
                 else: ft=old_ft.get('hits')
             ft={k:{int(c):v for c,v in d.items()} for k,d in (ft or {}).items()}; cikof=ciks
         except Exception as ex: log(f"fundamentals: SEC events unavailable ({type(ex).__name__})"); cikof={}
+        tm['sec_events']=time.time()-T0-sum(tm.values())
         try:
             import nse_holding as NH; pledge=NH.fetch(U['IN'],cache,now,log=log)
         except Exception as ex: log(f"fundamentals: NSE pledge unavailable ({type(ex).__name__})")
     else: cikof={}
+    tm['nse']=time.time()-T0-sum(tm.values()) if edgar is None else 0.0
     A=AN.load(); items={}; nheld=0; nchk=0
     for mk,lst in U.items():
         rows=[]
@@ -271,7 +294,9 @@ def run(log=print,now=None,fetch=fetch_one,edgar=None):
     json.dump({'source':SOURCE,'updated':now.isoformat(timespec='minutes'),'updated_utc':now.strftime('%Y-%m-%d %H:%M UTC'),'items':items,'cache':cache,
                'counts':{mk:sum(1 for r in items.values() if r['market']==mk) for mk in U},'universe':{mk:len(v) for mk,v in U.items()}},open(OUT,'w'),default=str)
     log(f"fundamentals: refreshed {len(todo)-fails}/{len(todo)} (due {len(pri)}), shown US {sum(r['market']=='US' for r in items.values())}/{len(U['US'])}, "
-        f"India {sum(r['market']=='IN' for r in items.values())}/{len(U['IN'])}; SEC-checked {nchk}, held back {nheld}")
+        f"India {sum(r['market']=='IN' for r in items.values())}/{len(U['IN'])}; SEC-checked {nchk}, held back {nheld}; "
+        f"US verdicts {sum(1 for r in items.values() if r['market']=='US' and (r.get('sc') or {}).get('verdict') not in (None,'Incomplete'))}; "
+        +"time "+", ".join(f"{k} {v:.0f}s" for k,v in {**tm,'score':time.time()-T0-sum(tm.values())}.items()))
 def load(root=ROOT):
     try: return json.load(open(f"{root}/data/fundamentals.json"))
     except Exception: return {}
