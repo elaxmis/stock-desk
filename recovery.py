@@ -7,7 +7,7 @@ Fundamentals are cached weekly in data/recovery_fund.json (data/ is in the Actio
 fails its criterion: nothing is guessed. Run after s2_analyze.py: writes data/recovery.json for s3_dashboard.py."""
 import json, os, re, time, datetime as dt, html
 import numpy as np
-from common import tlink, sector_code, sector_legend
+from common import tlink, sector_code, sector_legend, UNTESTED
 import analysts as AN
 
 CRITERIA=('below_high','trend_up','news','pe','results','cash','growth')
@@ -224,6 +224,9 @@ def cells(r,cur='USD'):
             'news_txt':r['news'].get('tag','unchecked')+(f": {r['news']['reason']}" if r['news'].get('reason') else ''),
             'score':f"{r['passed']}/7",'failed_txt':'; '.join(f"{LABEL[k]}: {v['why']}" for k,v in r['checks'].items() if not v['ok']) or '–'}
 def render(rec,guest,held,safe_text=lambda s:s,an=None):
+    """The Recovery tab, under the review fix 5 banner (untested, display only)."""
+    return UNTESTED+_render(rec,guest,held,safe_text,an)
+def _render(rec,guest,held,safe_text=lambda s:s,an=None):
     """HTML for the Recovery tab. guest: held tickers removed and headlines naming a holding hidden (leak guard)."""
     e=html.escape
     if not rec: return "<h2>Recovery watch</h2><p class=note>No recovery data this run.</p>"

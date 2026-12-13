@@ -197,6 +197,8 @@ for h in SW:
       'high_since_buy':round(p.high,2),'next_profit':nxt,'target':nxt['price'] if nxt else None,'to_target_pct':round((nxt['price']/c_now-1)*100,1) if nxt else None,
       'days_held':days,'time_stop_day':CFG.time_stop_days,'time_stop_due':bool(ts_due),'stop_mode':f"{'initial' if p.stop==p.init_stop else ('break-even' if p.stop==p.entry else 'trailing')} stop"+(f"; trail = high {p.high:.2f} - {k} x ATR" if CFG.exit_style!='baseline' else (f"; trail 10% below high {p.high:.2f}" if p.booked else '')),
       'status':status,'events':events,'fx_note':fxnote,'earnings':earn(s)[0],'earn_tdays':earn(s)[1],'history_days':int(X['C'].notna().sum()),'pending':not FINAL}
+    hv[s]['plan']=RL.exit_plan(cu,p.init_stop,CFG,p=p,trail=trail,exit_due=exits[-1]['why'] if exits and exits[-1]['date']==R['data_date'] else None)   # review fix 1 (display)
+    hv[s].update(be_trigger=hv[s]['plan']['breakeven_trigger'],half_sell=hv[s]['plan']['half_sell'],next_action=hv[s]['plan']['next_action'])
     swing_caps.append({'ticker':s,'sector':sector.get(s,'n/a'),'value_eur':val_usd*U2E,'risk_eur':max(0.0,cu-p.stop)*sh*U2E})
 lv={}
 for h in LT:
@@ -305,12 +307,14 @@ for c_ in cands:
       'repeats':f"{REP[s]['repeat_worked']}/{REP[s]['repeat_total']}"+(': '+', '.join(REP[s]['repeat_dates']) if REP[s]['repeat_dates'] else ''),
       'near_high':REP[s]['near_high'],'news_proxy':REP[s]['news_proxy'],'news_tag':NEWS.get(s,{}).get('tag','unchecked'),'news_reason':NEWS.get(s,{}).get('reason'),
       'news_headline':NEWS.get(s,{}).get('headline'),'news_url':NEWS.get(s,{}).get('url'),'news_source':NEWS.get(s,{}).get('source'),'news_published':NEWS.get(s,{}).get('published')})
+RTAG=RL.red_actionable(rows,light,CFG)   # review fix 6: display label only, statuses and sizes unchanged
+for r_ in rows: r_.update(plan=RL.exit_plan(r_['entry'],r_['stop'],CFG),chase_max=RL.chase_limit(r_['entry'],CFG),red_tag=RTAG.get(r_['ticker']))   # review fixes 1 and 4
 R['setups']=rows
 R['sizing']={'account_eur':ACCT,'risk_per_trade_eur':round(CFG.risk_pct/100*ACCT),'max_position_eur':round(CFG.max_position_pct/100*ACCT),'max_invested_eur':round(CFG.max_invested_pct/100*ACCT),
   'max_open_risk_eur':round(CFG.max_open_risk_pct/100*ACCT),'light_multiplier':RL.LIGHT_SIZE[light],'max_positions':RL.max_positions(light,CFG),
   'invest_cap_pct':RL.invest_cap_pct(light,CFG),'invest_cap_eur':round(RL.invest_cap_pct(light,CFG)/100*ACCT),'red_invested_pct':CFG.red_invested_pct,'red_mode':CFG.red_mode,'red_rule_text':RL.red_rule_text(CFG),'share_decimals':CFG.share_decimals,
   'strong':[r['ticker'] for r in rows if r['flag']],'entry_rule':E_LIVE,'dip_rule':E_DIP,
-  'exit_style':CFG.exit_style,'breakeven_pct':CFG.breakeven_pct,'time_stop_days':CFG.time_stop_days,'exits_text':RL.describe_exits(CFG)}
+  'exit_style':CFG.exit_style,'breakeven_pct':CFG.breakeven_pct,'chase_max_pct':CFG.chase_max_pct,'red_actionable_top':CFG.red_actionable_top,'time_stop_days':CFG.time_stop_days,'exits_text':RL.describe_exits(CFG)}
 # ---- sectors: heat map and top names per sector (all 11)
 lq=tab[tab.liquid].copy(); cc_=I['C'][lq.index]
 lq['w1']=(cc_.iloc[-1]/cc_.iloc[-6]-1)*100; lq['m1']=(cc_.iloc[-1]/cc_.iloc[-22]-1)*100; lq['above50']=lq.close>lq.sma50
@@ -361,15 +365,18 @@ def add(key,msg,prio,once='day'):
     if once=='ever' and key in sent: return
     al.append({'key':key,'msg':msg,'priority':prio}); sent[key]=today
 pl=st0.get('light')
+hp=lambda h:(' · '+RL.plan_text(h['plan'])) if h.get('plan') else ''   # review fix 1: same lines in the ntfy alerts
+def setup_tail(r):   # setup alert tail: the plan line (incl. the don't-chase level) and the RED display label
+    return (' · '+RL.plan_text(r['plan']) if r.get('plan') else '')+({'actionable':' · RED: actionable (top %d)'%CFG.red_actionable_top,'watch':' · RED: watch only (not in the top %d)'%CFG.red_actionable_top}.get(r.get('red_tag'),''))
 if FINAL and pl and pl!=light and light in ('RED','GREEN'): add(f'light:{light}',f'Traffic light {pl} -> {light}','high')
 for s,h in hv.items():
     for e in h.get('events',[]):
         if e['date']!=today: continue
         if e['why'].startswith('book'):
-            if FINAL: add(f"book:{s}:{e['why']}",f"{label(s)} {e['why']}: consider selling {e['sell_fraction']*100:.0f}% (close {h['close']}); stop now {h['stop']}",'normal',once='ever')
-        elif e['pending']: add(f"pend:{s}",f"{label(s)} intraday {h['close']} would trigger {e['why']} - pending the close, check after 23:00",'high')
-        else: add(f"exit:{s}",f"{label(s)} closed {h['close']}: {e['why']} - review the exit in IBKR",'critical')
-    if h.get('earn_tdays') is not None and h['earn_tdays']<=CFG.earnings_block_tdays: add(f'earn:{s}',f"{label(s)} earnings {h['earnings']} in {h['earn_tdays']} trading days"+(f" (trail tightened to {CFG.tight_k} ATR)" if CFG.exit_style!='baseline' else ''),'normal')
+            if FINAL: add(f"book:{s}:{e['why']}",f"{label(s)} {e['why']}: consider selling {e['sell_fraction']*100:.0f}% (close {h['close']}); stop now {h['stop']}"+hp(h),'normal',once='ever')
+        elif e['pending']: add(f"pend:{s}",f"{label(s)} intraday {h['close']} would trigger {e['why']} - pending the close, check after 23:00"+hp(h),'high')
+        else: add(f"exit:{s}",f"{label(s)} closed {h['close']}: {e['why']} - review the exit in IBKR"+hp(h),'critical')
+    if h.get('earn_tdays') is not None and h['earn_tdays']<=CFG.earnings_block_tdays: add(f'earn:{s}',f"{label(s)} earnings {h['earnings']} in {h['earn_tdays']} trading days"+(f" (trail tightened to {CFG.tight_k} ATR)" if CFG.exit_style!='baseline' else '')+hp(h),'normal')
 lt_prev=st0.get('lt200',{}); lt_now={}
 for s,h in lv.items():
     if h.get('lt200') is None: continue
@@ -386,8 +393,8 @@ if MKT.get('warning'): add('market:news',"Market warning: "+'; '.join(MKT.get('r
 for r in rows:
     if r['status'].startswith('BLOCKED: bad news') and r['flag']=='STRONG': add(f"badnews:{r['ticker']}",f"#{r['rank']} {label(r['ticker'])} STRONG setup blocked: {r['status'][9:]}{ntag(r)}",'normal')
     if r['flag']=='STRONG' and r['status'] in ('OK','PENDING close'):
-        add(f"strong:{r['ticker']}",f"#{r['rank']} STRONG {light}: {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh"+(' (PENDING close)' if r['status']!='OK' else '')+f" ({', '.join(r['agree'])}; repeats worked {r['repeats'].split(':')[0]}){ntag(r)}",'high')
-    elif r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"#{r['rank']} Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh ({', '.join(r['agree'])}){ntag(r)}",'normal')
+        add(f"strong:{r['ticker']}",f"#{r['rank']} STRONG {light}: {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh"+(' (PENDING close)' if r['status']!='OK' else '')+f" ({', '.join(r['agree'])}; repeats worked {r['repeats'].split(':')[0]}){ntag(r)}"+setup_tail(r),'high')
+    elif r['status']=='OK' and len(r['agree'])>=2: add(f"setup:{r['ticker']}",f"#{r['rank']} Setup {label(r['ticker'])} ({r['rule']}) entry ~{r['entry']} stop {r['stop']} size EUR {r['eur']} = {r['shares']:g} sh ({', '.join(r['agree'])}){ntag(r)}"+setup_tail(r),'normal')
 if R['light']['QQQ_1d_pct']<=-3: add('bigmove:qqq',f"{label('QQQ')} {R['light']['QQQ_1d_pct']}% today",'high')
 if (vix_now or 0)>30: add('bigmove:vix',f"VIX {vix_now:.1f}"+(f": trails tightened to {CFG.tight_k} ATR" if CFG.exit_style!='baseline' else ': wide swings, gaps can jump the stop'),'high')
 hel_hour=pd.Timestamp.now(tz='Europe/Helsinki').hour; quiet=hel_hour>=23 or hel_hour<7
@@ -415,7 +422,7 @@ def conditions(t):
     En=[cn('Dip from 20-day high (B: 3-8%, C: 8-15%)',f"{dip}% (low of last 3 closes vs 20-day high {hi20})" if dip is not None else None,None if dip is None else 3<=dip<=15),
         cn('Bounce day: up close in the upper half of the range',f"close {c}, range {ll}-{hh}, at {pos}%" if pos is not None else None,bool(r['p_bounce day'])),
         cn('B also needs: low touched the 20/50-day and close above 50-day',f"{c} vs 50-day {a50}",bool(r['p_mild dip 3-8%'] and c>a50)),
-        cn('RSI(2) < 10 yesterday (filter variant)',None,bool(r['p_RSI(2)<10 yesterday'])),cn('RSI(14) < 40 yesterday (filter variant)',None,bool(r['p_RSI(14)<40 yesterday']))]
+        cn('RSI(2) < 10 yesterday (filter variant)',RL.last_two(I['rsi2'][t]),bool(r['p_RSI(2)<10 yesterday'])),cn('RSI(14) < 40 yesterday (filter variant)',RL.last_two(I['rsi14'][t]),bool(r['p_RSI(14)<40 yesterday']))]   # review fix 2
     info=[{'name':'Baseline strict template + 20-day pullback (rule A)','value':'signal today' if r.sig_A else 'no signal'},{'name':'ATR(14)','value':f"{r.atr:.2f} ({r.atr/c*100:.1f}% of price)"},
           {'name':'RSI(14)','value':f"{r.rsi:.0f}"}]
     return {'trend':T,'entry':En,'info':info}
@@ -450,7 +457,7 @@ for t in list(dict.fromkeys([r['ticker'] for r in rows]+list(wv)+list(hv)+list(l
        'context':[{'factor':f'Market traffic light {light}','tag':tag_light()},
                   {'factor':(f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mon-1]} seasonality: avg {ms['avg_pct']:+.2f}%, up {ms['hit_pct']:.0f}% of {ms['years']} years") if ms else 'Month seasonality: not enough history','tag':tag_seas(ms)},
                   {'factor':f"Cycle phase: {ph.get('phase','n/a')} ({ph.get('days','?')} days; FFT ~{cyc[t].get('fft_days') or 'n/a'} trading days)",'tag':tag_phase(ph.get('phase'))}]}
-    if t in hv: w['holding']={k:hv[t].get(k) for k in ('rule','close','cost_usd','pnl_pct','stop','trail','target','stop_mode','status','to_stop_pct','to_target_pct','days_held','next_profit')}
+    if t in hv: w['holding']={k:hv[t].get(k) for k in ('rule','close','cost_usd','pnl_pct','stop','trail','target','stop_mode','status','to_stop_pct','to_target_pct','days_held','next_profit','plan')}
     if t in lv: w['holding']={k:lv[t].get(k) for k in ('rule','close','sma200','vs_200d_pct','status')}; w['track_rule']=lt200_history(t)
     ttp=t in tab.index and bool(tab.loc[t,'liquid'] and tab.loc[t,'p_relaxed trend']); sig=t in tab.index and bool(tab.loc[t,'sig_'+E_LIVE])   # the rule's own trend result (an 'off' condition shows n/a)
     tr=w['track_ticker']; trs=(f"the rules traded {label(t)} {tr['n']} times in the 10-year backtest, winning {tr['win_rate_pct']}% (avg {tr['avg_return_pct']:+.1f}%)" if tr.get('enough') else f"{label(t)} has too few backtest trades ({tr.get('n',0)}) to judge")
