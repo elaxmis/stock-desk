@@ -1,6 +1,6 @@
 """Guest page helpers and the guest leak guard (pure functions, unit-tested in tests/test_guest_view.py).
 The guest page has no Long-term tab and shows no owner holding anywhere (owner, 9 Dec 2026)."""
-import html, re
+import html, re, urllib.parse
 from common import sector_code
 e=html.escape
 PAGE_WORDS=('your holdings','your swing holdings','holdings.png','longterm.png','rule200.png','long-term holdings','long-term rule','trade tracker','swing book',
@@ -12,6 +12,7 @@ def leak_check(page,holdings,long_term,name):
     """The guest page must not show any owner holding (swing or long-term, e.g. NVDA) anywhere: no ticker (also not inside
     a link), no company name, no holdings wording. Returns the hits ([] = clean)."""
     held=list(holdings)+list(long_term)
+    page=page+'\n'+urllib.parse.unquote(page)   # also catch tickers inside encoded links (TradingView ...%3ANVDA)
     leaks=_hits(page,held,[name(t) for t in held])
     low=page.lower(); leaks+=[w for w in PAGE_WORDS if w in low]
     if re.search(r'€\s?[\d,.]+\s*=\s*[\d.]+\s*sh\b',page): leaks.append('position size')   # owner sizing ('€667 = 22.359 sh')

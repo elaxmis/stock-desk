@@ -14,6 +14,8 @@ General guidance only. It never places orders; nothing here trades.
   sizing, holdings, alerts.json, `s_edgar.py` SEC filings (best-effort), `s3_dashboard.py` dashboard.
 - Dashboard tabs: Swing (setups, sector heat map, top names per sector, holdings with stop/trail/next profit level),
   Long-term (NVDA's 200-day rule, owner only), Backtest, Market. Shows the last run and warns when a run is missed.
+- **Ticker links:** every ticker opens its TradingView chart (`?symbol=NYSE%3ASN`); US exchanges from the free Nasdaq Trader
+  symbol directory (`exchanges.py`, weekly cache in `data/`), bare symbol if unknown (RULES.md 11.0). Link only.
 - **Analysts column:** `analysts.py` fetches the free Yahoo Finance analyst consensus (rating, mean 1-5, number of analysts, mean target and upside vs the last close) for the tickers on the dashboard only, cached 20 h in `data/analysts.json`; display only, never used by the rules or the ranking. (IBKR ratings need a login with 2FA, so they cannot be pulled unattended.)
 - **India (RULES.md 10, watch only):** a US | India switch at the top of the dashboard. `in_universe.py` (Nifty 500 set:
   Nifty 50 + Next 50 + Midcap 150 + Smallcap 250 lists from niftyindices.com, copies in `india/`, Yahoo `.NS` prices in `data/in/`), `in_analyze.py`,
