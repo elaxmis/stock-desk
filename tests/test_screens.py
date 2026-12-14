@@ -88,8 +88,11 @@ def test_daily_first_breakout_from_flat_base():
     assert r is not None and r['pattern']=='first breakout from base'
 
 def test_tradingview_links():
-    assert SC.tv_url('BRK-B','US')=='https://www.tradingview.com/symbols/BRK.B/'
-    assert SC.tv_url('RELIANCE.NS','IN')=='https://www.tradingview.com/chart/?symbol=NSE:RELIANCE'
+    import common as C
+    C._US_EXCH={'BRK.B':'NYSE'}
+    assert SC.tv_url('BRK-B','US')=='https://www.tradingview.com/chart/?symbol=NYSE%3ABRK.B'
+    assert SC.tv_url('RELIANCE.NS','IN')=='https://www.tradingview.com/chart/?symbol=NSE%3ARELIANCE'
+    C._US_EXCH=None
 
 def test_daily_pending_and_b_grade():
     r=SC.daily(daily_frame(vol_brk=3.2e6))
@@ -105,7 +108,7 @@ def test_daily_list_in_breakout_tab_guest_safe():
        {'ticker':'HAS','date':'2026-12-10','level':1.0,'close':1.0,'above_pct':0.0,'vol_x':1.6,'grade':'B','gap':True,'confirmed':False,'state':'pending (1/2 closes)','buy_max':1.05,'fail_level':0.97}]
     S2=dict(S,daily=d,daily_found=2)
     page="".join(h for _,_,h in SV.tabs(S2,A,'US',True,{'NVDA'},tbl))
-    assert 'tradingview.com/symbols/HAS/' in page and 'tradingview.com/symbols/KO/' in page
+    assert 'tradingview.com/chart/?symbol=' in page and ('%3AHAS' in page or '=HAS' in page) and ('%3AKO' in page or '=KO' in page)
     assert 'Daily breakouts (60-day base)' in page and SC.DAILY_NOTE in page and 'HAS' in page and 'NVDA' not in page and 'GAP: wait for retest' in page
     assert [k for k,_,_ in SV.tabs(S2,A,'US',False,set(),tbl)]==['mt','au','bo']   # no new tab
     assert 'Daily breakouts' in "".join(h for _,_,h in SV.tabs(S,A,'US',False,set(),tbl))   # older screens.json without the list still renders

@@ -15,6 +15,7 @@ def test_no_holding_ticker_or_name_anywhere_on_the_guest_page():
     for inj,hit in (('<td>NVDA</td>','NVDA'),('<a href="https://www.google.com/search?q=NVDA+stock+price">x</a>','NVDA'),
                     ('<p>NVIDIA beats</p>','NVIDIA'),('<td>ARM</td>','ARM'),('<p>Antero</p>','Antero')):
         assert hit in GV.leak_check(page(inj),HOLD,LT,name), inj
+    assert 'NVDA' in GV.leak_check(page('<a href="https://www.tradingview.com/chart/?symbol=NASDAQ%3ANVDA">x</a>'),HOLD,LT,name)   # encoded link
     for w in ('<h2>Long-term rule watch</h2>','<img src=rule200.png>','<h2>Your swing holdings</h2>'):
         assert GV.leak_check(page(w),HOLD,LT,name), w
 

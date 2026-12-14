@@ -89,3 +89,6 @@ if new: fetch(new,'max')
 if old: fetch(old,'3mo')
 json.dump({'ok':len(ok),'fail':fail,'new_full_history':len(new),'updated':len(old),'secs':round(time.time()-t0)},open(f"{D}/download.json","w"))
 log(f"download done ok={len(ok)} failed={fail} in {time.time()-t0:.0f}s")
+try:   # TradingView chart links only (exchanges.py): weekly, never stops the run
+    import exchanges; exchanges.refresh()
+except Exception as e: log(f'exchange map skipped ({e})')

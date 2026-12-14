@@ -17,11 +17,7 @@ TOP_N=50
 DAILY_RECENT=10      # breakout day within the last 10 sessions (Manas's rule 1)
 DAILY_TOP=30
 RE_BREAKOUT_ABOVE=1.03   # tag: level > 3% above every close of the year before it (ending 20 sessions earlier) = re-breakout after a pullback
-def tv_url(ticker,market):
-    """TradingView chart link (link only; no TradingView data is fetched). India: NSE:SYMBOL; US: symbol page (exchange not stored)."""
-    t=str(ticker)
-    if market=='IN' or t.endswith('.NS'): return f"https://www.tradingview.com/chart/?symbol=NSE:{t.removesuffix('.NS')}"
-    return f"https://www.tradingview.com/symbols/{t.replace('-','.')}/"
+from common import tv_url   # one TradingView chart link helper for every tab (common.py)
 DAILY_NOTE=("Watchlist only. Tested 13 Dec 2026, not adopted: over 10 years about 1 in 7 reached +10% and the average trade lost ~0.2% "
             "after costs. Check news and fundamentals first.")
 def _load_breakout_rule():

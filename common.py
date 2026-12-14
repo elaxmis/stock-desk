@@ -17,13 +17,39 @@ def name(t):
     n=re.sub(r'\s*\(The\)$','',n).strip()
     m=re.match(r'^([A-Z][\w.&-]*) \(([A-Z][a-z.]+)\)$',n)   # 'Lilly (Eli)' -> 'Eli Lilly'
     return f"{m.group(2)} {m.group(1)}" if m else n
-def gurl(t,market=None):
-    """Clean Google search URL for a ticker's price and history (no tracking params). India (market='IN' or '.NS'): NSE:<SYMBOL> share price."""
-    t=str(t); q=f"NSE:{t.removesuffix('.NS')} share price" if market=='IN' or t.endswith('.NS') else f"{t} stock price"
-    return "https://www.google.com/search?q="+urllib.parse.quote_plus(q)
+TV_CHART="https://www.tradingview.com/chart/?symbol="
+# Yahoo suffix -> TradingView exchange prefix (non-US listings, e.g. Global trending); US exchanges come from data/us_exchanges.json
+TV_SUFFIX={'NS':'NSE','BO':'BSE','T':'TSE','L':'LSE','MC':'BME','PA':'EURONEXT','AS':'EURONEXT','BR':'EURONEXT','LS':'EURONEXT',
+           'MI':'MIL','OL':'OSL','SW':'SIX','DE':'XETR','HK':'HKEX','ST':'OMXSTO','HE':'OMXHEX','CO':'OMXCOP','TO':'TSX','AX':'ASX'}
+_US_EXCH=None
+def us_exchange(t):
+    """TradingView exchange (NYSE, NASDAQ, AMEX, CBOE, IEX) of a US symbol in dot form, from the cached Nasdaq Trader
+    directory (exchanges.py). None when the cache or the symbol is missing."""
+    global _US_EXCH
+    if _US_EXCH is None:
+        try: _US_EXCH=json.load(open(os.path.join(ROOT,"data","us_exchanges.json"))).get('map') or {}
+        except Exception: _US_EXCH={}
+    return _US_EXCH.get(t)
+def tv_symbol(t,market=None):
+    """TradingView symbol EXCHANGE:TICKER. India (market='IN' or '.NS'): NSE:SYMBOL ('-' and '&' become '_', as on TradingView).
+    US: Yahoo dash form to dot form (BRK-B -> BRK.B) with the listed exchange; bare symbol if the exchange is unknown."""
+    t=str(t).strip().removesuffix(' *').strip()
+    if market=='IN' and '.' not in t: t+='.NS'
+    base,_,suf=t.rpartition('.') if '.' in t else (t,'','')
+    ex=TV_SUFFIX.get(suf) if base else None
+    if ex:
+        if ex in ('NSE','BSE','OMXSTO','OMXHEX','OMXCOP'): base=base.replace('-','_').replace('&','_')
+        if ex=='HKEX': base=base.lstrip('0') or base
+        return f"{ex}:{base}"
+    t=t.replace('-','.')
+    ex=us_exchange(t)
+    return f"{ex}:{t}" if ex else t
+def tv_url(t,market=None):
+    """TradingView chart URL for a ticker (link only; no TradingView data is fetched), colon encoded: ...?symbol=NYSE%3ASN."""
+    return TV_CHART+urllib.parse.quote(tv_symbol(t,market),safe='.')
 def tlink(t,text=None,market=None):
-    """HTML link for a ticker (text defaults to the ticker), opening Google in a new tab."""
-    return f'<a class=tk href="{html.escape(gurl(t,market))}" target=_blank rel=noopener>{html.escape(str(t if text is None else text))}</a>'
+    """HTML link for a ticker (text defaults to the ticker), opening its TradingView chart in a new tab."""
+    return f'<a class=tk href="{html.escape(tv_url(t,market))}" target=_blank rel=noopener>{html.escape(str(t if text is None else text))}</a>'
 SECTOR_CODES={   # 2-letter sector codes (owner, 9 Dec 2026). US GICS sectors, then NSE (India) sectors; same meaning = same code
     'Communication Services':'CM','Consumer Discretionary':'CD','Consumer Staples':'CS','Energy':'EN','Financials':'FN',
     'Health Care':'HC','Industrials':'IN','Information Technology':'IT','Materials':'MT','Real Estate':'RE','Utilities':'UT',
