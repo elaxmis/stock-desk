@@ -1,0 +1,643 @@
+# 2027 IPO calendar (display only; ipo_view.py, 'IPO calendar 2027' tab). Static research snapshot as of 15 Dec 2026,
+# compiled by the Finance Research assistant with a source link on every row. Not fetched, not used by the rules,
+# ranking, alerts or backtest. Dates are tentative unless the row says confirmed. Edit here, not in code.
+# Already listed: px = ticker in the run's own price cache (data/<px>.parquet); a close newer than latest_date replaces
+# 'latest' and 'vs issue' (vs issue_num) on each run. Other rows stay as dated here.
+as_of: '2026-12-15'
+headline: Confirmed 2027 dates are rare so far. Two Nordic listings are set for early January (ESL Shipping in Helsinki on 4 Jan, Logistri in Stockholm on 8 Jan). The big names are tentative. In India,
+  PhonePe and Razorpay are aimed at late Jan–Feb and Zepto at Feb–May. In the US, OpenAI is aimed at H1 (confidential S-1 filed), Plaid at Q1 and Kraken at Q2 at the earliest. Abroad, Syngenta is aimed
+  at early 2027 in Hong Kong, the Gulf window opens from Q2 (led by EGA) and DeepSeek wants to file in Shanghai by early February. Flipkart, Revolut, Monzo and Stripe are not expected in 2027. xAI is now
+  part of SpaceX, which listed in June 2026.
+confidence_note: 'Confidence: confirmed = date set · filed = DRHP/S-1 or regulator approval · reported = credible media · speculative = company hint or no filing. Price signals are not exchange prices;
+  unlisted quotes are dealer quotes. Blank = no source.'
+caution:
+  text: As of 8 Dec 2026, 36 of 53 US IPOs over $1B in 2026 traded below their issue price. Asia's big 2026 AI listings (CXMT, Unitree, Biren) are 14–48% below their first-day closes (Reuters, 15 Dec).
+    GMP and unlisted quotes are thin, unregulated signals, not forecasts. Grey-market, unlisted, Forge and Hiive prices are indicative dealer or model quotes, not exchange prices.
+  sources:
+  - name: TradingKey
+    url: https://www.tradingkey.com/analysis/stocks/us-stocks/262346699-spacex-anthropic-how-top-5-marquee-ipos-2026-have-fared-tradingkey
+timeline:
+- period: Q1 2027 (Jan–Mar)
+  rows:
+  - when: 4 Jan
+    what: ESL Shipping Group — Nasdaq Helsinki
+    detail: Listing after Aspo demerger (no new shares). Application filed.
+    status: Confirmed (expected)
+  - when: 8 Jan
+    what: Logistri — Nasdaq Stockholm
+    detail: Move from Spotlight; prospectus approved.
+    status: Confirmed
+  - when: Late Jan–Feb
+    what: PhonePe — NSE/BSE, India
+    detail: ~$1–1.5B all-OFS at $12–15B. Updated DRHP due first.
+    status: Tentative · reported
+  - when: Feb
+    what: Razorpay — NSE/BSE, India
+    detail: ₹5,000–6,000 cr, ~$5B. SEBI nod 3 Nov 2026.
+    status: Tentative · SEBI approved
+  - when: Early 2027
+    what: Syngenta Group — Hong Kong
+    detail: ~$5B raise, valuation ≥ $66B.
+    status: Tentative · reported
+  - when: Q1
+    what: Plaid — US
+    detail: Valuation target $15B+ (WSJ).
+    status: Tentative · reported
+  - when: Q1
+    what: Asia OneHealthcare (Malaysia), Mapletree (Singapore), AWC REIT (Thailand)
+    detail: $2B+, ~$771M, ~$1B.
+    status: Tentative · reported
+  - when: Early 2027
+    what: KNDS — Frankfurt/Paris
+    detail: Listing suspended Jul 2026; restart talks, early-2027 window possible.
+    status: Speculative
+  - when: By 6 Feb (filing)
+    what: DeepSeek — Shanghai STAR
+    detail: Filing target; ~$250B valuation; listing hoped mid-2027.
+    status: Reported
+- period: Q2 2027 (Apr–Jun)
+  rows:
+  - when: H1
+    what: OpenAI — US
+    detail: Confidential S-1 Jun 2026; aims to be ready early in 2027. Last round $1.25T.
+    status: Tentative · filed (confidential)
+  - when: Feb–May
+    what: Zepto — NSE/BSE, India
+    detail: ₹10,000–11,000 cr. SEBI letter 8 May 2026.
+    status: Tentative · SEBI approved
+  - when: Q2 at earliest
+    what: Kraken (Payward) — US
+    detail: Confidential S-1 Nov 2025; pushed to mid-2027.
+    status: Tentative · filed (confidential)
+  - when: From Q2
+    what: 'Gulf window: Emirates Global Aluminium (ADX), Etihad Airways, Saudi names'
+    detail: Bankers expect IPOs from Q2 (Ramadan rules out Q1). EGA $10–15B.
+    status: Tentative · reported
+  - when: Mid-2027
+    what: DeepSeek listing; BASF Agricultural Solutions readiness
+    detail: BASF Ag reported €20–30B valuation.
+    status: Speculative
+- period: Q3–Q4 2027 (Jul–Dec)
+  rows:
+  - when: Autumn
+    what: Sakana AI — Tokyo or US
+    detail: Possible listing as early as autumn 2027.
+    status: Speculative
+  - when: By Oct–Nov
+    what: 'SEBI approvals lapse: Cult.fit (12 Oct), Razorpay (3 Nov), MakeMyTrip India (6 Nov), Sembcorp Green Infra (13 Nov), Sterlite Electric (20 Nov)'
+    detail: A SEBI observation letter is valid 12 months, so these must open by these dates or refile.
+    status: Deadline (not a launch date)
+- period: 2027, timing unclear
+  rows:
+  - when: US
+    what: Canva, Databricks, Discord, Ramp, Perplexity (filing Q1 possible), American Barrick (~$6B), CyrusOne
+    detail: Company said 2027 / reported 2027 / earliest 2027.
+    status: Reported / speculative
+  - when: Europe/Asia
+    what: 'Visma (London), Logisteed (Tokyo, up to $4B), A+H queue: Mindray, Sungrow, Inovance, WUS PCB, TFC'
+    detail: ''
+    status: Reported
+  - when: India
+    what: Hindustan Coca-Cola Holdings (~$1B), Inox Clean Energy (₹10,000 cr), Inox Air Products, Cult.fit, MakeMyTrip India, Sembcorp, Sterlite Electric, boAt
+    detail: ''
+    status: Filed / approved, no date
+  - when: Gulf
+    what: Almatar, Ninja (~$1B) on Tadawul; Dubai Holding retail
+    detail: ''
+    status: Reported
+pipeline:
+  India:
+  - company: PhonePe
+    exchange: NSE/BSE
+    sector: Fintech / UPI
+    size: ~$1–1.5B OFS; $12–15B
+    status: DRHP Jan 2026; updated DRHP pending
+    timing: Late Jan–Mar (tentative; Moneycontrol 11 Dec, Equitymaster 13 Dec)
+    confidence: Reported
+    price: Unlisted ₹19,968/sh (dealer quote, 14 Dec)
+    sources:
+    - name: Moneycontrol
+      url: https://www.moneycontrol.com/news/business/ipo/phonepe-eyes-late-january-ipo-after-turning-profitable-targets-15-billion-valuation-14101341.html
+    - name: unlisted
+      url: https://buyunlistedshares.com/unlisted-shares/phonepe-limited
+  - company: Razorpay
+    exchange: NSE/BSE
+    sector: Payments
+    size: ₹5,000–6,000 cr (~$600M); ~$5B
+    status: SEBI nod 3 Nov 2026; UDRHP 3 Dec
+    timing: Feb (tentative; reported Q1 target)
+    confidence: Filed / approved
+    price: 'Unlisted ₹85.12/sh (14 Dec). No reliable GMP: no price band yet'
+    sources:
+    - name: TOI
+      url: https://timesofindia.indiatimes.com/business/india-business/razorpay-gets-sebi-approval-for-rs-6000-cr-ipo-in-india/articleshow/135810458.cms
+    - name: unlisted
+      url: https://buyunlistedshares.com/unlisted-shares/razorpay-software-limited
+  - company: Zepto
+    exchange: NSE/BSE
+    sector: Quick commerce
+    size: ₹10,000–11,000 cr; last private round ~$4.5B
+    status: SEBI letter 8 May 2026
+    timing: Feb–May (tentative; CEO '2–3 quarters')
+    confidence: Filed / approved
+    price: Unlisted ₹26.50/sh ≈ ₹33,398 cr (15 Dec)
+    sources:
+    - name: ET Now
+      url: https://www.etnownews.com/markets/ipo/zepto-targets-ipo-in-next-23-quarters-says-ceo-aadit-palicha-no-fresh-drhp-filing-required-details-article-155226205
+    - name: unlisted
+      url: https://www.safalcapital.in/stock/zepto
+  - company: Cult.fit
+    exchange: NSE/BSE
+    sector: Fitness
+    size: ~₹3,500–4,000 cr (reported)
+    status: SEBI nod 12 Oct 2026
+    timing: Before 12 Oct 2027 (approval validity)
+    confidence: Filed / approved
+    price: Unlisted ₹653.40/sh (11 Dec); no GMP
+    sources:
+    - name: Equitymaster
+      url: https://www.equitymaster.com/detail.asp?date=12%2F13%2F2026&story=2&title=5-Most-Awaited-IPOs-to-Watch-Out-for-in-2027
+    - name: unlisted
+      url: https://growfastdirect.com/stocks
+  - company: MakeMyTrip India
+    exchange: NSE/BSE
+    sector: Travel (MNC unit)
+    size: OFS; size unknown
+    status: SEBI nod 6 Nov 2026
+    timing: Before 6 Nov 2027 (approval validity)
+    confidence: Filed / approved
+    price: ''
+    sources:
+    - name: Tribune
+      url: https://www.tribuneindia.com/news/business/makemytrip-india-gets-sebi-approval-for-ipo-launch/
+  - company: Sembcorp Green Infra
+    exchange: NSE/BSE
+    sector: Renewables (Temasek)
+    size: ₹3,750 cr fresh
+    status: SEBI nod 13 Nov 2026
+    timing: Before 13 Nov 2027 (approval validity)
+    confidence: Filed / approved
+    price: No GMP (no band)
+    sources:
+    - name: Mint
+      url: https://www.livemint.com/companies/sembcorp-green-infra-ipo-temasek-backed-renewable-energy-company-gets-sebi-nod-for-3-750-crore-public-issue-11794574597354.html
+  - company: Sterlite Electric
+    exchange: NSE/BSE
+    sector: Power equipment
+    size: Unknown
+    status: SEBI nod 20 Nov 2026
+    timing: Before 20 Nov 2027 (approval validity)
+    confidence: Filed / approved
+    price: ''
+    sources:
+    - name: CNBC-TV18
+      url: https://www.cnbctv18.com/market/sebi-gives-ipo-nod-to-8-firms-including-sterlite-electric-svatantra-microfin-2-withdraw-papers-20043320.htm
+  - company: Hindustan Coca-Cola Holdings
+    exchange: NSE/BSE
+    sector: Beverages (MNC unit)
+    size: ~$1B (Reuters); 100% OFS
+    status: DRHP filed; SEBI queries pending
+    timing: 2027 (company target)
+    confidence: Filed
+    price: No unlisted price / GMP
+    sources:
+    - name: BusinessLine
+      url: https://www.thehindubusinessline.com/companies/hindustan-coca-cola-holdings-files-drhp-for-ipo/article71678290.ece
+  - company: Inox Clean Energy
+    exchange: NSE/BSE
+    sector: Renewables
+    size: ₹10,000 cr (₹8,000 fresh)
+    status: DRHP 5 Oct 2026; SEBI in abeyance
+    timing: 2027 (Reuters), unclear
+    confidence: Filed
+    price: ''
+    sources:
+    - name: Business Standard
+      url: https://www.business-standard.com/companies/news/sebi-keeps-inox-clean-energy-s-ipo-papers-to-raise-10k-cr-in-abeyance-126100101123_1.html
+  - company: Inox Air Products
+    exchange: NSE/BSE
+    sector: Industrial gases
+    size: OFS 7.72 cr shares
+    status: DRHP Oct 2026; SEBI review done (reported)
+    timing: Unclear
+    confidence: Filed
+    price: ''
+    sources:
+    - name: ipoguru
+      url: https://www.ipoguru.in/ipo/inox-air-products-ipo
+  - company: boAt
+    exchange: NSE/BSE
+    sector: Consumer electronics
+    size: ₹1,500 cr
+    status: SEBI cleared; deferred
+    timing: Unclear
+    confidence: Filed / approved
+    price: Unlisted ~₹895/sh (14 Dec; range ₹760–945)
+    sources:
+    - name: unlisted
+      url: https://buyunlistedshares.com/unlisted-shares/boat
+  - company: Flipkart
+    exchange: —
+    sector: E-commerce
+    size: —
+    status: Deferred
+    timing: Not 2027 (2028 at earliest)
+    confidence: Reported
+    price: ''
+    sources:
+    - name: Moneycontrol
+      url: https://www.moneycontrol.com/news/business/startup/walmart-owned-flipkart-to-defer-ipo-prioritise-profitability-this-financial-year-13920125.html
+  US:
+  - company: OpenAI
+    exchange: US (exchange TBD)
+    sector: AI
+    size: Last round $1.25T; raise unknown
+    status: Confidential S-1 (Jun 2026)
+    timing: H1 2027 (tentative; BI, Dec 2026)
+    confidence: Filed
+    price: Forge $994.92/sh ≈ $1.25T (mid-Dec); Caplight $844 ≈ $1.1T
+    sources:
+    - name: OpenAI
+      url: https://openai.com/index/openai-submits-confidential-s-1/
+    - name: BI
+      url: https://www.businessinsider.com/openai-to-aim-for-a-first-half-of-2027-2026-12
+    - name: Forge
+      url: https://finance.yahoo.com/quote/OPAI.PVT/
+  - company: Plaid
+    exchange: US
+    sector: Fintech
+    size: Target $15B+
+    status: Preparing
+    timing: Q1 2027 as soon as (tentative; WSJ)
+    confidence: Reported
+    price: Tender $8B (Feb 2026)
+    sources:
+    - name: Investing/WSJ
+      url: https://www.investing.com/news/stock-market-news/fintech-plaid-eyes-ipo-in-early-2027-at-15-bln-valuation-wsj-reports-5080944
+    - name: TechCrunch
+      url: https://techcrunch.com/2026/02/26/plaid-valued-at-8b-in-employee-share-sale/
+  - company: Kraken (Payward)
+    exchange: US
+    sector: Crypto exchange
+    size: Last primary $21B (Sep 2026)
+    status: Confidential S-1 (Nov 2025)
+    timing: Q2 2027 at earliest (tentative; CoinDesk)
+    confidence: Filed
+    price: Forge $28.63/sh (8 Dec); Clarity $24.19 ≈ $13.3B (14 Dec)
+    sources:
+    - name: CoinDesk
+      url: https://www.coindesk.com/business/2026/09/02/kraken-parent-payward-pushes-ipo-back-to-mid-2027-at-earliest
+    - name: Clarity
+      url: https://www.clarity.com/browse-companies/kraken-stock
+  - company: Canva
+    exchange: Unknown
+    sector: Design software
+    size: Unknown
+    status: '''Fully IPO ready''; no filing'
+    timing: 2027 (company said)
+    confidence: Reported
+    price: Secondary $27.5–32.2B (MSCI / aggregator, Nov–Dec)
+    sources:
+    - name: Capital Brief
+      url: https://www.capitalbrief.com/article/scoop-cliff-obrecht-confirms-canva-is-now-working-towards-an-ipo-next-year-in-2027-cb530c42-3b29-4793-a7b9-e86f79af7812/
+  - company: Databricks
+    exchange: US
+    sector: Data / AI
+    size: Private talks at $232B
+    status: No filing
+    timing: Earliest 2027 (CEO)
+    confidence: Speculative
+    price: Forge $310.49/sh ≈ $233B (15 Dec)
+    sources:
+    - name: Yahoo
+      url: https://finance.yahoo.com/technology/ai/articles/why-hasnt-databricks-gone-public-213006129.html
+    - name: Forge
+      url: https://forgeglobal.com/databricks_stock/
+  - company: Discord
+    exchange: US
+    sector: Social / chat
+    size: Unknown
+    status: Confidential filing (Jan 2026, Bloomberg)
+    timing: Unclear
+    confidence: Filed
+    price: Forge $36/sh ≈ $9.8B (14 Dec)
+    sources:
+    - name: Bloomberg
+      url: https://www.bloomberg.com/news/articles/2026-01-06/chat-platform-discord-is-said-to-file-confidentially-for-ipo
+    - name: Forge
+      url: https://forgeglobal.com/discord_stock/
+  - company: Perplexity
+    exchange: US
+    sector: AI search
+    size: Last round $35B
+    status: May file Q1 2027 (CEO)
+    timing: Listing later in 2027 (speculative)
+    confidence: Speculative
+    price: Round $35B
+    sources:
+    - name: Inc42
+      url: https://inc42.com/buzz/perplexity-may-launch-ipo-as-early-as-q1-cy27-ceo-aravind-srinivas/
+  - company: Ramp
+    exchange: US
+    sector: Fintech
+    size: Round $60B (Oct 2026)
+    status: No filing
+    timing: Could be 2027 (reported)
+    confidence: Speculative
+    price: Round $60B; talks >$70B
+    sources:
+    - name: Quartz
+      url: https://qz.com/ramp-funding-talks-70-billion-valuation-thrive-capital-111726
+  - company: American Barrick
+    exchange: US
+    sector: Gold mining carve-out
+    size: ~$6B (Renaissance)
+    status: Preliminary SEC registration
+    timing: Delayed to 2027
+    confidence: Filed
+    price: ''
+    sources:
+    - name: Investing
+      url: https://www.investing.com/news/stock-market-news/barrick-mining-said-to-delay-ipo-of-american-gold-business-to-2027-4886584
+  - company: Anduril
+    exchange: US
+    sector: Defence
+    size: Round $61B (May 2026)
+    status: No filing
+    timing: Unlikely H1 (prediction mkts 8–16%)
+    confidence: Speculative
+    price: Series H $61B
+    sources:
+    - name: Reuters
+      url: https://www.reuters.com/legal/transactional/us-defense-firm-anduril-raises-5-billion-doubling-its-valuation-61-billion-2026-05-13/
+  - company: Stripe
+    exchange: —
+    sector: Payments
+    size: Tender $159B (Feb 2026)
+    status: No plans
+    timing: Not expected
+    confidence: Speculative
+    price: Tender $159B
+    sources:
+    - name: Reuters
+      url: https://www.reuters.com/business/stripe-valuation-jumps-159-billion-latest-share-sale-2026-02-24/
+  - company: Revolut
+    exchange: —
+    sector: Fintech
+    size: —
+    status: No filing
+    timing: 2028 earliest (CEO)
+    confidence: Reported
+    price: ''
+    sources:
+    - name: Bloomberg
+      url: https://www.bloomberg.com/news/articles/2026-04-20/revolut-ceo-storonsky-says-digital-bank-s-ipo-is-two-years-out
+  - company: Monzo
+    exchange: —
+    sector: Fintech
+    size: —
+    status: No timeframe (CEO)
+    timing: Not 2027
+    confidence: Reported
+    price: ''
+    sources:
+    - name: Bloomberg
+      url: https://www.bloomberg.com/news/articles/2026-11-10/monzo-is-prioritizing-funding-european-growth-ceo-layfield-says
+  Global:
+  - company: Syngenta Group
+    exchange: Hong Kong
+    sector: Agrochemicals
+    size: ~$5B; ≥ $66B valuation
+    status: Preparing
+    timing: Early 2027 (tentative; Reuters)
+    confidence: Reported
+    price: ''
+    sources:
+    - name: Reuters
+      url: https://www.streetinsider.com/Reuters/AI+reality+check+shifts+Asia+2027+IPO+spotlight+to+safer+bets/27470532.html
+  - company: DeepSeek
+    exchange: Shanghai STAR
+    sector: AI
+    size: ~$250B valuation sought
+    status: Filing by 6 Feb 2027 targeted
+    timing: Mid-2027 (tentative; Reuters)
+    confidence: Reported
+    price: ''
+    sources:
+    - name: Investing/Reuters
+      url: https://www.investing.com/news/stock-market-news/exclusivedeepseek-weighs-250-billion-ipo-valuation-filing-by-early-february-people-say-5078482
+  - company: 'A+H queue: Mindray, Sungrow, Inovance, WUS PCB, TFC'
+    exchange: Hong Kong
+    sector: Various
+    size: A-share caps > RMB140B
+    status: HK applications (660+ active market-wide)
+    timing: 2027, unclear
+    confidence: Reported
+    price: Already A-share listed
+    sources:
+    - name: KPMG
+      url: https://kpmg.com/cn/en/insights/2026/12/china-hk-ipo-markets-2026-review-and-2027-outlook.html
+  - company: Logisteed
+    exchange: Tokyo
+    sector: Logistics (KKR)
+    size: Up to $4B
+    status: Banks hired
+    timing: From 2027
+    confidence: Reported
+    price: ''
+    sources:
+    - name: Reuters
+      url: https://www.streetinsider.com/Reuters/AI+reality+check+shifts+Asia+2027+IPO+spotlight+to+safer+bets/27470532.html
+  - company: Sakana AI
+    exchange: Tokyo or US
+    sector: AI
+    size: '> ¥680B possible'
+    status: Preparing
+    timing: Autumn 2027 earliest
+    confidence: Speculative
+    price: ''
+    sources:
+    - name: Nikkei
+      url: https://asia.nikkei.com/business/markets/ipo/sakana-ai-gears-up-for-one-of-japan-s-biggest-startup-ipos
+  - company: Asia OneHealthcare
+    exchange: Malaysia
+    sector: Hospitals
+    size: '> $2B'
+    status: Applied to SC
+    timing: Q1 2027 earliest
+    confidence: Reported
+    price: ''
+    sources:
+    - name: Reuters
+      url: https://www.streetinsider.com/Reuters/AI+reality+check+shifts+Asia+2027+IPO+spotlight+to+safer+bets/27470532.html
+  - company: ESL Shipping Group
+    exchange: Nasdaq Helsinki
+    sector: Shipping
+    size: Demerger listing
+    status: Applied
+    timing: 4 Jan 2027
+    confidence: Confirmed
+    price: ''
+    sources:
+    - name: GlobeNewswire
+      url: https://www.globenewswire.com/news-release/2026/12/14/3420816/0/en/aspo-has-applied-for-esl-shipping-group-to-be-listed-on-nasdaq-helsinki-the-isin-code-of-aspo-s-shares-will-change.html
+  - company: Logistri
+    exchange: Nasdaq Stockholm
+    sector: Real estate
+    size: No new shares
+    status: Approved
+    timing: 8 Jan 2027
+    confidence: Confirmed
+    price: ''
+    sources:
+    - name: Logistri
+      url: https://www.logistri.se/en/investors/reports/press-releases/?slug=logistris-class-a-and-class-b-shares-have-been-approved-for-admission-to-trading-on-nasdaq-stockholm
+  - company: Visma
+    exchange: London (reported)
+    sector: Software (Norway)
+    size: Last private €19B (2023)
+    status: Delayed to 2027
+    timing: 2027, unclear
+    confidence: Reported
+    price: €19B (2023 secondary)
+    sources:
+    - name: Bloomberg
+      url: https://www.bloomberg.com/news/articles/2026-03-27/hg-backed-visma-said-to-delay-planned-london-ipo-to-next-year
+  - company: KNDS
+    exchange: Frankfurt / Paris
+    sector: Defence
+    size: Unknown
+    status: Suspended Jul 2026
+    timing: Early 2027 possible
+    confidence: Speculative
+    price: ''
+    sources:
+    - name: Reuters
+      url: https://www.reuters.com/business/aerospace-defense/tank-maker-knds-puts-ipo-plans-hold-2026-07-01/
+  - company: BASF Agricultural Solutions
+    exchange: Germany
+    sector: Agrochemicals
+    size: €20–30B (reported)
+    status: Readiness target
+    timing: Mid-2027 readiness
+    confidence: Speculative
+    price: ''
+    sources:
+    - name: WiWo
+      url: https://www.wiwo.de/finanzen/boerse/boersengaenge-2027-in-deutschland-die-wichtigsten-kandidaten/100272695.html
+  - company: Emirates Global Aluminium
+    exchange: ADX
+    sector: Aluminium
+    size: $10–15B
+    status: On hold
+    timing: Q2 2027 window (tentative)
+    confidence: Reported
+    price: ''
+    sources:
+    - name: EnterpriseAM
+      url: https://enterpriseam.com/uae/2026/12/09/uae-ipo-window-hinges-on-normalization-not-peace-bankers-say-at-dfm-summit/
+  - company: Etihad Airways
+    exchange: ADX
+    sector: Airline
+    size: ~$1B
+    status: Slipped from Q2 2026
+    timing: Unclear
+    confidence: Reported
+    price: ''
+    sources:
+    - name: EnterpriseAM
+      url: https://enterpriseam.com/uae/2026/11/20/bankers-are-lining-up-bonds-for-january-and-ipos-for-spring-2027/
+  - company: Ninja; Almatar
+    exchange: Tadawul
+    sector: Delivery; travel
+    size: Ninja ~$1B
+    status: Banks hired (Ninja)
+    timing: Late 2026–2027
+    confidence: Reported
+    price: ''
+    sources:
+    - name: Ninja
+      url: https://enterpriseam.com/ksa/2026/05/10/this-morning-ninja-lines-up-banks-for-ipo-keeps-options-open/
+    - name: Almatar
+      url: https://enterpriseam.com/ksa/2026/09/14/this-morning-almatar-eyes-tadawul-ipo-in-2027/
+listed:
+- company: Anthropic (ANT)
+  listing: Nasdaq, Nov 2026
+  issue: $83
+  latest: $123.21 (14 Dec)
+  vs_issue: +48%
+  tv: NASDAQ:ANT
+  px: ANT
+  issue_num: 83
+  latest_date: '2026-12-14'
+  sources:
+  - name: StockAnalysis
+    url: https://stockanalysis.com/stocks/ant/history/
+- company: SpaceX (SPCX)
+  px: SPCX
+  issue_num: 135
+  latest_date: '2026-12-14'
+  listing: Jun 2026
+  issue: $135
+  latest: $146.95 (14 Dec)
+  vs_issue: +9%
+  sources:
+  - name: SkyIPO
+    url: https://skyipo.com/ipo/spcx/
+- company: Cerebras (CBRS)
+  listing: '2026'
+  issue: $185
+  latest: $102.03 (14 Dec)
+  vs_issue: −45%
+  sources:
+  - name: SkyIPO
+    url: https://skyipo.com/ipo/cbrs/
+- company: Jio Platforms (JPL)
+  listing: NSE/BSE, 28 Oct 2026
+  issue: ₹1,119
+  latest: ₹1,378 (15 Dec)
+  vs_issue: +23%
+  sources:
+  - name: StockAnalysis
+    url: https://stockanalysis.com/quote/nse/JPL/history/
+- company: NSE
+  listing: BSE, 24 Sep 2026
+  issue: ₹1,785
+  latest: ~₹2,511 (15 Dec)
+  vs_issue: +41%
+  sources:
+  - name: NDTV Profit
+    url: https://www.ndtvprofit.com/stocks/national-stock-exchange-of-india-share-price-544937
+- company: SBI Funds Management
+  listing: Jul 2026
+  issue: ₹574
+  latest: ~₹530 (15 Dec)
+  vs_issue: −8%
+  sources:
+  - name: Upstox
+    url: https://upstox.com/stocks/sbi-funds-management-ltd-share-price/
+- company: Shein (00625)
+  listing: HKEX, 1 Sep 2026
+  issue: HK$48.56
+  latest: HK$33.64 (15 Dec)
+  vs_issue: −31%
+  sources:
+  - name: etnet
+    url: https://www.etnet.com.hk/www/sc/stocks/ci_ipo_detail.php?code=00625
+- company: OYO parent PRISM
+  listing: Lists 18 Dec 2026
+  issue: ₹13
+  latest: GMP ₹0.10 (15 Dec)
+  vs_issue: ~flat
+  sources:
+  - name: Goodreturns
+    url: https://www.goodreturns.in/news/oyo-ipo-day-3-rs-3-350-crore-issue-fully-subscribed-but-gmp-slips-to-rs-0-10-muted-listing-ahea-1553955.html
+- company: Klarna (KLAR)
+  listing: NYSE
+  issue: —
+  latest: $14.75 (14 Dec)
+  vs_issue: —
+  tv: NYSE:KLAR
+  sources:
+  - name: CNBC
+    url: https://www.cnbc.com/quotes/KLAR
