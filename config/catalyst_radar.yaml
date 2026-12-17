@@ -1,0 +1,357 @@
+# Catalyst Radar (display only; catalyst_view.py, 'Catalyst radar' tab). Static research snapshot as of 17 Dec 2026,
+# compiled by the Finance Research assistant with a source link on every row. Not used by the rules, ranking, alerts or
+# backtest. Nothing here is advice: expected moves are options-implied, GMP-implied or historical ranges as published.
+# Edit here, not in code. Rows: at = event time (ISO with offset; BMO rows count down to the 9:30 AM ET open, India
+# listings to the 10:00 AM IST open). ah = true for after-close US prints (the Quiet toggle mutes their ping).
+# px = ticker in the run's own price cache (data/<px>.parquet; India: in/<SYMBOL>.NS) for the latest close on each run.
+# Blank or 'not verified' = no source found; never fill a number without one.
+as_of: '2026-12-17'
+banner:
+  date: '2026-12-17'
+  title: Moving the index today (Thu 17 Dec 2026)
+  items:
+  - text: 'Index close: Nasdaq Composite +3.93% to 24,370.28, S&P 500 +3.01% to 7,184.09, Dow +2.05%, led by a rebound in tech and AI shares.'
+    sources:
+    - name: ANSA
+      url: https://www.ansa.it/sito/notizie/topnews/2026/12/17/rally-wall-street-dj-205-nasdaq-393_cd598d58-c411-457b-883a-58f720a05666.html
+  - text: 'Lutnick Senate testimony (chip export controls): said it was "unlikely" Nvidia chips went directly to China. Nvidia about +12%, Philadelphia semiconductor index about +8%, Nasdaq 100 about +4%. He did not comment on Fed rates.'
+    sources:
+    - name: NBC News
+      url: https://www.nbcnews.com/business/markets/tech-stocks-gain-15-trillion-value-lutnick-says-unlikely-nvidia-chips-rcna615198
+  - text: 'Micron Q1 FY27 tonight after the close (11:00 PM EET). Options imply about a 7–8% move either way.'
+    sources:
+    - name: TipRanks
+      url: https://www.tipranks.com/news/micron-last-minute-q1-earnings-alert-options-traders-expect-a-7-95-move-in-mu-stock
+  - text: 'Fed January hike odds repricing: 80.4% (CME FedWatch, 16 Dec) to 83% (Kalshi, 17 Dec) for +25 bp at the 26–27 Jan FOMC.'
+    sources:
+    - name: CME
+      url: https://www.cmegroup.com/videos/2026/12/16/gold-futures-slide-2-5-as-fed-hike-probability-hits-80-4-12-1.html
+    - name: Kalshi
+      url: https://kalshi.com/economics/fed-rate-odds
+events:
+- name: Accenture
+  ticker: ACN
+  tv: NYSE:ACN
+  px: ACN
+  market: US
+  at: '2026-12-17T09:30:00-05:00'
+  session: BMO
+  timing: Before open (reported; clock = US open)
+  ah: false
+  headline: 'Q1 FY27 reported: beat at $4.06 EPS and $19.44B revenue; Q2 revenue outlook below estimates and EPS outlook cut.'
+  good: 'Reported. Day: −2.92% close at $214.24 (prior $220.90).'
+  bad: ''
+  last: 'Today (17 Dec, BMO): beat, Q2 guide cut → same-session −2.92%.'
+  sources:
+  - name: StockAnalysis
+    url: https://stockanalysis.com/news/acn-q1-fy2027-earnings-beat/
+  - name: Yahoo Finance
+    url: https://uk.finance.yahoo.com/quote/ACN/history/
+- name: Cintas
+  ticker: CTAS
+  tv: NASDAQ:CTAS
+  px: CTAS
+  market: US
+  at: '2026-12-17T09:30:00-05:00'
+  session: BMO
+  timing: Before open (reported; clock = US open)
+  ah: false
+  headline: 'FQ2 FY27 reported: revenue and adjusted EPS beat; FY27 guidance raised.'
+  good: 'Reported. Day: about +3.48%.'
+  bad: ''
+  last: 'Today (17 Dec, BMO): beat and raise → same-session about +3.48%.'
+  sources:
+  - name: Benzinga
+    url: https://www.benzinga.com/markets/earnings/26/12/64266146/cintas-boosts-profit-forecast-on-strong-demand-stands-firm-on-unifirst-acquisition
+- name: General Mills
+  ticker: GIS
+  tv: NYSE:GIS
+  px: GIS
+  market: US
+  at: '2026-12-17T09:30:00-05:00'
+  session: BMO
+  timing: Before open (reported; clock = US open)
+  ah: false
+  headline: 'FQ2 FY27 reported: adjusted EPS $1.06 vs $0.94 est.; revenue slightly below; cost pressure.'
+  good: 'Reported. Day: about +2.01%.'
+  bad: ''
+  last: 'Today (17 Dec, BMO): EPS beat, revenue slight miss → same-session about +2.01%.'
+  sources:
+  - name: Investing.com
+    url: https://www.investing.com/news/earnings/general-mills-stock-rises-as-q2-adjusted-eps-beats-estimates-5092311
+- name: FactSet
+  ticker: FDS
+  tv: NYSE:FDS
+  px: FDS
+  market: US
+  at: '2026-12-17T09:30:00-05:00'
+  session: BMO
+  timing: Before open (reported; clock = US open)
+  ah: false
+  headline: 'FQ1 FY27 reported: adjusted EPS $5.25 vs $5.01 est.'
+  good: 'Reported. Day: −0.63% to $300.60.'
+  bad: ''
+  last: 'Today (17 Dec, BMO): EPS beat → same-session −0.63%.'
+  sources:
+  - name: exa (FDS quote)
+    url: https://exa.ai/library/markets/stocks/FDS
+- name: CarMax
+  ticker: KMX
+  tv: NYSE:KMX
+  px: KMX
+  market: US
+  at: '2026-12-17T09:30:00-05:00'
+  session: BMO
+  timing: Before open (reported; clock = US open)
+  ah: false
+  headline: 'FQ3 FY27 reported: EPS $0.76 vs $0.42 est.; revenue beat.'
+  good: 'Reported. Intraday 17 Dec: +14.44% at $56.56.'
+  bad: ''
+  last: 'Today (17 Dec, BMO): EPS and revenue beat → same-session about +14% (intraday quote).'
+  sources:
+  - name: Investing.com
+    url: https://www.investing.com/news/earnings/carmax-stock-surges-6-on-strong-q3-earnings-beat-93CH-5092087
+  - name: exa (KMX quote)
+    url: https://exa.ai/library/markets/stocks/KMX
+- name: Micron Technology
+  ticker: MU
+  tv: NASDAQ:MU
+  px: MU
+  market: US
+  at: '2026-12-17T16:00:00-05:00'
+  session: AMC
+  timing: After close · release ~4:00 PM ET (11:00 PM EET), call 4:30 PM ET (11:30 PM EET)
+  ah: true
+  headline: 'Q1 FY27 earnings. Consensus about $62B revenue ($61.8–62.3B) and $38.28 EPS vs company guide $61.5B / $38.15; 86.25% gross margin floor in focus.'
+  good: 'Options-implied about ±6.8% to ±7.95% (about $766–$878 from ~$822 pre-market): up to about +8% on good news.'
+  bad: 'Down to about −8% on bad news (same options-implied range).'
+  last: 'Q4 FY26 (30 Sep, AMC): beat, adj. EPS $33.42 vs $31.61, revenue $54.23B vs $51.07B → next day (1 Oct) dipped then closed about +3%.'
+  sources:
+  - name: TipRanks
+    url: https://www.tipranks.com/news/micron-last-minute-q1-earnings-alert-options-traders-expect-a-7-95-move-in-mu-stock
+  - name: Seeking Alpha
+    url: https://seekingalpha.com/news/4683800-microns-options-prices-in-68-post-earnings-swing-wells-fargo-cuts-target
+  - name: CNBC (Q4)
+    url: https://www.cnbc.com/2026/09/30/micron-mu-q4-earnings-report-2026.html
+  - name: IBD (reaction)
+    url: https://www.investors.com/news/technology/micron-stock-mu-tough-crowd-after-fiscal-q4-beat/
+- name: Nike
+  ticker: NKE
+  tv: NYSE:NKE
+  px: NKE
+  market: US
+  at: '2026-12-17T16:15:00-05:00'
+  session: AMC
+  timing: After close · ~4:15 PM ET (11:15 PM EET)
+  ah: true
+  headline: 'Q2 FY27 earnings. Consensus about $11.11B revenue (about −10.6% YoY) and $0.37–$0.39 EPS.'
+  good: 'Options-implied about ±8.0% to ±8.3%: up to about +8% on good news.'
+  bad: 'Down to about −8% on bad news (same options-implied range).'
+  last: 'Q1 FY27 (1 Oct, AMC): EPS beat $0.48 vs ~$0.43–0.44, revenue miss $11.21B vs ~$11.32B → next day (2 Oct) −3.64% to $33.87.'
+  sources:
+  - name: TipRanks
+    url: https://www.tipranks.com/news/nike-last-minute-q2-earnings-alert-heres-what-analysts-and-options-traders-expect-from-nke-stock
+  - name: CNBC (Q1)
+    url: https://www.cnbc.com/2026/10/01/nike-nke-q1-2027-earnings.html
+  - name: YieldTerminal (reaction)
+    url: https://yieldterminalpro.com/reactions/NKE
+- name: Atomberg Technologies (IPO)
+  ticker: ATOMBERG
+  tv: NSE:ATOMBERG
+  px: in/ATOMBERG.NS
+  market: IN
+  at: '2026-12-18T10:00:00+05:30'
+  session: IPO listing
+  timing: Listing 10:00 AM IST (6:30 AM EET), NSE and BSE
+  ah: false
+  price_note: 'Issue ₹127 (band ₹120–127); not trading yet'
+  headline: 'Mainboard IPO listing. ₹1,329.36 Cr issue; subscribed 132.64x (QIB 143.64x, NII 146.42x, retail 82.54x). GMP ₹49 (+38.6%), down from a ₹60 peak.'
+  good: 'GMP-implied about +38.6% (≈₹176). GMP is unofficial and unregulated.'
+  bad: 'GMP often overshoots: in one 2026 study 47 of 84 positive-GMP IPOs opened below the implied level.'
+  last: 'IPO debut: no prior listing or report.'
+  sources:
+  - name: Chittorgarh
+    url: https://www.chittorgarh.com/ipo/atomberg-technologies-ipo/3227/
+  - name: IPOMarkets (GMP)
+    url: https://ipomarkets.com/ipo/atomberg-technologies-ipo-b3vjezp/gmp
+  - name: gmptoday (study)
+    url: https://gmptoday.in/gmp-accuracy-2026/
+- name: Oravel Stays / OYO (IPO)
+  ticker: PRISMOYO
+  tv: NSE:PRISMOYO
+  px: in/PRISMOYO.NS
+  market: IN
+  at: '2026-12-18T10:00:00+05:30'
+  session: IPO listing
+  timing: Listing 10:00 AM IST (6:30 AM EET), NSE and BSE
+  ah: false
+  price_note: 'Issue ₹13 (band ₹12–13); not trading yet'
+  headline: 'Mainboard IPO listing. Subscribed 1.74x (QIB 1.58x, NII 1.46x, retail 2.64x). Last GMP ₹0.'
+  good: 'GMP ₹0: flat implied listing (unofficial).'
+  bad: 'GMP ₹0 gives no cushion; small GMPs were close to a coin toss in 2025–26 studies.'
+  last: 'IPO debut: no prior listing or report.'
+  sources:
+  - name: IPOGuru
+    url: https://www.ipoguru.in/news/oravel-stays-ltd-oyo-ipo-listing-date-gmp
+  - name: gmpipowatch (study)
+    url: https://www.gmpipowatch.in/ipo-gmp-accuracy-report
+- name: Darden Restaurants
+  ticker: DRI
+  tv: NYSE:DRI
+  px: DRI
+  market: US
+  at: '2026-12-18T09:30:00-05:00'
+  session: BMO
+  timing: Before open (clock = US open)
+  ah: false
+  headline: 'Q2 FY27 earnings (date confirmed by Darden). Consensus about $2.26 EPS and $3.27B revenue.'
+  good: 'Options-implied about ±5.2% (estimates range ±5.2% to ±7.9%): up to about +5%.'
+  bad: 'Down to about −5% on bad news (same range).'
+  last: 'Q1 FY27 (24 Sep, BMO): slight miss, EPS $2.05 vs $2.06, revenue $3.20B vs $3.21B → about −2% in the morning; next day (25 Sep) −3.61% to $199.75.'
+  sources:
+  - name: Darden IR
+    url: https://investor.darden.com/news-releases/news-release-details/darden-restaurants-release-fiscal-2027-second-quarter-results
+  - name: Earnings Watcher (implied)
+    url: https://earnings-watcher.com/wiki/earnings-implied-moves-2026-12-14
+  - name: CNBC (Q1)
+    url: https://www.cnbc.com/2026/09/24/darden-restaurants-dri-q1-2027-earnings.html
+  - name: exa (DRI 25 Sep)
+    url: https://exa.ai/library/markets/stocks/DRI?date=2026-09-25&view=daily
+- name: Carnival
+  ticker: CCL
+  tv: NYSE:CCL
+  px: CCL
+  market: US
+  at: '2026-12-18T09:30:00-05:00'
+  session: BMO
+  timing: Before open (clock = US open); call 10:00 AM ET
+  ah: false
+  headline: 'Q4 2026 earnings. Consensus about $0.22 EPS and $6.47B revenue.'
+  good: 'Options-implied about ±6.2% (estimates ±6.0% to ±6.4%): up to about +6%.'
+  bad: 'Down to about −6% on bad news (same range).'
+  last: 'Q3 2026 (29 Sep, BMO): beat, adj. EPS $1.43 vs $1.35, revenue $8.44B vs $8.39B, FY raised → same session about +13% ($25.11).'
+  sources:
+  - name: Carnival IR
+    url: https://www.carnivalcorp.com/event/fourth-quarter-2026-earnings/
+  - name: Earnings Watcher (implied)
+    url: https://earnings-watcher.com/wiki/earnings-implied-moves-2026-12-14
+  - name: Motley Fool (Q3)
+    url: https://www.fool.com/coverage/stock-market-today/2026/09/29/stock-market-today-sept-29-carnival-surges-13-on-record-bookings-raised-guidance/
+- name: Paychex
+  ticker: PAYX
+  tv: NASDAQ:PAYX
+  px: PAYX
+  market: US
+  at: '2026-12-22T09:30:00-05:00'
+  session: BMO
+  timing: Before open (clock = US open)
+  ah: false
+  headline: 'Q2 FY27 earnings. Consensus EPS $1.28 (range $1.24–$1.30).'
+  good: 'Options-implied move: not verified.'
+  bad: ''
+  last: 'Q1 FY27 (Sep 2026): EPS beat $1.34 vs $1.32, revenue in line → report day −8.8%, next day −2.8%.'
+  sources:
+  - name: AlphaStreet
+    url: https://news.alphastreet.com/paychex-payx-q2-2027-preview-eps-est-1-28-reports-december-22/
+  - name: Motley Fool (Q1)
+    url: https://www.fool.com/investing/2026/09/23/why-paychex-stock-dropped-today/
+  - name: EarningsToday
+    url: https://www.earningstoday.com/stocks/PAYX
+- name: KB Home
+  ticker: KBH
+  tv: NYSE:KBH
+  px: KBH
+  market: US
+  at: '2026-12-22T16:00:00-05:00'
+  session: AMC
+  timing: After close (exact time not confirmed; clock = 4:00 PM ET close)
+  ah: true
+  headline: 'Q4 2026 earnings. Consensus about $1.21–$1.22 EPS and $1.56B revenue.'
+  good: 'Options-implied move: not verified.'
+  bad: ''
+  last: 'Q3 2026 (Sep 2026): EPS beat $1.05 vs $0.90, revenue in line → next-day reaction: sources differ (−3.0% vs about +3%), not verified.'
+  sources:
+  - name: AlphaStreet
+    url: https://news.alphastreet.com/kb-home-kbh-q4-2026-preview-eps-est-1-21-reports-december-22/
+  - name: Investing.com (Q3)
+    url: https://www.investing.com/news/earnings/kb-home-beats-q3-bottomline-estimates-shares-rise-3-93CH-4911620
+  - name: EarningsToday
+    url: https://www.earningstoday.com/stocks/KBH
+- name: US Nov PCE + Q3 GDP (third estimate)
+  ticker: SPY
+  tv: AMEX:SPY
+  px: SPY
+  market: US
+  at: '2026-12-23T08:30:00-05:00'
+  session: Macro
+  timing: 8:30 AM ET (3:30 PM EET), BEA
+  ah: false
+  headline: 'Personal Income and Outlays (Nov 2026) and GDP third estimate (Q3 2026), same release time.'
+  good: 'Expected move: not published. Softer core PCE would weigh against a January hike.'
+  bad: 'A hot core PCE would support the January hike pricing.'
+  last: 'Prior: Oct PCE (25 Nov) ran hot at 3.8% headline and 3.3% core YoY; next-day index reaction not verified.'
+  sources:
+  - name: BEA schedule
+    url: https://www.bea.gov/news/schedule
+  - name: BEA (Oct PCE)
+    url: https://www.bea.gov/news/2026/personal-income-and-outlays-october-2026
+- name: Svatantra Microfin (IPO)
+  ticker: Svatantra Microfin
+  tv: ''
+  px: ''
+  market: IN
+  at: '2026-12-23T10:00:00+05:30'
+  session: IPO listing
+  timing: Listing 10:00 AM IST (6:30 AM EET), NSE and BSE mainboard
+  ah: false
+  price_note: 'Issue price not verified'
+  headline: 'Mainboard IPO listing scheduled 23 Dec.'
+  good: 'GMP and subscription: not verified.'
+  bad: ''
+  last: 'IPO debut: no prior listing or report.'
+  sources:
+  - name: Kotak Neo
+    url: https://www.kotakneo.com/ipo/svatantra-microfin-ipo/
+- name: Carlsberg India (IPO)
+  ticker: CARLINDIA
+  tv: NSE:CARLINDIA
+  px: in/CARLINDIA.NS
+  market: IN
+  at: '2026-12-24T10:00:00+05:30'
+  session: IPO listing
+  timing: Listing 10:00 AM IST (6:30 AM EET), NSE and BSE
+  ah: false
+  price_note: 'Band ₹404–425; bidding 17–21 Dec'
+  headline: 'Mainboard IPO, bidding 17–21 Dec, listing 24 Dec. Day-one subscription 0.80x (QIB 0.22x, NII 1.46x, retail 0.86x).'
+  good: 'GMP: not verified.'
+  bad: ''
+  last: 'IPO debut: no prior listing or report.'
+  sources:
+  - name: Chittorgarh
+    url: https://www.chittorgarh.com/news-detail/ipo/confirmed-ipo/carlsberg-india-ipo/31712/
+  - name: NSE issue info
+    url: https://www.nseindia.in/market-data/issue-information?series=EQ&symbol=CARLINDIA&type=Upcoming
+- name: Fed January FOMC (26–27 Jan 2027)
+  ticker: QQQ
+  tv: NASDAQ:QQQ
+  px: QQQ
+  market: US
+  at: '2027-01-27T14:00:00-05:00'
+  session: FOMC
+  timing: Statement 2:00 PM ET (9:00 PM EET), standard FOMC time
+  ah: false
+  headline: 'Market prices 80–84% odds of +25 bp to 4.25–4.50% (CME FedWatch 80.4% on 16 Dec; Kalshi 83% on 17 Dec). Swing data first: Nov PCE (23 Dec), Dec jobs, Dec CPI.'
+  good: 'Priced-in 25 bp hikes 2022–2026: Nasdaq day-of range −0.46% to +3.77%; the press-conference tone and yields drive the move.'
+  bad: 'A true 25 bp surprise has historically moved broad equities about 1% the opposite way (Bernanke and Kuttner).'
+  last: 'Prior: 9 Dec 2026 +25 bp to 4.00–4.25% (unanimous) → Nasdaq +0.16% day-of, −3.03% next day (10 Dec).'
+  sources:
+  - name: CME
+    url: https://www.cmegroup.com/videos/2026/12/16/gold-futures-slide-2-5-as-fed-hike-probability-hits-80-4-12-1.html
+  - name: Kalshi
+    url: https://kalshi.com/economics/fed-rate-odds
+  - name: Fed (9 Dec)
+    url: https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm
+  - name: Bernanke & Kuttner
+    url: https://onlinelibrary.wiley.com/doi/10.1111/j.1540-6261.2005.00760.x
+caution:
+  text: Options-implied and GMP-implied moves are market estimates, not forecasts; actual moves often fall outside them. Already-reported rows show the observed move on 17 Dec (intraday where marked).
