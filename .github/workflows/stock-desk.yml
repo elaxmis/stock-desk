@@ -12,15 +12,21 @@ on:
     - cron: '47 14 * * 1-5'   # pre-market backup
     - cron: '23 16 * * 1-5'   # intraday (summer)
     - cron: '23 17 * * 1-5'   # intraday (winter) / backup in summer
+    - cron: '37 17 * * 1-5'   # intraday backup (17 Dec 2026: no trigger started between 19:10 and 19:57 Helsinki)
     - cron: '53 17 * * 1-5'   # intraday backup
+    - cron: '13 18 * * 1-5'   # intraday backup
     - cron: '17 21 * * 1-5'   # after-close catch-up: runs the intraday slot with the real close if it was missed
     - cron: '41 23 * * 1-5'   # late catch-up (still the same New York date)
     # India (NSE 09:15-15:30 IST = 03:45-10:00 UTC). These run the India part only (market=IN); every US slot above
     # refreshes India too, so a dropped India trigger is caught by the next US run. Helsinki = UTC+2 in winter, +3 in summer.
     - cron: '41 4 * * 1-5'    # in-open  ~10:11 IST (06:41 Helsinki winter)
     - cron: '17 5 * * 1-5'    # in-open backup
+    - cron: '53 5 * * 1-5'    # in-open backup (17 Dec 2026: GitHub started none of the 04:41/05:17/07:43/08:19 triggers)
+    - cron: '29 6 * * 1-5'    # in-open backup
     - cron: '43 7 * * 1-5'    # in-mid   ~13:13 IST (09:43 Helsinki winter)
     - cron: '19 8 * * 1-5'    # in-mid backup
+    - cron: '59 8 * * 1-5'    # in-mid backup
+    - cron: '37 9 * * 1-5'    # in-mid backup
     - cron: '23 10 * * 1-5'   # in-close ~15:53 IST, after the 15:30 close (12:23 Helsinki winter)
     - cron: '7 11 * * 1-5'    # in-close backup
   workflow_dispatch:

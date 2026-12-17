@@ -18,6 +18,8 @@ import macro_view as MCV
 import ipo_view as IPV
 import catalyst_view as CRV
 import india as INM
+import autoreload as AR
+BUILD=AR.build_id()   # page build id; version.json beside each page lets an open tab reload itself (autoreload.py)
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
 DL=json.load(open(f"{ROOT}/data/download.json")) if os.path.exists(f"{ROOT}/data/download.json") else {'ok':0,'fail':[]}
@@ -275,10 +277,12 @@ input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:
 <!--US-START--><div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
 <div class=miss id=miss><b>Run missed.</b> The scheduled run due <span id=due></span> has not updated this page. Start one from GitHub Actions (stock-desk, Run workflow) or check the Actions log.</div>
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};
-document.getElementById('nr').textContent=f(t);if(Date.now()>t+90*60000){{document.getElementById('due').textContent=f(t);document.getElementById('miss').style.display='block'}}}})();</script>
+document.getElementById('nr').textContent=f(t);var m=function(){{if(Date.now()>t+90*60000){{document.getElementById('due').textContent=f(t);document.getElementById('miss').style.display='block'}}}};m();setInterval(m,60000)}})();</script>
+{AR.script(BUILD,'/guest/version.json' if guest else '/version.json')}
 {radios}{panes}<!--US-END-->
 </body></html>"""
 open(f"{ROOT}/dashboard/index.html","w").write(build(False))
+open(f"{ROOT}/dashboard/version.json","w").write(AR.version_json(BUILD))   # owner tab auto-reload
 if os.path.exists(f"{ROOT}/results/equity.png"): shutil.copy(f"{ROOT}/results/equity.png",f"{ROOT}/dashboard/backtest.png")
 G=f"{ROOT}/dashboard/guest"; shutil.rmtree(G,ignore_errors=True); os.makedirs(G)
 for f in ("market.png","backtest.png","seasonality.png","market_in.png"):
@@ -287,4 +291,4 @@ gp=build(True)
 _IH={IV.IN.nse(t):h for t,h in ((RI or {}).get('holdings') or {}).items()}; _INN={IV.IN.nse(t):h.get('name') for t,h in ((RI or {}).get('holdings') or {}).items()}
 leaks=GV.leak_check(gp,{**R['holdings'],**_IH},R.get('long_term',{}),lambda t:name(t) or _INN.get(t))
 if leaks: raise SystemExit(f"guest page leak check failed: {leaks}")
-open(f"{G}/index.html","w").write(gp); log("dashboard written (full + guest), guest leak check passed"+(f"; recovery tab rows: {len(RCV['full'])} pass all 7, {len(RCV['near'])} near misses" if RCV else "; recovery tab: no data"))
+open(f"{G}/index.html","w").write(gp); open(f"{G}/version.json","w").write(AR.version_json(BUILD)); log("dashboard written (full + guest), guest leak check passed"+(f"; recovery tab rows: {len(RCV['full'])} pass all 7, {len(RCV['near'])} near misses" if RCV else "; recovery tab: no data"))
