@@ -16,7 +16,10 @@ import trending_view as TV
 import screens as SC
 import macro_view as MCV
 import ipo_view as IPV
+import catalyst_view as CRV
 import india as INM
+import autoreload as AR
+BUILD=AR.build_id()   # page build id; version.json beside each page lets an open tab reload itself (autoreload.py)
 R=json.load(open(f"{ROOT}/results.json")); A=json.load(open(f"{ROOT}/alerts.json"))
 NE=json.load(open(f"{ROOT}/data/edgar.json")) if os.path.exists(f"{ROOT}/data/edgar.json") else {}
 DL=json.load(open(f"{ROOT}/data/download.json")) if os.path.exists(f"{ROOT}/data/download.json") else {'ok':0,'fail':[]}
@@ -30,6 +33,7 @@ try: UNI_US,UNI_IN=SC.us_universe(),SC.in_universe()
 except Exception: UNI_US,UNI_IN=[],[]
 WLD=json.load(open(f"{ROOT}/data/world.json")) if os.path.exists(f"{ROOT}/data/world.json") else {}   # world.py (daily, display only)
 IPO=IPV.load()   # 2027 IPO calendar tab (static snapshot, display only)
+CAT=CRV.load()   # Catalyst radar tab (static snapshot + run price cache, display only)
 MAC=json.load(open(f"{ROOT}/data/macro_dates.json")) if os.path.exists(f"{ROOT}/data/macro_dates.json") else {}   # macro_dates.py (weekly, display only)
 TRD=json.load(open(f"{ROOT}/data/trending.json")) if os.path.exists(f"{ROOT}/data/trending.json") else {}   # trending.py (daily, display only)
 MKT=json.load(open(f"{ROOT}/data/markets.json")) if os.path.exists(f"{ROOT}/data/markets.json") else {}   # markets.py (display only)
@@ -159,7 +163,7 @@ def build(guest):
     p=_build(guest); i,j=p.index('<!--US-START-->'),p.index('<!--US-END-->')
     in_held={INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})}
     india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"),an=AV,fund=lambda tks:FV.toggle(FUN,[INM.yahoo(t) for t in tks],'IN',guest,in_held,table,disp=INM.nse),
-                    screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse)+[('dv','Dividends',DV.tab(DIV,UNI_IN,'IN',guest,in_held,table,disp=INM.nse)),('fu','Fundamentals',FV.tab(FUN,'IN',guest,in_held,table,disp=INM.nse)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all()))])
+                    screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse)+[('dv','Dividends',DV.tab(DIV,UNI_IN,'IN',guest,in_held,table,disp=INM.nse)),('fu','Fundamentals',FV.tab(FUN,'IN',guest,in_held,table,disp=INM.nse)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))])
     p=p[:i]+IV.market_switch(p[i+len('<!--US-START-->'):j],india)+p[j+len('<!--US-END-->'):]
     p=p.replace('</body>',"<script>"+TABLES_JS+"</script></body>",1)   # sort + filter for every data table
     return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+FILTER_CSS+'</style></head>',1)
@@ -251,7 +255,7 @@ def _build(guest):
 <h2>Run stats</h2><div class=note>Slot {e(R.get('slot',''))}. Prices updated for {DL['ok']} tickers, failed: {e(', '.join(DL['fail'][:30])) or 'none'}. Analysis {R['runtime_s']}s.</div>"""
     held=set(R['holdings'])|set(R.get('long_term',{}))
     rcv=RC.render(RCV,guest,held,lambda h:GV.safe_text(h,R['holdings'],R.get('long_term',{}),name),an=AV)
-    tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv)]+SV.tabs(SCR.get('US'),AV,'US',guest,held,table)+[('dv','Dividends',DV.tab(DIV,UNI_US,'US',guest,held,table)),('fu','Fundamentals',FV.tab(FUN,'US',guest,held,table)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('bt','Backtest',btab),('mk','Market',market)]
+    tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv)]+SV.tabs(SCR.get('US'),AV,'US',guest,held,table)+[('dv','Dividends',DV.tab(DIV,UNI_US,'US',guest,held,table)),('fu','Fundamentals',FV.tab(FUN,'US',guest,held,table)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all())),('bt','Backtest',btab),('mk','Market',market)]
     radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}><label for=t_{k}>{n}</label>" for i,(k,n,_) in enumerate(tabs))
     panes="".join(f"<section class=pane id=p_{k}>{c}</section>" for k,_,c in tabs)
     css_show=" ".join(f"#t_{k}:checked~#p_{k}{{display:block}}" for k,_,_ in tabs)
@@ -273,10 +277,12 @@ input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:
 <!--US-START--><div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
 <div class=miss id=miss><b>Run missed.</b> The scheduled run due <span id=due></span> has not updated this page. Start one from GitHub Actions (stock-desk, Run workflow) or check the Actions log.</div>
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};
-document.getElementById('nr').textContent=f(t);if(Date.now()>t+90*60000){{document.getElementById('due').textContent=f(t);document.getElementById('miss').style.display='block'}}}})();</script>
+document.getElementById('nr').textContent=f(t);var m=function(){{if(Date.now()>t+90*60000){{document.getElementById('due').textContent=f(t);document.getElementById('miss').style.display='block'}}}};m();setInterval(m,60000)}})();</script>
+{AR.script(BUILD,'/guest/version.json' if guest else '/version.json')}
 {radios}{panes}<!--US-END-->
 </body></html>"""
 open(f"{ROOT}/dashboard/index.html","w").write(build(False))
+open(f"{ROOT}/dashboard/version.json","w").write(AR.version_json(BUILD))   # owner tab auto-reload
 if os.path.exists(f"{ROOT}/results/equity.png"): shutil.copy(f"{ROOT}/results/equity.png",f"{ROOT}/dashboard/backtest.png")
 G=f"{ROOT}/dashboard/guest"; shutil.rmtree(G,ignore_errors=True); os.makedirs(G)
 for f in ("market.png","backtest.png","seasonality.png","market_in.png"):
@@ -285,4 +291,4 @@ gp=build(True)
 _IH={IV.IN.nse(t):h for t,h in ((RI or {}).get('holdings') or {}).items()}; _INN={IV.IN.nse(t):h.get('name') for t,h in ((RI or {}).get('holdings') or {}).items()}
 leaks=GV.leak_check(gp,{**R['holdings'],**_IH},R.get('long_term',{}),lambda t:name(t) or _INN.get(t))
 if leaks: raise SystemExit(f"guest page leak check failed: {leaks}")
-open(f"{G}/index.html","w").write(gp); log("dashboard written (full + guest), guest leak check passed"+(f"; recovery tab rows: {len(RCV['full'])} pass all 7, {len(RCV['near'])} near misses" if RCV else "; recovery tab: no data"))
+open(f"{G}/index.html","w").write(gp); open(f"{G}/version.json","w").write(AR.version_json(BUILD)); log("dashboard written (full + guest), guest leak check passed"+(f"; recovery tab rows: {len(RCV['full'])} pass all 7, {len(RCV['near'])} near misses" if RCV else "; recovery tab: no data"))
