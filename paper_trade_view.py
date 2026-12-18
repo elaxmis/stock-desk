@@ -60,9 +60,12 @@ CSS = (
     "@media (max-width:720px){"
     ".pt-wrap td.stk,.pt-wrap th.stk{position:static;box-shadow:none}"
     ".pt-ctl{gap:6px;padding:8px}"
+    ".pt-ctl button{min-height:40px;padding:8px 12px;font-size:14px}"
+    ".pt-ctl select{font-size:16px;min-height:40px;padding:8px 10px}"
     ".pt-ts{margin-left:0;width:100%}"
     ".pt-cards{grid-template-columns:repeat(2,minmax(0,1fr))}"
     "}"
+    "@media (max-width:360px){.pt-cards{grid-template-columns:1fr}}"
     "</style>"
 )
 

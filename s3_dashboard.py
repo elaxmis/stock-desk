@@ -151,8 +151,55 @@ function say(m,err){s.style.display='block';s.style.color=err?'#c62828':'#555';s
 b.onclick=function(){b.disabled=true;say('Starting...');fetch('/api/refresh',{method:'POST',headers:{'X-Refresh':'1'},credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return[r.status,j]})}).then(function(a){var c=a[0],j=a[1];
  if(c===202){b.textContent='Started';say(j.message||'Started, the page updates in about 4 minutes.');setTimeout(function(){location.href='/guest/?r='+Date.now()},270000)}
  else{b.disabled=false;say(j.message||('Error '+c),c!==409)}}).catch(function(){b.disabled=false;say('Could not reach the refresh service.',true)})};})();</script>"""   # public page: POST only, 15-minute shared cooldown (functions/api/refresh.js)
-TABIN_CSS=("input[name=tabin]{display:none} input[name=tabin]+label{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;"
-           "border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600} input[name=tabin]:checked+label{background:#fff} ")
+TABIN_CSS=("input[name=tabin]{display:none} ")
+MOBILE_CSS=(
+    "*,*::before,*::after{box-sizing:border-box} html,body{max-width:100%;overflow-x:clip} "
+    ".topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px} "
+    ".topbar h1{margin:0;font-size:20px;line-height:1.25} "
+    ".topbar-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end} "
+    ".topbar-act .lo{float:none;margin:0 !important} "
+    ".topbar-act #rfs{float:none !important;clear:none !important;flex-basis:100%;text-align:right;margin:2px 0 0 !important} "
+    ".tabbar{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end;margin-top:6px} "
+    ".tabbar label{display:inline-flex;align-items:center;padding:8px 14px;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600;user-select:none;-webkit-user-select:none} "
+    ".note,.light,.strong,.plan,.pend,.miss,details.why,li{overflow-wrap:anywhere;word-wrap:break-word} "
+    "@media (max-width:768px){"
+    "body{padding:10px calc(10px + env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));font-size:14px;-webkit-text-size-adjust:100%}"
+    ".topbar{align-items:flex-start;gap:8px}"
+    ".topbar h1{font-size:19px}"
+    ".topbar-act{width:100%;justify-content:flex-start;gap:8px}"
+    ".topbar-act .lo{min-height:40px;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;touch-action:manipulation}"
+    ".topbar-act #rfs{text-align:left}"
+    "input[name=mkt]+label{min-height:40px;padding:8px 18px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;touch-action:manipulation}"
+    ".tabbar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;white-space:nowrap;gap:6px;padding:4px 2px 6px;margin:6px 0 0;border-bottom:1px solid #ccc}"
+    ".tabbar::-webkit-scrollbar{display:none}"
+    ".tabbar label{flex:0 0 auto;min-height:40px;padding:8px 14px;border:1px solid #ccc;border-radius:10px;font-size:14px;line-height:1.2;touch-action:manipulation}"
+    ".pane{border-top:none;padding-top:8px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}"
+    ".tw{max-height:none;overflow-y:visible;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;margin-bottom:12px}"
+    "td.stk,th.stk,th{position:static;left:auto;top:auto;z-index:auto;box-shadow:none}"
+    "table{font-size:12.5px} td,th{padding:6px 7px}"
+    ".fb{gap:8px;margin:8px 0}"
+    ".fb select,.fb input,.pt-ctl select,.pt-ctl input{font-size:16px;min-height:40px;padding:8px 10px;max-width:100%}"
+    ".fb select,.fb input[type=search],.fb input[type=text]{flex:1 1 150px}"
+    ".light,.strong,.plan,.pend,.miss{padding:12px;font-size:14px}"
+    ".light b{font-size:19px} .strong>b{font-size:17px}"
+    "h2{font-size:17px;margin:18px 0 6px}"
+    "details.why{min-width:0;width:100%;padding:8px 10px}"
+    "details.why summary,details.fund summary{min-height:36px;display:flex;align-items:center}"
+    ".cr-ctl button,.pt-ctl button{min-height:40px;padding:8px 12px;font-size:14px;touch-action:manipulation}"
+    "button.lo{min-height:38px;padding:6px 12px;font-size:13px;touch-action:manipulation}"
+    "} "
+)
+MOBILE_JS=(
+    "(function(){function centerTab(inp){if(!inp||!inp.id)return;"
+    "var lbl=document.querySelector('.tabbar label[for="'+inp.id+'"]');"
+    "if(lbl&&lbl.scrollIntoView)lbl.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});}"
+    "document.querySelectorAll('input[name=tab],input[name=tabin]').forEach(function(inp){"
+    "inp.addEventListener('change',function(){if(inp.checked)centerTab(inp);});});"
+    "document.querySelectorAll('input[name=mkt]').forEach(function(inp){"
+    "inp.addEventListener('change',function(){"
+    "var active=document.querySelector(inp.id==='m_in'?'#mk_in input[name=tabin]:checked':'#mk_us input[name=tab]:checked');"
+    "if(active)setTimeout(function(){centerTab(active);},30);});});})();"
+)
 TABLES_JS=open(f"{ROOT}/dashboard_js/tables.js").read()
 FILTER_CSS=(".fb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0} .fb select,.fb input{font:13px system-ui,sans-serif;padding:3px 6px;border:1px solid #ccc;border-radius:6px;background:#fff} "
             "th .sa{color:#888;font-size:11px} ")
@@ -167,8 +214,8 @@ def build(guest):
     india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"),an=AV,fund=lambda tks:FV.toggle(FUN,[INM.yahoo(t) for t in tks],'IN',guest,in_held,table,disp=INM.nse),
                     screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse)+[('dv','Dividends',DV.tab(DIV,UNI_IN,'IN',guest,in_held,table,disp=INM.nse)),('fu','Fundamentals',FV.tab(FUN,'IN',guest,in_held,table,disp=INM.nse)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))])
     p=p[:i]+IV.market_switch(p[i+len('<!--US-START-->'):j],india)+p[j+len('<!--US-END-->'):]
-    p=p.replace('</body>',"<script>"+TABLES_JS+"</script></body>",1)   # sort + filter for every data table
-    return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+FILTER_CSS+'</style></head>',1)
+    p=p.replace('</body>',"<script>"+TABLES_JS+"</script><script>"+MOBILE_JS+"</script></body>",1)   # sort + filter + mobile tab scroll
+    return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+FILTER_CSS+MOBILE_CSS+'</style></head>',1)
 def _build(guest):
     HOLD=set(R['holdings'])|set(R.get('long_term',{})) if guest else set()
     setups=GV.ranked([dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD])   # guest: renumbered after removing held names
@@ -258,12 +305,13 @@ def _build(guest):
     held=set(R['holdings'])|set(R.get('long_term',{}))
     rcv=RC.render(RCV,guest,held,lambda h:GV.safe_text(h,R['holdings'],R.get('long_term',{}),name),an=AV)
     tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv)]+SV.tabs(SCR.get('US'),AV,'US',guest,held,table)+[('dv','Dividends',DV.tab(DIV,UNI_US,'US',guest,held,table)),('fu','Fundamentals',FV.tab(FUN,'US',guest,held,table)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))]+([] if guest else [('pt','Paper Trade',PTV.render(PAPER))])+ [('bt','Backtest',btab),('mk','Market',market)]
-    radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}><label for=t_{k}>{n}</label>" for i,(k,n,_) in enumerate(tabs))
+    radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}>" for i,(k,_,_) in enumerate(tabs))
+    tabbar="<div class=tabbar role=tablist>"+"".join(f"<label for=t_{k} role=tab>{n}</label>" for k,n,_ in tabs)+"</div>"
     panes="".join(f"<section class=pane id=p_{k}>{c}</section>" for k,_,c in tabs)
-    css_show=" ".join(f"#t_{k}:checked~#p_{k}{{display:block}}" for k,_,_ in tabs)
-    return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+    css_show=" ".join(f"#t_{k}:checked~#p_{k}{{display:block}} #t_{k}:checked~.tabbar label[for=t_{k}]{{background:#fff;color:#111;border-color:#999}}" for k,_,_ in tabs)
+    return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name=apple-mobile-web-app-capable content=yes><title>Stock desk{" (guest)" if guest else ""}</title><style>
-body{{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0;padding:12px;max-width:960px;margin:auto;color:#222;background:#fafafa}}
+body{{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0 auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px));max-width:960px;color:#222;background:#fafafa}}
 a.tk{{color:#0b57d0;font-weight:600;text-decoration:none;white-space:nowrap}}a.tk:hover{{text-decoration:underline}}
 .light{{background:{col};color:#fff;border-radius:12px;padding:14px;margin:8px 0}} .light b{{font-size:22px}} .pend{{background:#fff4ce;border:1px solid #e0c060;border-radius:10px;padding:10px;margin:8px 0}}
 .strong{{background:#fff8e1;border:3px solid #f9a825;border-radius:12px;padding:12px;margin:10px 0;font-size:16px}} .strong>b{{font-size:20px;color:#e65100}} .plan{{background:#eef5ff;border:1px solid #9cc0ef;border-radius:10px;padding:10px;margin:8px 0;line-height:1.5}}
@@ -275,13 +323,13 @@ details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:
 .lo{{float:right;margin-top:4px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;text-decoration:none;font-weight:600}} input[name=tab]{{display:none}} input[name=tab]+label{{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600}}
 input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:1px solid #ccc;padding-top:6px}} {css_show}
 </style></head><body>
-{GUEST_LOGIN if guest else LOGOUT}<h1 style="font-size:20px">Stock desk{" · guest view" if guest else ""}</h1>{GUEST_REFRESH if guest else REFRESH}
+<header class=topbar><h1>Stock desk{" · guest view" if guest else ""}</h1><div class=topbar-act>{GUEST_REFRESH if guest else REFRESH}{GUEST_LOGIN if guest else LOGOUT}</div></header>
 <!--US-START--><div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
 <div class=miss id=miss><b>Run missed.</b> The scheduled run due <span id=due></span> has not updated this page. Start one from GitHub Actions (stock-desk, Run workflow) or check the Actions log.</div>
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};
 document.getElementById('nr').textContent=f(t);var m=function(){{if(Date.now()>t+90*60000){{document.getElementById('due').textContent=f(t);document.getElementById('miss').style.display='block'}}}};m();setInterval(m,60000)}})();</script>
 {AR.script(BUILD,'/guest/version.json' if guest else '/version.json')}
-{radios}{panes}<!--US-END-->
+{radios}{tabbar}{panes}<!--US-END-->
 </body></html>"""
 open(f"{ROOT}/dashboard/index.html","w").write(build(False))
 open(f"{ROOT}/dashboard/version.json","w").write(AR.version_json(BUILD))   # owner tab auto-reload
