@@ -1,15 +1,21 @@
 """Decide whether this scheduled trigger should run, and as which slot.
-Slots: premarket = NYSE open - 60 min (15:30 Helsinki most of the year), intraday = open + 180 min (~19:30 Helsinki).
-GitHub's scheduler often starts cron runs late (on 4 Dec 2026 every trigger came 7-11 hours late) and can drop runs
-at the top of the hour, so a late trigger still runs the latest slot that is due today (New York date):
-  premarket window: from 15 min before its target until 15 min before the intraday target
-  intraday window:  from 15 min before its target until 6 hours after the close (a late run then sees the real close)
-The (date, slot) marker restored from actions/cache by the workflow stops duplicates.
-India (RULES.md 10): NSE slots in-open (open + 60 min, ~10:15 IST), in-mid (open + 240 min, ~13:15 IST) and in-close
-(close + 20 min, ~15:50 IST), on NSE trading days (India date). A US slot refreshes both markets (market=ALL), an India
-slot only India (market=IN), a manual run both. The in-close window ends 2 h after the NSE close, before any US window."""
+30-minute cadence during active market hours (Mon-Fri, trading days only):
+  US (NYSE): every 30 min from pre-market (open - 60 min, 15 min buffer) through close + 30 min -> slot 'us-HHMM' (UTC),
+    plus a single 'us-close' catch-up slot from close + 30 min until close + 6 h (captures real close if a run was late).
+  India (NSE): every 30 min from open - 15 min through close + 30 min -> slot 'in-HHMM' (UTC),
+    plus a single 'in-close' catch-up slot from close + 30 min until close + 2 h (before any US window).
+The (date, slot) marker restored from actions/cache by the workflow stops duplicates within the same 30-min bucket,
+and concurrency (cancel-in-progress: false) prevents overlapping runs. A US slot refreshes both markets (market=ALL),
+an India slot only India (market=IN), and a manual dispatch (workflow_dispatch) always runs both."""
 import os
 import pandas as pd
+
+SLOT_MINUTES = 30
+
+def _bucket(prefix, now):
+    """30-minute UTC bucket slot id, e.g. 'us-1430' or 'in-0400'."""
+    m = (now.minute // SLOT_MINUTES) * SLOT_MINUTES
+    return f"{prefix}-{now.hour:02d}{m:02d}"
 
 def slot_targets(open_, close):
     return {'premarket':open_-pd.Timedelta(minutes=60),'intraday':min(open_+pd.Timedelta(minutes=180),close-pd.Timedelta(minutes=30))}
@@ -19,25 +25,36 @@ def decide(now, event, session):
     Returns (run, slot, reason)."""
     if event!='schedule': return True,'manual-'+now.strftime('%H%M'),'manual dispatch'
     if session is None: return False,'none','not an NYSE trading day (New York date)'
-    op,cl=session; t=slot_targets(op,cl)
-    if t['premarket']-pd.Timedelta(minutes=15)<=now<t['intraday']-pd.Timedelta(minutes=15):
-        late=now-t['premarket']; return True,'premarket',f"premarket slot (target {t['premarket'].tz_convert('Europe/Helsinki'):%H:%M} Helsinki, {int(late.total_seconds()//60)} min after target)"
-    if t['intraday']-pd.Timedelta(minutes=15)<=now<=cl+pd.Timedelta(hours=6):
-        late=now-t['intraday']; return True,'intraday',f"intraday slot (target {t['intraday'].tz_convert('Europe/Helsinki'):%H:%M} Helsinki, {int(late.total_seconds()//60)} min after target)"
+    op,cl=session
+    start=op-pd.Timedelta(minutes=75)          # pre-market (open - 60 min) with 15-min early buffer
+    active_end=cl+pd.Timedelta(minutes=30)     # 30 min after NYSE close
+    close_end=cl+pd.Timedelta(hours=6)         # late catch-up window for final close bar
+    if start<=now<=active_end:
+        slot=_bucket('us',now)
+        return True,slot,f"US 30-min market slot ({slot}, {now.tz_convert('Europe/Helsinki'):%H:%M} Helsinki)"
+    if active_end<now<=close_end:
+        return True,'us-close',f"US after-close catch-up ({now.tz_convert('Europe/Helsinki'):%H:%M} Helsinki)"
     return False,'none','before the premarket window or more than 6 h after the close'
 
 IN_SLOTS=(('in-open',60),('in-mid',240))
 def in_slot_targets(open_,close):
     t={k:open_+pd.Timedelta(minutes=m) for k,m in IN_SLOTS}; t['in-close']=close+pd.Timedelta(minutes=20); return t
+
 def decide_in(now,session):
     """India slot for a scheduled trigger. session: (open, close) UTC for today's NSE date (Asia/Kolkata), or None.
     Returns (run, slot, reason)."""
     if session is None: return False,'none','not an NSE trading day'
-    op,cl=session; t=in_slot_targets(op,cl); q=pd.Timedelta(minutes=15)
-    if t['in-open']-q<=now<t['in-mid']-q: return True,'in-open','India slot after the open'
-    if t['in-mid']-q<=now<t['in-close']-q: return True,'in-mid','India midday slot'
-    if t['in-close']-q<=now<=cl+pd.Timedelta(hours=2): return True,'in-close','India slot after the close'
+    op,cl=session
+    start=op-pd.Timedelta(minutes=15)          # 03:30 UTC (09:00 IST, 15 min before NSE open)
+    active_end=cl+pd.Timedelta(minutes=30)     # 10:30 UTC (16:00 IST, 30 min after NSE close)
+    close_end=cl+pd.Timedelta(hours=2)         # 12:00 UTC (before any US window)
+    if start<=now<=active_end:
+        slot=_bucket('in',now)
+        return True,slot,f"India 30-min market slot ({slot}, {now.tz_convert('Asia/Kolkata'):%H:%M} IST)"
+    if active_end<now<=close_end:
+        return True,'in-close','India slot after the close'
     return False,'none','outside the India windows'
+
 def route(now,event,us_session,in_session):
     """(run, slot, market, date) for this trigger: manual = both markets; a due US slot = both (India gets its finished
     close too); otherwise a due India slot = India only. date = the New York date for US slots, the India date for India slots."""
@@ -48,11 +65,13 @@ def route(now,event,us_session,in_session):
         if r2: return True,s2,'IN',str(now.tz_convert('Asia/Kolkata').date()),why2
         reason=reason+'; '+why2
     return False,'none','none',str(now.tz_convert('America/New_York').date()),reason
+
 def in_session_for(now):
     import pandas_market_calendars as mcal
     d=now.tz_convert('Asia/Kolkata').date()
     s=mcal.get_calendar('XNSE').schedule(start_date=d,end_date=d)
     return None if s.empty else (s.market_open.iloc[0],s.market_close.iloc[0])
+
 def session_for(now):
     import pandas_market_calendars as mcal
     d=now.tz_convert('America/New_York').date()

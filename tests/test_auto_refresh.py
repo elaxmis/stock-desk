@@ -41,14 +41,31 @@ def test_version_json_carries_only_the_build_id():
 U=lambda s: pd.Timestamp(s,tz='UTC')
 US=(U('2026-12-08 14:30'),U('2026-12-08 21:00'))   # NYSE, US winter time
 IN=(U('2026-12-08 03:45'),U('2026-12-08 10:00'))   # NSE
+def _expand_field(expr, lo, hi):
+    out=[]
+    for part in expr.split(','):
+        if '/' in part:
+            base,step=part.split('/'); step=int(step)
+            a,b=(lo,hi) if base=='*' else (map(int,base.split('-')) if '-' in base else (int(base),hi))
+            out.extend(range(a,b+1,step))
+        elif '-' in part:
+            a,b=map(int,part.split('-')); out.extend(range(a,b+1))
+        elif part=='*':
+            out.extend(range(lo,hi+1))
+        else:
+            out.append(int(part))
+    return sorted(set(out))
+
 def test_each_refresh_window_has_at_least_four_cron_triggers():
     wf=yaml.safe_load(open(f"{ROOT}/.github/workflows/stock-desk.yml"))
     crons=[c['cron'] for c in (wf.get('on') or wf.get(True))['schedule']]
-    slots={}
+    us_slots=set(); in_slots=set()
     for c in crons:
-        mi,h=c.split()[:2]; now=U(f'2026-12-08 {int(h):02d}:{int(mi):02d}')
-        run_,slot=G.route(now,'schedule',US,IN)[:2]
-        if run_: slots[slot]=slots.get(slot,0)+1
-    # intraday (19:30 Helsinki) counts only triggers before the after-close catch-ups
-    intraday=sum(1 for c in crons if 17<=int(c.split()[1])<=18)
-    assert slots.get('in-open',0)>=4 and slots.get('in-mid',0)>=4 and intraday>=4, (slots,intraday)
+        mi_s,h_s=c.split()[:2]
+        for h in _expand_field(h_s,0,23):
+            for mi in _expand_field(mi_s,0,59):
+                now=U(f'2026-12-08 {h:02d}:{mi:02d}')
+                run_,slot,mkt=G.route(now,'schedule',US,IN)[:3]
+                if run_ and mkt=='ALL': us_slots.add(slot)
+                if run_ and mkt=='IN': in_slots.add(slot)
+    assert len(us_slots)>=14 and len(in_slots)>=12, (len(us_slots),len(in_slots))
