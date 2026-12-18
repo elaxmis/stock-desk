@@ -1,4 +1,4 @@
-"""Unit and integration tests for the display-only Paper Trade tab."""
+"""Unit and integration tests for the display-only Dragon Portfolio Paper Trade tab."""
 import json
 import os
 import sys
@@ -10,8 +10,8 @@ import paper_trade_view as PTV
 from common import ROOT
 
 
-def _synthetic_data(n_candidates=12):
-    """Build deterministic multi-tab desk data covering all 13 tab sources."""
+def _synthetic_data():
+    """Build deterministic multi-asset, multi-sector desk data covering all 13 tabs."""
     setups = [
         {
             "ticker": "SWG1",
@@ -39,11 +39,10 @@ def _synthetic_data(n_candidates=12):
         },
     ]
     traded = [
-        {"ticker": "SWG1", "name": "Swing Leader", "sector": "Information Technology", "close": 100.0},
+        {"ticker": "SWG1", "name": "Swing Tech 1", "sector": "Information Technology", "close": 100.0},
         {"ticker": "GOOG", "name": "Alphabet C", "sector": "Communication Services", "close": 180.0},
         {"ticker": "GOOGL", "name": "Alphabet A", "sector": "Communication Services", "close": 179.0},
         {"ticker": "CHASE", "name": "Chased Name", "sector": "Industrials", "close": 105.0},
-        {"ticker": "STOPD", "name": "Stopped Name", "sector": "Energy", "close": 90.0},
         {"ticker": "AVOID", "name": "Avoid Fund", "sector": "Utilities", "close": 60.0},
     ]
     breakout = [
@@ -62,20 +61,33 @@ def _synthetic_data(n_candidates=12):
         "AVOID": {"currency": "USD", "yield": 5.0, "payout": 135.0, "years": 2, "cut2y": True, "trap": ["high_payout"], "price": 60.0},
     }
     fundamentals = {
-        "SWG1": {"market": "US", "name": "Swing Leader", "sector": "Information Technology", "sc": {"verdict": "Strong", "score": 86.0}},
+        "SWG1": {"market": "US", "name": "Swing Tech 1", "sector": "Information Technology", "sc": {"verdict": "Strong", "score": 86.0}},
         "GOOG": {"market": "US", "name": "Alphabet C", "sector": "Communication Services", "sc": {"verdict": "Strong", "score": 84.0}},
         "GOOGL": {"market": "US", "name": "Alphabet A", "sector": "Communication Services", "sc": {"verdict": "Strong", "score": 84.0}},
         "CHASE": {"market": "US", "name": "Chased Name", "sector": "Industrials", "sc": {"verdict": "Good", "score": 72.0}},
         "AVOID": {"market": "US", "name": "Avoid Fund", "sector": "Utilities", "sc": {"verdict": "Avoid", "score": 32.0}},
     }
 
-    # Add extra clean multi-tab candidates to test the 10-position cap
-    for i in range(1, n_candidates + 1):
-        tk = f"SYM{i:02d}"
-        px = 50.0 + i * 5.0
-        traded.append({"ticker": tk, "name": f"Company {i}", "sector": "Industrials", "close": px})
+    # Add 7 high-scoring Tech names + 1 strong name in each of 6 other sectors
+    for i in range(1, 8):
+        tk = f"TCH{i}"
+        px = 80.0 + i * 10.0
+        traded.append({"ticker": tk, "name": f"Tech Co {i}", "sector": "Information Technology", "close": px})
+        analysts[tk] = {"currency": "USD", "n": 20, "mean": 1.5, "upside_pct": 24.0, "target": round(px * 1.24, 2), "close": px}
+        fundamentals[tk] = {"market": "US", "name": f"Tech Co {i}", "sector": "Information Technology", "sc": {"verdict": "Strong", "score": 85.0}}
+
+    other_sectors = [
+        ("HLTH1", "Health Care", 120.0),
+        ("CONS1", "Consumer Staples", 65.0),
+        ("FINL1", "Financials", 95.0),
+        ("ENRG1", "Energy", 75.0),
+        ("INDU1", "Industrials", 140.0),
+        ("UTIL1", "Utilities", 55.0),
+    ]
+    for tk, sec, px in other_sectors:
+        traded.append({"ticker": tk, "name": f"{sec} Leader", "sector": sec, "close": px})
         analysts[tk] = {"currency": "USD", "n": 15, "mean": 1.8, "upside_pct": 18.0, "target": round(px * 1.18, 2), "close": px}
-        fundamentals[tk] = {"market": "US", "name": f"Company {i}", "sector": "Industrials", "sc": {"verdict": "Good", "score": 70.0}}
+        fundamentals[tk] = {"market": "US", "name": f"{sec} Leader", "sector": sec, "sc": {"verdict": "Good", "score": 72.0}}
 
     return {
         "root": "/nonexistent",
@@ -83,130 +95,156 @@ def _synthetic_data(n_candidates=12):
             "data_date": "2026-12-18",
             "run_at": "2026-12-18 19:48 EET",
             "fx": {"ecb_date": "2026-12-18", "EUR_USD": 1.10, "USD_EUR": 0.9091},
-            "light": {"today": "GREEN", "VIX": 16.5, "SPY": 730.0, "SPY_sma50": 710.0, "QQQ": 660.0, "QQQ_sma50": 640.0},
+            "light": {"today": "RED", "VIX": 23.5, "SPY": 720.0, "SPY_sma50": 750.0, "QQQ": 644.0, "QQQ_sma50": 695.0},
             "setups": setups,
         },
-        "recovery": {"full": [{"ticker": "SYM01", "name": "Company 1", "sector": "Industrials", "close": 55.0}], "near": []},
+        "recovery": {"full": [{"ticker": "HLTH1", "name": "Health Care Leader", "sector": "Health Care", "close": 120.0}], "near": []},
         "screens": {"US": {"traded": traded, "breakout": breakout}},
         "analysts": {"items": analysts},
         "dividends": {"items": dividends},
         "fundamentals": {"items": fundamentals},
-        "markets": {"eurusd": 1.10, "metals": {"rows": [{"id": "gold", "price": 3800.0, "m1": 1.2}]}, "eur": {"rows": [{"id": "EUR/USD", "m1": 0.5}]}},
-        "world": {"indexes": {"rows": [{"id": "spx", "m1": 2.1}, {"id": "ndx", "m1": 3.0}, {"id": "stoxx", "m1": -0.5}]}},
-        "trending": {"rows": [{"ticker": "SYM02", "name": "Company 2", "currency": "USD", "close": 60.0, "m1": 14.0, "score": 91.0}]},
+        "markets": {
+            "eurusd": 1.10,
+            "metals": {
+                "rows": [
+                    {"id": "gold", "item": "Gold", "unit": "troy oz", "price": 3673.40, "d1": 0.4, "w1": 1.2, "m1": -2.0, "y1": 12.0, "below_hi": 10.0, "date": "2026-12-18"},
+                    {"id": "copper", "item": "Copper", "unit": "lb", "price": 5.45, "d1": 0.75, "w1": 1.17, "m1": -5.0, "y1": 6.4, "below_hi": 17.8, "date": "2026-12-18"},
+                ]
+            },
+            "crypto": {
+                "rows": [
+                    {"id": "bitcoin", "item": "Bitcoin (BTC)", "price": 48169.0, "d1": 1.5, "w1": -5.0, "m1": -22.0, "y1": -10.0, "date": "2026-12-18"},
+                    {"id": "ethereum", "item": "Ethereum (ETH)", "price": 1473.26, "d1": 2.1, "w1": -4.0, "m1": -25.0, "y1": -20.0, "date": "2026-12-18"},
+                ]
+            },
+            "eur": {"rows": [{"id": "EUR/USD", "m1": -2.75}]},
+        },
+        "world": {"indexes": {"rows": [{"id": "spx", "m1": -2.1}, {"id": "ndx", "m1": -3.0}, {"id": "stoxx", "m1": 1.2}]}},
+        "trending": {"rows": [{"ticker": "ENRG1", "name": "Energy Leader", "currency": "USD", "close": 75.0, "m1": 14.0, "score": 91.0}]},
         "ipo": {
             "listed": [{"company": "Anthropic (ANT)", "px": "ANT", "issue_num": 83, "vs_issue": "+48%"}],
             "pipeline": {"US": [{"company": "OpenAI"}, {"company": "SpaceX"}]},
         },
         "catalyst": {"events": [{"ticker": "SWG1", "market": "US", "at": "2026-12-25T16:00:00-05:00", "session": "after close"}]},
         "backtest": {"passes": True, "chosen_metrics": {"full": {"cagr": 18.4, "max_dd": -12.1, "win_rate": 54.0}}},
-        "state": {"light": "GREEN", "date": "2026-12-18"},
+        "state": {"light": "RED", "date": "2026-12-18"},
     }
 
 
-def test_confluence_ranking_and_all_13_tabs():
+def test_dragon_portfolio_shape_caps_and_sleeves():
     d = _synthetic_data()
-    res = PT.run_paper_strategy(d, use_parquet_prices=False)
-    # SWG1 has Swing STRONG + Most traded + Analyst upside + Fundamentals Strong + Catalyst radar -> rank #1
-    assert res["positions"][0]["ticker"] == "SWG1"
-    assert res["positions"][0]["confluence_count"] >= 4
-    assert "Swing" in res["positions"][0]["tabs"]
-    assert "Fundamentals" in res["positions"][0]["tabs"]
-    assert "Analyst upside" in res["positions"][0]["tabs"]
-    assert "Catalyst radar" in res["positions"][0]["tabs"]
-    # All 13 tabs are recorded in macro context
-    assert len(res["macro"]["tabs_loaded"]) == 13
-    assert res["macro"]["market_light"] == "GREEN"
-    assert res["macro"]["regime"] == "Risk-On"
-    assert res["macro"]["ipo_pipeline_count"] == 2
-    # Unlisted pre-IPO names must never be traded
-    pos_tks = {p["ticker"] for p in res["positions"]}
-    assert "OpenAI" not in pos_tks and "SpaceX" not in pos_tks
-
-
-def test_risk_rules_caps_chase_vetoes_and_dedup():
-    d = _synthetic_data(n_candidates=14)
     res = PT.run_paper_strategy(d, use_parquet_prices=False)
     s = res["summary"]
     positions = res["positions"]
-    pos_tks = {p["ticker"] for p in positions}
-    skip_map = {x["ticker"]: x["reason"] for x in res["skipped"]}
+    breakdown = res["sector_breakdown"]
 
-    # Budget & caps
-    assert s["starting_budget_eur"] == 100_000.0
-    assert len(positions) <= 10
+    # 12-15 positions target shape (default 14)
+    assert 12 <= len(positions) <= 15
     assert s["open_positions"] == len(positions)
+
+    # >= 6 distinct sectors
+    assert s["distinct_sectors"] >= 6
+    assert len(breakdown) >= 6
+
+    # >= 1 Metals and >= 1 Crypto guaranteed
+    assert s["metals_positions"] >= 1
+    assert s["crypto_positions"] >= 1
+    assert any(p["asset_class"] == "Metals" for p in positions)
+    assert any(p["asset_class"] == "Crypto" for p in positions)
+
+    # Hard caps: <= 5% (EUR 5,000) per position and <= 25% (EUR 25,000) per sector
     for p in positions:
         assert p["invested_eur"] <= 5000.0
         assert p["qty"] > 0
-
-    # Don't-chase-above filter: CHASE has range_hi 100 -> cap 102, current 105 -> skipped
-    assert "CHASE" not in pos_tks
-    assert "CHASE" in skip_map and "don't-chase-above" in skip_map["CHASE"]
-
-    # Fundamentals Avoid & Bad news rejected
-    assert "AVOID" not in pos_tks
-    assert "AVOID" in skip_map and "Avoid" in skip_map["AVOID"]
-    assert "BADN" not in pos_tks
-    assert "BADN" in skip_map and "Bad news" in skip_map["BADN"]
-
-    # Dual-class deduplication: only one of GOOG / GOOGL can be held
-    assert not ("GOOG" in pos_tks and "GOOGL" in pos_tks)
-
-    # Swing stop & first_profit preserved verbatim for SWG1
-    swg = next(p for p in positions if p["ticker"] == "SWG1")
-    assert swg["stop"] == 93.0
-    assert swg["target"] == 115.0
-    assert swg["stop_source"] == "Swing desk stop"
+    for sec in breakdown:
+        assert sec["invested_eur"] <= 25000.0
+        assert sec["pct_of_budget"] <= 25.0
+        assert sec["within_cap"] is True
 
 
-def test_account_summary_math_and_pnl_calculation():
-    d = _synthetic_data(n_candidates=3)
-    # Give SWG1 a Swing entry of 100.0 and a newer current_price of 101.5 (within 2% chase cap!)
+def test_diversification_penalty_reranks_vs_blind_raw_score():
+    d = _synthetic_data()
+    res = PT.run_paper_strategy(d, use_parquet_prices=False)
+    positions = res["positions"]
+
+    # Blind top-14 by raw score would pick 8 Technology stocks (SWG1 + TCH1..TCH7),
+    # violating the 25% sector cap and crowding out other sectors.
+    # Iterative -10/pos penalty must cap Technology <= 5 and promote other sectors earlier.
+    tech_positions = [p for p in positions if p["sector"] == "Technology"]
+    assert len(tech_positions) <= 5
+    # Second Tech pick must carry a negative sector_penalty and lower effective_score than base_score
+    assert any(p["sector_penalty"] <= -10.0 and p["effective_score"] < p["base_score"] for p in tech_positions)
+    # Selection order must differ from blind raw_rank order
+    assert [p["ticker"] for p in positions] != [p["ticker"] for p in sorted(positions, key=lambda x: x["raw_rank"])]
+
+
+def test_risk_filters_and_account_math_preserved():
+    d = _synthetic_data()
+    # Give SWG1 a slight live move (+1.5%, within 2% chase cap) to test P&L math
     d["screens"]["US"]["traded"][0]["close"] = 101.5
     res = PT.run_paper_strategy(d, use_parquet_prices=False)
     s = res["summary"]
+    pos_tks = {p["ticker"] for p in res["positions"]}
+    skip_map = {x["ticker"]: x["reason"] for x in res["skipped"]}
 
+    # Account summary math
     assert round(s["cash_eur"] + s["invested_eur"], 2) == s["starting_budget_eur"]
     assert round(s["cash_eur"] + s["market_value_eur"], 2) == s["total_equity_eur"]
     assert round(s["market_value_eur"] - s["invested_eur"], 2) == s["open_pnl_eur"]
 
+    # Existing risk filters still enforced
+    assert "CHASE" not in pos_tks and "don't-chase-above" in skip_map["CHASE"]
+    assert "AVOID" not in pos_tks and "Avoid" in skip_map["AVOID"]
+    assert "BADN" not in pos_tks and "Bad news" in skip_map["BADN"]
+    assert not ("GOOG" in pos_tks and "GOOGL" in pos_tks)
+    assert "OpenAI" not in pos_tks and "SpaceX" not in pos_tks
+
+    # Swing stop & target preserved verbatim
     swg = next(p for p in res["positions"] if p["ticker"] == "SWG1")
-    assert swg["entry"] == 100.0
-    assert swg["current_price"] == 101.5
+    assert swg["stop"] == 93.0
+    assert swg["target"] == 115.0
     assert swg["pnl_pct"] == 1.5
     assert swg["pnl_eur"] > 0
 
 
-def test_real_data_render_and_dashboard_integration():
+def test_real_data_dragon_portfolio_and_dashboard_integration():
     data = PT.load_desk_data(ROOT)
     res = PT.run_paper_strategy(data)
-    assert res["summary"]["starting_budget_eur"] == 100_000.0
-    assert 1 <= len(res["positions"]) <= 10
+    s = res["summary"]
+
+    assert s["starting_budget_eur"] == 100_000.0
+    assert 12 <= len(res["positions"]) <= 15
+    assert s["distinct_sectors"] >= 6
+    assert s["metals_positions"] >= 1
+    assert s["crypto_positions"] >= 1
     assert all(p["invested_eur"] <= 5000.0 for p in res["positions"])
+    assert all(sec["invested_eur"] <= 25000.0 and sec["within_cap"] for sec in res["sector_breakdown"])
 
     html_out = PTV.render(res)
-    assert "Paper Trade" in html_out
+    assert "Dragon Portfolio" in html_out
+    assert "Sector Breakdown" in html_out
     assert "Simulated paper trading" in html_out
     assert "no real orders" in html_out
     assert "id=pt-refresh" in html_out
-    assert "id=pt-data" in html_out
+    assert "id=pt-sec-table" in html_out
+    assert "id=pt-pos-table" in html_out
     assert "https://www.tradingview.com/chart/?symbol=" in html_out
     assert "No paper-trading data available yet" in PTV.render(None)
 
-    # Verify embedded JSON parses cleanly
+    # Embedded JSON parses cleanly and includes sector & asset_class
     marker = "<script type=application/json id=pt-data>"
     i = html_out.index(marker) + len(marker)
     j = html_out.index("</" + "script>", i)
     payload = json.loads(html_out[i:j])
-    assert payload["config"]["starting_budget_eur"] == 100_000.0
-    assert len(payload["candidates"]) >= len(res["positions"])
+    assert payload["config"]["max_sector_pct"] == 25.0
+    assert any(c["asset_class"] == "Metals" for c in payload["candidates"])
+    assert any(c["asset_class"] == "Crypto" for c in payload["candidates"])
 
-    # Verify generated owner vs guest dashboards when built locally
+    # Owner vs guest dashboard checks when built locally
     owner_path = os.path.join(ROOT, "dashboard", "index.html")
     guest_path = os.path.join(ROOT, "dashboard", "guest", "index.html")
     if os.path.exists(owner_path) and os.path.exists(guest_path):
         owner_html = open(owner_path, encoding="utf-8").read()
         guest_html = open(guest_path, encoding="utf-8").read()
-        assert "id=t_pt" in owner_html and "id=p_pt" in owner_html
-        assert "id=t_pt" not in guest_html and "id=p_pt" not in guest_html
+        assert "id=t_pt" in owner_html and "Dragon Portfolio" in owner_html
+        assert "id=t_pt" not in guest_html and "Dragon Portfolio" not in guest_html

@@ -1,7 +1,6 @@
-"""Simulated Paper Trading Engine (display only, no real orders).
+"""Simulated Dragon Portfolio Paper Trading Engine (display only, no real orders).
 
-Reads signals from ALL 13 Stock Desk tabs and ranks candidate trades by cross-tab
-confluence:
+Multi-asset, sector-diversified confluence engine reading signals from ALL 13 Stock Desk tabs:
   1. Swing (results.json / data/results_us.json)
   2. Recovery (data/recovery.json)
   3. Most traded (data/screens.json -> US.traded)
@@ -9,21 +8,26 @@ confluence:
   5. Breakout watch (data/screens.json -> US.breakout)
   6. Dividends (data/dividends.json)
   7. Fundamentals (data/fundamentals.json)
-  8. Metals & FX (data/markets.json)          [macro regime & FX fallback]
+  8. Metals & FX (data/markets.json)          [Metals + Crypto sleeves, macro regime & FX]
   9. World markets (data/world.json)          [global index breadth context]
  10. Global trending (data/trending.json)     [trending ticker confluence + global context]
  11. IPO calendar 2027 (config/ipo_calendar_2027.yaml) [listed IPO confluence; pre-IPO never traded]
  12. Catalyst radar (config/catalyst_radar.yaml)       [upcoming event confluence / caution]
  13. Backtest & Market (results/backtest.json, data/state.json, results.json light/regimes)
 
-Risk rules (simulated paper account only — never touches live rules.py / portfolio.yml):
+Dragon Portfolio Rules (simulated paper account only — never touches live rules.py / portfolio.yml):
   - Starting budget: EUR 100,000
-  - Max 5% of budget per position (EUR 5,000)
-  - Max 10 open positions (max EUR 50,000 invested, >= EUR 50,000 cash buffer)
-  - Respects "don't chase above" cap (entry + chase_max_pct, default 2%)
-  - Skips candidates at/below stop, with Fundamentals Avoid, or with Bad News block
-  - Preserves existing Swing stop & first-profit target; derives baseline -7.5% stop
-    and +15% target (or analyst target when in range) for non-Swing confluence picks.
+  - Target shape: 12-15 positions (default 14) across >= 6 distinct sectors
+  - Sleeves: US Equities + Metals (Gold/Silver/Copper/Platinum/Palladium/Aluminium from markets.json)
+    + Crypto (BTC/ETH/SOL/BNB/XRP from markets.json), guaranteeing >= 1 Metals and >= 1 Crypto
+  - Hard position cap: <= 5% of budget (EUR 5,000) per position
+  - Hard sector cap: <= 25% of budget (EUR 25,000) per sector
+  - Diversification-aware iterative re-ranking:
+      base_score      = raw_score + 6 * max(0, confluence_count - 1)
+      sector_penalty  = -10 * existing_positions_in_sector
+      effective_score = base_score + sector_penalty
+  - Preserves all risk filters: don't-chase-above (+2%), stop breach check, Fundamentals Avoid veto,
+    Swing Bad news veto, dual-class deduplication, and pre-IPO never-traded rule.
 """
 from __future__ import annotations
 
@@ -39,10 +43,16 @@ from common import ROOT, HEL, TV_CHART, tv_symbol, name as ticker_name
 
 STARTING_BUDGET_EUR = 100_000.0
 MAX_POSITION_PCT = 5.0
-MAX_POSITIONS = 10
+MAX_SECTOR_PCT = 25.0
+DEFAULT_TARGET_POSITIONS = 14
+SECTOR_PENALTY_PER_POS = 10.0
 DEFAULT_CHASE_MAX_PCT = 2.0
 DEFAULT_STOP_PCT = 7.5
 DEFAULT_TARGET_PCT = 15.0
+METALS_STOP_PCT = 8.0
+METALS_TARGET_PCT = 16.0
+CRYPTO_STOP_PCT = 12.0
+CRYPTO_TARGET_PCT = 30.0
 SHARE_DECIMALS = 3
 DEFAULT_EUR_USD = 1.08
 
@@ -54,6 +64,47 @@ DUAL_CLASS_GROUPS = {
     "NWS": "NEWSCORP", "NWSA": "NEWSCORP",
     "BF-A": "BROWNFORMAN", "BF-B": "BROWNFORMAN",
     "HEI": "HEICO", "HEI-A": "HEICO",
+}
+
+# Canonical sector buckets for hard 25% sector cap & diversification penalty
+SECTOR_MAP = {
+    "Information Technology": "Technology",
+    "Technology": "Technology",
+    "Communication Services": "Communication & Media",
+    "Communication & Media": "Communication & Media",
+    "Health Care": "Healthcare",
+    "Healthcare": "Healthcare",
+    "Consumer Discretionary": "Consumer",
+    "Consumer Staples": "Consumer",
+    "Consumer": "Consumer",
+    "Financials": "Financials",
+    "Energy": "Energy",
+    "Industrials": "Industrials",
+    "Materials": "Materials & Metals",
+    "Materials & Metals": "Materials & Metals",
+    "Utilities": "Utilities & Real Estate",
+    "Real Estate": "Utilities & Real Estate",
+    "Utilities & Real Estate": "Utilities & Real Estate",
+    "Crypto": "Crypto",
+}
+
+# Genuine Metals rows in data/markets.json -> canonical symbol & TradingView symbol
+METALS_SPECS = {
+    "gold": {"ticker": "XAU", "name": "Gold (Spot / troy oz)", "tv": "TVC:GOLD", "core": True, "precious": True},
+    "silver": {"ticker": "XAG", "name": "Silver (Spot / troy oz)", "tv": "TVC:SILVER", "core": True, "precious": True},
+    "copper": {"ticker": "HG", "name": "Copper (Industrial / lb)", "tv": "COMEX:HG1!", "core": True, "precious": False},
+    "platinum": {"ticker": "XPT", "name": "Platinum (Spot / troy oz)", "tv": "TVC:PLATINUM", "core": False, "precious": True},
+    "palladium": {"ticker": "XPD", "name": "Palladium (Spot / troy oz)", "tv": "TVC:PALLADIUM", "core": False, "precious": True},
+    "aluminium": {"ticker": "ALI", "name": "Aluminium (Industrial / mt)", "tv": "COMEX:ALI1!", "core": False, "precious": False},
+}
+
+# Major liquid Crypto rows in data/markets.json -> canonical ticker & TradingView symbol
+CRYPTO_SPECS = {
+    "bitcoin": {"ticker": "BTC-USD", "name": "Bitcoin (BTC)", "tv": "COINBASE:BTCUSD", "base_pts": 26.0},
+    "ethereum": {"ticker": "ETH-USD", "name": "Ethereum (ETH)", "tv": "COINBASE:ETHUSD", "base_pts": 20.0},
+    "solana": {"ticker": "SOL-USD", "name": "Solana (SOL)", "tv": "COINBASE:SOLUSD", "base_pts": 18.0},
+    "binancecoin": {"ticker": "BNB-USD", "name": "BNB (BNB)", "tv": "BINANCE:BNBUSDT", "base_pts": 14.0},
+    "ripple": {"ticker": "XRP-USD", "name": "XRP (XRP)", "tv": "COINBASE:XRPUSD", "base_pts": 14.0},
 }
 
 ALL_13_TABS = [
@@ -71,6 +122,39 @@ ALL_13_TABS = [
     "Catalyst radar",
     "Backtest & Market",
 ]
+
+
+def normalize_sector(raw: str | None, asset_class: str = "Equity") -> str:
+    """Map raw GICS sector or asset class to a canonical Dragon Portfolio sector bucket."""
+    if asset_class == "Metals":
+        return "Materials & Metals"
+    if asset_class == "Crypto":
+        return "Crypto"
+    if not raw:
+        return "Other"
+    s = str(raw).strip()
+    if s in SECTOR_MAP:
+        return SECTOR_MAP[s]
+    low = s.lower()
+    if "tech" in low or "semi" in low or "software" in low:
+        return "Technology"
+    if "health" in low or "pharma" in low or "bio" in low:
+        return "Healthcare"
+    if "finan" in low or "bank" in low or "insur" in low:
+        return "Financials"
+    if "ener" in low or "oil" in low or "gas" in low:
+        return "Energy"
+    if "indus" in low or "aero" in low or "defen" in low:
+        return "Industrials"
+    if "mater" in low or "metal" in low or "mining" in low:
+        return "Materials & Metals"
+    if "consum" in low or "retail" in low or "food" in low:
+        return "Consumer"
+    if "comm" in low or "media" in low or "telecom" in low:
+        return "Communication & Media"
+    if "util" in low or "real estate" in low or "reit" in low:
+        return "Utilities & Real Estate"
+    return s
 
 
 def _load_json(path: str, default: Any = None) -> Any:
@@ -119,9 +203,9 @@ def _parquet_last_close(ticker: str, root: str = ROOT) -> tuple[float, str] | No
         return None
 
 
-def tv_url(ticker: str, market: str | None = None) -> str:
-    """TradingView chart URL matching exchanges.py / common.py format."""
-    sym = tv_symbol(ticker, market)
+def tv_url(ticker: str, market: str | None = None, explicit_tv: str | None = None) -> str:
+    """TradingView chart URL matching https://www.tradingview.com/chart/?symbol=EXCHANGE%3ATICKER."""
+    sym = explicit_tv if explicit_tv else tv_symbol(ticker, market)
     return TV_CHART + urllib.parse.quote(sym, safe=".")
 
 
@@ -164,7 +248,7 @@ def _extract_eur_usd(data: dict[str, Any]) -> tuple[float, str]:
 
 
 def build_macro_context(data: dict[str, Any]) -> dict[str, Any]:
-    """Summarize macro/regime signals from Market, Backtest, Metals & FX, World Markets,
+    """Summarize macro/regime signals across Market, Backtest, Metals & FX, World Markets,
     Global Trending, IPO Calendar 2027, and Catalyst Radar."""
     R = data.get("results") or {}
     light = R.get("light") or {}
@@ -184,7 +268,10 @@ def build_macro_context(data: dict[str, Any]) -> dict[str, Any]:
     qqq = _safe_float(light.get("QQQ"))
     qqq_sma50 = _safe_float(light.get("QQQ_sma50"))
 
-    gold_row = next((r for r in (mkt.get("metals") or {}).get("rows") or [] if r.get("id") == "gold"), None)
+    metals_rows = (mkt.get("metals") or {}).get("rows") or []
+    crypto_rows = (mkt.get("crypto") or {}).get("rows") or []
+    gold_row = next((r for r in metals_rows if r.get("id") == "gold"), None)
+    btc_row = next((r for r in crypto_rows if r.get("id") == "bitcoin"), None)
     eur_row = next((r for r in (mkt.get("eur") or {}).get("rows") or [] if r.get("id") == "EUR/USD"), None)
 
     idx_rows = (wld.get("indexes") or {}).get("rows") or []
@@ -224,6 +311,10 @@ def build_macro_context(data: dict[str, Any]) -> dict[str, Any]:
         "qqq_sma50": qqq_sma50,
         "gold_price": _safe_float(gold_row.get("price")) if gold_row else None,
         "gold_1m_pct": _safe_float(gold_row.get("m1")) if gold_row else None,
+        "btc_price": _safe_float(btc_row.get("price")) if btc_row else None,
+        "btc_1m_pct": _safe_float(btc_row.get("m1")) if btc_row else None,
+        "metals_count": len(metals_rows),
+        "crypto_count": len(crypto_rows),
         "eurusd_1m_pct": _safe_float(eur_row.get("m1")) if eur_row else None,
         "world_positive_1m": wld_pos_1m,
         "world_total": wld_total,
@@ -240,14 +331,18 @@ def build_macro_context(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _ensure_cand(pool: dict[str, dict[str, Any]], ticker: str) -> dict[str, Any]:
+def _ensure_cand(pool: dict[str, dict[str, Any]], ticker: str, asset_class: str = "Equity") -> dict[str, Any]:
     if ticker not in pool:
         pool[ticker] = {
             "ticker": ticker,
             "name": ticker_name(ticker) or ticker,
-            "sector": None,
+            "asset_class": asset_class,
+            "raw_sector": None,
+            "sector": normalize_sector(None, asset_class),
+            "explicit_tv": None,
             "score": 0.0,
             "raw_score": 0.0,
+            "confluence_bonus": 0.0,
             "tabs": [],
             "signals": [],
             "warnings": [],
@@ -282,13 +377,121 @@ def _add_tab_signal(c: dict[str, Any], tab: str, pts: float, note: str, positive
         c["warnings"].append(f"{tab}: {note} ({pts:+g})")
 
 
+def _score_metals_and_crypto(
+    pool: dict[str, dict[str, Any]],
+    data: dict[str, Any],
+    macro: dict[str, Any],
+    chase_max_pct: float,
+) -> None:
+    """Ingest genuine Metals & Crypto candidates from data/markets.json into the confluence pool."""
+    mkt = data.get("markets") or {}
+    light = macro.get("market_light") or "UNKNOWN"
+    vix = macro.get("vix")
+    defensive_regime = (light == "RED") or (vix is not None and vix >= 20.0)
+
+    # Metals sleeve from data/markets.json -> metals.rows
+    for row in (mkt.get("metals") or {}).get("rows") or []:
+        rid = str(row.get("id") or "").lower()
+        spec = METALS_SPECS.get(rid)
+        px = _safe_float(row.get("price"))
+        if not spec or not px or px <= 0:
+            continue
+        c = _ensure_cand(pool, spec["ticker"], asset_class="Metals")
+        c["name"] = spec["name"]
+        c["raw_sector"] = "Materials & Metals"
+        c["sector"] = "Materials & Metals"
+        c["explicit_tv"] = spec["tv"]
+        c["entry"] = round(px, 2)
+        c["current_price"] = round(px, 2)
+        c["price_date"] = row.get("date")
+        c["stop"] = round(px * (1.0 - METALS_STOP_PCT / 100.0), 2)
+        c["stop_source"] = f"Metals sleeve -{METALS_STOP_PCT:g}%"
+        c["target"] = round(px * (1.0 + METALS_TARGET_PCT / 100.0), 2)
+        c["target_source"] = f"Metals sleeve +{METALS_TARGET_PCT:g}%"
+        c["dont_chase_above"] = round(px * (1.0 + chase_max_pct / 100.0), 2)
+        c["chase_source"] = f"Metals +{chase_max_pct:g}%"
+
+        base_pts = 22.0 if spec["core"] else 16.0
+        _add_tab_signal(c, "Metals & FX", base_pts, f"Dragon hard-asset sleeve ({row.get('unit', 'spot')})", positive=True)
+
+        d1 = _safe_float(row.get("d1"))
+        w1 = _safe_float(row.get("w1"))
+        m1 = _safe_float(row.get("m1"))
+        y1 = _safe_float(row.get("y1"))
+        below_hi = _safe_float(row.get("below_hi"))
+
+        if y1 is not None and y1 > 0:
+            _add_tab_signal(c, "Metals & FX", 8.0, f"positive 1y trend ({y1:+.1f}%)", positive=True)
+        if w1 is not None and w1 > 0:
+            _add_tab_signal(c, "Metals & FX", 6.0, f"positive 1w momentum ({w1:+.2f}%)", positive=True)
+        if d1 is not None and d1 > 0:
+            _add_tab_signal(c, "Metals & FX", 4.0, f"green session ({d1:+.2f}%)", positive=True)
+        if below_hi is not None and below_hi <= 25.0:
+            _add_tab_signal(c, "Metals & FX", 6.0, f"relative strength ({below_hi:.1f}% below 52w high)", positive=True)
+        elif below_hi is not None and below_hi >= 30.0:
+            _add_tab_signal(c, "Metals & FX", 4.0, f"mean-reversion discount ({below_hi:.1f}% below 52w high)", positive=True)
+        if m1 is not None and m1 < -15.0:
+            _add_tab_signal(c, "Metals & FX", -4.0, f"steep 1m pullback ({m1:+.1f}%)", positive=False)
+
+        # Macro regime confirmation from Backtest & Market tab
+        if spec["precious"] and defensive_regime:
+            _add_tab_signal(c, "Backtest & Market", 14.0, f"defensive hedge in {light} regime", positive=True)
+        elif (not spec["precious"]) and light == "GREEN":
+            _add_tab_signal(c, "Backtest & Market", 12.0, "industrial reflation in GREEN regime", positive=True)
+        else:
+            _add_tab_signal(c, "World markets", 8.0, "global commodity diversification", positive=True)
+
+    # Crypto sleeve from data/markets.json -> crypto.rows (top 5 major liquid coins)
+    for row in (mkt.get("crypto") or {}).get("rows") or []:
+        rid = str(row.get("id") or "").lower()
+        spec = CRYPTO_SPECS.get(rid)
+        px = _safe_float(row.get("price"))
+        if not spec or not px or px <= 0:
+            continue
+        c = _ensure_cand(pool, spec["ticker"], asset_class="Crypto")
+        c["name"] = spec["name"]
+        c["raw_sector"] = "Crypto"
+        c["sector"] = "Crypto"
+        c["explicit_tv"] = spec["tv"]
+        px_round = round(px, 4) if px < 5.0 else round(px, 2)
+        c["entry"] = px_round
+        c["current_price"] = px_round
+        c["price_date"] = row.get("date")
+        c["stop"] = round(px_round * (1.0 - CRYPTO_STOP_PCT / 100.0), 4 if px < 5.0 else 2)
+        c["stop_source"] = f"Crypto sleeve -{CRYPTO_STOP_PCT:g}%"
+        c["target"] = round(px_round * (1.0 + CRYPTO_TARGET_PCT / 100.0), 4 if px < 5.0 else 2)
+        c["target_source"] = f"Crypto sleeve +{CRYPTO_TARGET_PCT:g}%"
+        c["dont_chase_above"] = round(px_round * (1.0 + chase_max_pct / 100.0), 4 if px < 5.0 else 2)
+        c["chase_source"] = f"Crypto +{chase_max_pct:g}%"
+
+        _add_tab_signal(c, "Metals & FX", spec["base_pts"], "Dragon convex digital-asset sleeve", positive=True)
+
+        d1 = _safe_float(row.get("d1"))
+        w1 = _safe_float(row.get("w1"))
+        m1 = _safe_float(row.get("m1"))
+        y1 = _safe_float(row.get("y1"))
+
+        if d1 is not None and d1 > 0:
+            _add_tab_signal(c, "Metals & FX", 6.0, f"positive 24h momentum ({d1:+.2f}%)", positive=True)
+        if w1 is not None and w1 > 0:
+            _add_tab_signal(c, "Metals & FX", 6.0, f"positive 1w momentum ({w1:+.1f}%)", positive=True)
+        if y1 is not None and y1 > 0:
+            _add_tab_signal(c, "Metals & FX", 8.0, f"positive 1y trend ({y1:+.1f}%)", positive=True)
+        if m1 is not None and m1 <= -20.0 and d1 is not None and d1 > 0:
+            _add_tab_signal(c, "Metals & FX", 5.0, f"pullback bounce ({m1:+.1f}% 1m, {d1:+.2f}% 1d)", positive=True)
+
+        # Global macro / non-correlated sleeve confirmation
+        _add_tab_signal(c, "World markets", 8.0, "non-equity global liquidity sleeve", positive=True)
+
+
 def score_candidates(
     data: dict[str, Any],
     chase_max_pct: float = DEFAULT_CHASE_MAX_PCT,
     use_parquet_prices: bool = True,
 ) -> list[dict[str, Any]]:
-    """Aggregate and score all US buyable candidates across all 13 Stock Desk tabs."""
+    """Aggregate and score all US equities + Metals + Crypto candidates across all 13 Stock Desk tabs."""
     root = data.get("root") or ROOT
+    macro = build_macro_context(data)
     R = data.get("results") or {}
     RCV = data.get("recovery") or {}
     SCR = (data.get("screens") or {}).get("US") or {}
@@ -312,9 +515,9 @@ def score_candidates(
         t = s.get("ticker")
         if not t:
             continue
-        c = _ensure_cand(pool, t)
+        c = _ensure_cand(pool, t, asset_class="Equity")
         if s.get("sector"):
-            c["sector"] = s["sector"]
+            c["raw_sector"] = s["sector"]
         entry = _safe_float(s.get("entry"))
         stop = _safe_float(s.get("stop"))
         fp = _safe_float(s.get("first_profit"))
@@ -363,11 +566,11 @@ def score_candidates(
             t = r.get("ticker")
             if not t:
                 continue
-            c = _ensure_cand(pool, t)
+            c = _ensure_cand(pool, t, asset_class="Equity")
             if r.get("name"):
                 c["name"] = r["name"]
-            if r.get("sector") and not c["sector"]:
-                c["sector"] = r["sector"]
+            if r.get("sector") and not c["raw_sector"]:
+                c["raw_sector"] = r["sector"]
             px = _safe_float(r.get("close") or r.get("price"))
             if px and px > 0 and c["entry"] is None:
                 c["entry"] = round(px, 2)
@@ -380,11 +583,11 @@ def score_candidates(
         t = r.get("ticker")
         if not t:
             continue
-        c = _ensure_cand(pool, t)
+        c = _ensure_cand(pool, t, asset_class="Equity")
         if r.get("name"):
             c["name"] = r["name"]
-        if r.get("sector") and not c["sector"]:
-            c["sector"] = r["sector"]
+        if r.get("sector") and not c["raw_sector"]:
+            c["raw_sector"] = r["sector"]
         px = _safe_float(r.get("close"))
         if px and px > 0:
             if c["entry"] is None:
@@ -404,11 +607,11 @@ def score_candidates(
         t = r.get("ticker")
         if not t:
             continue
-        c = _ensure_cand(pool, t)
+        c = _ensure_cand(pool, t, asset_class="Equity")
         if r.get("name"):
             c["name"] = r["name"]
-        if r.get("sector") and not c["sector"]:
-            c["sector"] = r["sector"]
+        if r.get("sector") and not c["raw_sector"]:
+            c["raw_sector"] = r["sector"]
         px = _safe_float(r.get("close"))
         if px and px > 0:
             if c["entry"] is None:
@@ -443,7 +646,7 @@ def score_candidates(
 
         qualifies = (mean <= 2.2 and upside >= 10.0)
         if qualifies or t in pool:
-            c = _ensure_cand(pool, t)
+            c = _ensure_cand(pool, t, asset_class="Equity")
             c["analyst_upside"] = round(upside, 1)
             c["analyst_mean"] = round(mean, 2)
             c["analyst_target"] = round(target, 2) if target else None
@@ -477,7 +680,7 @@ def score_candidates(
         quality = (yld is not None and yld >= 1.5 and (payout is None or payout <= 85.0) and not red_flag)
 
         if quality or (t in pool and red_flag):
-            c = _ensure_cand(pool, t)
+            c = _ensure_cand(pool, t, asset_class="Equity")
             c["div_yield"] = round(yld, 2) if yld is not None else None
             if px and px > 0:
                 if c["entry"] is None:
@@ -513,11 +716,11 @@ def score_candidates(
         if verdict not in ("Strong", "Good", "Watchlist", "Avoid"):
             continue
         if verdict in ("Strong", "Good") or t in pool:
-            c = _ensure_cand(pool, t)
+            c = _ensure_cand(pool, t, asset_class="Equity")
             if f.get("name"):
                 c["name"] = f["name"]
-            if f.get("sector") and not c["sector"]:
-                c["sector"] = f["sector"]
+            if f.get("sector") and not c["raw_sector"]:
+                c["raw_sector"] = f["sector"]
             c["fund_verdict"] = verdict
             c["fund_score"] = round(sc_score, 1) if sc_score is not None else None
             if verdict == "Strong":
@@ -530,6 +733,9 @@ def score_candidates(
                 _add_tab_signal(c, "Fundamentals", -25, f"Avoid ({sc_score:.0f}/100)" if sc_score is not None else "Avoid", positive=False)
                 c["hard_reject"].append("Fundamentals scorecard verdict is Avoid")
 
+    # 8. Metals & Crypto sleeves from data/markets.json
+    _score_metals_and_crypto(pool, data, macro, chase_max_pct)
+
     # 10. Global trending tab (data/trending.json -> US/USD rows)
     for r in TRD:
         if r.get("currency") != "USD":
@@ -537,11 +743,11 @@ def score_candidates(
         t = r.get("ticker")
         if not t:
             continue
-        c = _ensure_cand(pool, t)
+        c = _ensure_cand(pool, t, asset_class="Equity")
         if r.get("name"):
             c["name"] = r["name"]
-        if r.get("sector") and not c["sector"]:
-            c["sector"] = r["sector"]
+        if r.get("sector") and not c["raw_sector"]:
+            c["raw_sector"] = r["sector"]
         px = _safe_float(r.get("close"))
         if px and px > 0:
             if c["entry"] is None:
@@ -555,7 +761,7 @@ def score_candidates(
         t = r.get("px")
         if not t or "/" in str(t) or str(t).endswith(".NS"):
             continue
-        c = _ensure_cand(pool, str(t))
+        c = _ensure_cand(pool, str(t), asset_class="Equity")
         if r.get("company"):
             c["name"] = r["company"]
         issue = _safe_float(r.get("issue_num"))
@@ -571,7 +777,7 @@ def score_candidates(
         t = ev.get("ticker")
         if not t or t in ("SPY", "QQQ"):
             continue
-        c = _ensure_cand(pool, t)
+        c = _ensure_cand(pool, t, asset_class="Equity")
         at = str(ev.get("at") or "")
         ev_date_str = at[:10]
         imminent = False
@@ -586,36 +792,40 @@ def score_candidates(
         if imminent:
             c["warnings"].append(f"Catalyst radar: imminent event {ev_date_str}")
 
-    # Finalize prices, stops, targets, chase caps, and multi-tab confluence bonus
+    # Finalize prices, normalized sectors, stops, targets, chase caps, and base confluence score
     candidates: list[dict[str, Any]] = []
     for t, c in pool.items():
-        if t in traded_price_map:
-            tpx, tname, tsec = traded_price_map[t]
-            if c["name"] == t and tname:
-                c["name"] = tname
-            if not c["sector"] and tsec:
-                c["sector"] = tsec
-            if c["entry"] is None and tpx:
-                c["entry"] = round(tpx, 2)
-            if c["current_price"] is None and tpx:
-                c["current_price"] = round(tpx, 2)
+        if c["asset_class"] == "Equity":
+            if t in traded_price_map:
+                tpx, tname, tsec = traded_price_map[t]
+                if c["name"] == t and tname:
+                    c["name"] = tname
+                if not c["raw_sector"] and tsec:
+                    c["raw_sector"] = tsec
+                if c["entry"] is None and tpx:
+                    c["entry"] = round(tpx, 2)
+                if c["current_price"] is None and tpx:
+                    c["current_price"] = round(tpx, 2)
 
-        if use_parquet_prices:
-            lc = _parquet_last_close(t, root)
-            if lc:
-                px_val, px_dt = lc
-                if c["entry"] is None:
-                    c["entry"] = px_val
-                if c["current_price"] is None or (px_dt and (not data_date_str or px_dt >= data_date_str)):
-                    c["current_price"] = px_val
-                    c["price_date"] = px_dt
+            if use_parquet_prices:
+                lc = _parquet_last_close(t, root)
+                if lc:
+                    px_val, px_dt = lc
+                    if c["entry"] is None:
+                        c["entry"] = px_val
+                    if c["current_price"] is None or (px_dt and (not data_date_str or px_dt >= data_date_str)):
+                        c["current_price"] = px_val
+                        c["price_date"] = px_dt
+
+        c["sector"] = normalize_sector(c["raw_sector"], c["asset_class"])
 
         entry = c["entry"]
         cur = c["current_price"] or entry
         if not entry or entry <= 0 or not cur or cur <= 0:
             continue
-        c["entry"] = round(entry, 2)
-        c["current_price"] = round(cur, 2)
+        if c["asset_class"] == "Equity":
+            c["entry"] = round(entry, 2)
+            c["current_price"] = round(cur, 2)
 
         if c["stop"] is None:
             c["stop"] = round(entry * (1.0 - DEFAULT_STOP_PCT / 100.0), 2)
@@ -634,9 +844,10 @@ def score_candidates(
 
         n_tabs = len(c["tabs"])
         c["confluence_count"] = n_tabs
-        confluence_bonus = 6.0 * max(0, n_tabs - 1)
+        confluence_bonus = round(6.0 * max(0, n_tabs - 1), 2)
+        c["confluence_bonus"] = confluence_bonus
         c["score"] = round(c["raw_score"] + confluence_bonus, 2)
-        c["tv_url"] = tv_url(t, "US")
+        c["tv_url"] = tv_url(t, "US", explicit_tv=c.get("explicit_tv"))
 
         reject_reasons = list(c["hard_reject"])
         if cur > c["dont_chase_above"]:
@@ -651,6 +862,8 @@ def score_candidates(
         candidates.append(c)
 
     candidates.sort(key=lambda x: (-x["score"], -x["confluence_count"], x["ticker"]))
+    for idx, c in enumerate(candidates, 1):
+        c["raw_rank"] = idx
     return candidates
 
 
@@ -658,38 +871,34 @@ def run_paper_strategy(
     data: dict[str, Any],
     budget_eur: float = STARTING_BUDGET_EUR,
     max_position_pct: float = MAX_POSITION_PCT,
-    max_positions: int = MAX_POSITIONS,
+    max_sector_pct: float = MAX_SECTOR_PCT,
+    max_positions: int = DEFAULT_TARGET_POSITIONS,
     min_confluence: int = 2,
+    sector_penalty_step: float = SECTOR_PENALTY_PER_POS,
     chase_max_pct: float = DEFAULT_CHASE_MAX_PCT,
     use_parquet_prices: bool = True,
 ) -> dict[str, Any]:
-    """Execute simulated paper buy orders on top-ranked candidates respecting all risk rules."""
+    """Execute Dragon Portfolio iterative diversification-aware paper strategy."""
     macro = build_macro_context(data)
     eur_usd = macro["eur_usd"]
     candidates = score_candidates(data, chase_max_pct=chase_max_pct, use_parquet_prices=use_parquet_prices)
 
     max_pos_eur = round(budget_eur * (max_position_pct / 100.0), 2)
-    positions: list[dict[str, Any]] = []
+    max_sector_eur = round(budget_eur * (max_sector_pct / 100.0), 2)
+
+    # Partition into base-eligible pool vs hard-rejected/below-confluence
+    eligible_pool: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
-    seen_groups: set[str] = set()
-
-    invested_eur_total = 0.0
-    market_value_eur_total = 0.0
-
     for c in candidates:
         reasons = list(c["reject_reasons"])
         if c["confluence_count"] < min_confluence and not reasons:
             reasons.append(f"Below min confluence ({c['confluence_count']} < {min_confluence} tabs)")
-        grp = DUAL_CLASS_GROUPS.get(c["ticker"], c["ticker"])
-        if grp in seen_groups and not reasons:
-            reasons.append(f"Duplicate share class already held ({grp})")
-        if len(positions) >= max_positions and not reasons:
-            reasons.append(f"Max open positions cap ({max_positions}) reached")
-
         if reasons:
             skipped.append({
                 "ticker": c["ticker"],
                 "name": c["name"],
+                "sector": c["sector"],
+                "asset_class": c["asset_class"],
                 "tv_url": c["tv_url"],
                 "score": c["score"],
                 "confluence_count": c["confluence_count"],
@@ -701,25 +910,119 @@ def run_paper_strategy(
                 "target": c["target"],
                 "reason": "; ".join(reasons),
             })
-            continue
+        else:
+            eligible_pool.append(c)
 
-        entry_usd = c["entry"]
-        cur_usd = c["current_price"]
+    positions: list[dict[str, Any]] = []
+    seen_groups: set[str] = set()
+    sector_counts: dict[str, int] = {}
+    sector_invested: dict[str, float] = {}
+    invested_eur_total = 0.0
+    market_value_eur_total = 0.0
+
+    remaining = list(eligible_pool)
+    metals_picked = 0
+    crypto_picked = 0
+
+    while len(positions) < max_positions and remaining:
+        slots_left = max_positions - len(positions)
+        need_metals = (metals_picked == 0) and any(x["asset_class"] == "Metals" for x in remaining)
+        need_crypto = (crypto_picked == 0) and any(x["asset_class"] == "Crypto" for x in remaining)
+        reserved_slots = (1 if need_metals else 0) + (1 if need_crypto else 0)
+
+        # If remaining slots equal the mandatory sleeve slots still unfilled, restrict to those sleeves
+        must_pick_sleeve = slots_left <= reserved_slots and reserved_slots > 0
+
+        best_idx = None
+        best_key = None
+        best_meta = None
+
+        next_remaining: list[dict[str, Any]] = []
+        for c in remaining:
+            grp = DUAL_CLASS_GROUPS.get(c["ticker"], c["ticker"])
+            sec = c["sector"]
+            if grp in seen_groups:
+                skipped.append({
+                    "ticker": c["ticker"],
+                    "name": c["name"],
+                    "sector": sec,
+                    "asset_class": c["asset_class"],
+                    "tv_url": c["tv_url"],
+                    "score": c["score"],
+                    "confluence_count": c["confluence_count"],
+                    "tabs": c["tabs"],
+                    "entry": c["entry"],
+                    "current_price": c["current_price"],
+                    "dont_chase_above": c["dont_chase_above"],
+                    "stop": c["stop"],
+                    "target": c["target"],
+                    "reason": f"Duplicate share class already held ({grp})",
+                })
+                continue
+            if round(sector_invested.get(sec, 0.0) + max_pos_eur, 2) > max_sector_eur:
+                skipped.append({
+                    "ticker": c["ticker"],
+                    "name": c["name"],
+                    "sector": sec,
+                    "asset_class": c["asset_class"],
+                    "tv_url": c["tv_url"],
+                    "score": c["score"],
+                    "confluence_count": c["confluence_count"],
+                    "tabs": c["tabs"],
+                    "entry": c["entry"],
+                    "current_price": c["current_price"],
+                    "dont_chase_above": c["dont_chase_above"],
+                    "stop": c["stop"],
+                    "target": c["target"],
+                    "reason": f"Sector cap ({max_sector_pct:g}% / EUR {max_sector_eur:,.0f}) reached for {sec}",
+                })
+                continue
+            next_remaining.append(c)
+
+        remaining = next_remaining
+        if not remaining:
+            break
+
+        for idx, c in enumerate(remaining):
+            if must_pick_sleeve:
+                allowed = (need_metals and c["asset_class"] == "Metals") or (need_crypto and c["asset_class"] == "Crypto")
+                if not allowed:
+                    continue
+            sec = c["sector"]
+            pen = round(-sector_penalty_step * sector_counts.get(sec, 0), 2)
+            eff = round(c["score"] + pen, 2)
+            key = (eff, c["confluence_count"], c["score"], c["ticker"])
+            if best_key is None or (eff, c["confluence_count"], c["score"]) > (best_key[0], best_key[1], best_key[2]) or (
+                (eff, c["confluence_count"], c["score"]) == (best_key[0], best_key[1], best_key[2]) and c["ticker"] < best_key[3]
+            ):
+                best_idx = idx
+                best_key = key
+                best_meta = (pen, eff)
+
+        if best_idx is None:
+            break
+
+        chosen = remaining.pop(best_idx)
+        pen, eff = best_meta
+        entry_usd = chosen["entry"]
+        cur_usd = chosen["current_price"]
         raw_qty = (max_pos_eur * eur_usd) / entry_usd
         qty = math.floor(raw_qty * (10 ** SHARE_DECIMALS)) / (10 ** SHARE_DECIMALS)
         if qty <= 0:
             skipped.append({
-                "ticker": c["ticker"],
-                "name": c["name"],
-                "tv_url": c["tv_url"],
-                "score": c["score"],
-                "confluence_count": c["confluence_count"],
-                "tabs": c["tabs"],
+                "ticker": chosen["ticker"],
+                "name": chosen["name"],
+                "sector": chosen["sector"],
+                "asset_class": chosen["asset_class"],
+                "tv_url": chosen["tv_url"],
+                "score": chosen["score"],
+                "confluence_count": chosen["confluence_count"],
+                "tabs": chosen["tabs"],
                 "entry": entry_usd,
                 "current_price": cur_usd,
-                "dont_chase_above": c["dont_chase_above"],
-                "stop": c["stop"],
-                "target": c["target"],
+                "dont_chase_above": chosen["dont_chase_above"],
+                "stop": chosen["stop"],
+                "target": chosen["target"],
                 "reason": "Share quantity rounds to 0",
             })
             continue
@@ -728,24 +1031,39 @@ def run_paper_strategy(
         value_eur = round((qty * cur_usd) / eur_usd, 2)
         pnl_eur = round(value_eur - invested_eur, 2)
         pnl_pct = round(((cur_usd - entry_usd) / entry_usd) * 100.0, 2) if entry_usd else 0.0
-        to_stop_pct = round(((c["stop"] - cur_usd) / cur_usd) * 100.0, 1)
-        to_target_pct = round(((c["target"] - cur_usd) / cur_usd) * 100.0, 1)
+        to_stop_pct = round(((chosen["stop"] - cur_usd) / cur_usd) * 100.0, 1)
+        to_target_pct = round(((chosen["target"] - cur_usd) / cur_usd) * 100.0, 1)
 
+        grp = DUAL_CLASS_GROUPS.get(chosen["ticker"], chosen["ticker"])
+        sec = chosen["sector"]
         seen_groups.add(grp)
+        sector_counts[sec] = sector_counts.get(sec, 0) + 1
+        sector_invested[sec] = round(sector_invested.get(sec, 0.0) + invested_eur, 2)
         invested_eur_total = round(invested_eur_total + invested_eur, 2)
         market_value_eur_total = round(market_value_eur_total + value_eur, 2)
+        if chosen["asset_class"] == "Metals":
+            metals_picked += 1
+        elif chosen["asset_class"] == "Crypto":
+            crypto_picked += 1
 
         positions.append({
             "rank": len(positions) + 1,
-            "ticker": c["ticker"],
-            "name": c["name"],
-            "sector": c["sector"],
-            "tv_url": c["tv_url"],
-            "score": c["score"],
-            "confluence_count": c["confluence_count"],
-            "tabs": c["tabs"],
-            "signals": c["signals"],
-            "warnings": c["warnings"],
+            "raw_rank": chosen.get("raw_rank"),
+            "ticker": chosen["ticker"],
+            "name": chosen["name"],
+            "sector": sec,
+            "asset_class": chosen["asset_class"],
+            "tv_url": chosen["tv_url"],
+            "raw_score": chosen["raw_score"],
+            "confluence_bonus": chosen["confluence_bonus"],
+            "base_score": chosen["score"],
+            "sector_penalty": pen,
+            "effective_score": eff,
+            "score": eff,
+            "confluence_count": chosen["confluence_count"],
+            "tabs": chosen["tabs"],
+            "signals": chosen["signals"],
+            "warnings": chosen["warnings"],
             "entry": entry_usd,
             "current_price": cur_usd,
             "qty": qty,
@@ -753,15 +1071,51 @@ def run_paper_strategy(
             "value_eur": value_eur,
             "pnl_eur": pnl_eur,
             "pnl_pct": pnl_pct,
-            "stop": c["stop"],
-            "stop_source": c["stop_source"],
+            "stop": chosen["stop"],
+            "stop_source": chosen["stop_source"],
             "to_stop_pct": to_stop_pct,
-            "target": c["target"],
-            "target_source": c["target_source"],
+            "target": chosen["target"],
+            "target_source": chosen["target_source"],
             "to_target_pct": to_target_pct,
+            "dont_chase_above": chosen["dont_chase_above"],
+            "chase_source": chosen["chase_source"],
+            "rationale": " + ".join(chosen["tabs"]),
+        })
+
+    # Any remaining eligible candidates after max_positions reached go to skipped
+    for c in remaining:
+        skipped.append({
+            "ticker": c["ticker"],
+            "name": c["name"],
+            "sector": c["sector"],
+            "asset_class": c["asset_class"],
+            "tv_url": c["tv_url"],
+            "score": c["score"],
+            "confluence_count": c["confluence_count"],
+            "tabs": c["tabs"],
+            "entry": c["entry"],
+            "current_price": c["current_price"],
             "dont_chase_above": c["dont_chase_above"],
-            "chase_source": c["chase_source"],
-            "rationale": " + ".join(c["tabs"]),
+            "stop": c["stop"],
+            "target": c["target"],
+            "reason": f"Target position count ({max_positions}) reached",
+        })
+
+    skipped.sort(key=lambda x: (-x["score"], x["ticker"]))
+
+    # Build Sector Breakdown table
+    sector_breakdown = []
+    for sec, cnt in sorted(sector_counts.items(), key=lambda kv: (-sector_invested[kv[0]], kv[0])):
+        inv = sector_invested[sec]
+        pct = round((inv / budget_eur) * 100.0, 2) if budget_eur > 0 else 0.0
+        sector_breakdown.append({
+            "sector": sec,
+            "positions": cnt,
+            "invested_eur": inv,
+            "pct_of_budget": pct,
+            "cap_pct": max_sector_pct,
+            "within_cap": pct <= max_sector_pct + 1e-6,
+            "tickers": [p["ticker"] for p in positions if p["sector"] == sec],
         })
 
     cash_eur = round(budget_eur - invested_eur_total, 2)
@@ -772,6 +1126,7 @@ def run_paper_strategy(
     invested_pct = round((invested_eur_total / budget_eur) * 100.0, 1) if budget_eur > 0 else 0.0
 
     summary = {
+        "strategy": "Dragon Portfolio (Multi-Asset Sector-Diversified)",
         "starting_budget_eur": round(budget_eur, 2),
         "cash_eur": cash_eur,
         "invested_eur": invested_eur_total,
@@ -785,6 +1140,12 @@ def run_paper_strategy(
         "max_positions": max_positions,
         "max_position_pct": max_position_pct,
         "max_position_eur": max_pos_eur,
+        "max_sector_pct": max_sector_pct,
+        "max_sector_eur": max_sector_eur,
+        "sector_penalty_step": sector_penalty_step,
+        "distinct_sectors": len(sector_counts),
+        "metals_positions": metals_picked,
+        "crypto_positions": crypto_picked,
         "min_confluence": min_confluence,
         "eur_usd": eur_usd,
         "fx_source": macro["fx_source"],
@@ -794,7 +1155,8 @@ def run_paper_strategy(
     return {
         "summary": summary,
         "macro": macro,
+        "sector_breakdown": sector_breakdown,
         "positions": positions,
         "skipped": skipped[:25],
-        "candidates": candidates[:80],
+        "candidates": candidates[:120],
     }
