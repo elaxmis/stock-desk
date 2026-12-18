@@ -47,7 +47,7 @@ CSS=("<style>.cr-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;marg
      ".cr-ban li{margin:2px 0}.cr-cd{font-variant-numeric:tabular-nums;white-space:nowrap}.cr-dim{opacity:.5}.cr-up{color:#137333;font-weight:600}.cr-dn{color:#b3261e;font-weight:600}"
      "tr.cr-hot td{animation:crp 1s infinite alternate}@keyframes crp{from{background:#fff3cd}to{background:#ffcc80}}</style>")
 # One script for every copy of the tab (US and India panes): state in localStorage, every copy kept in sync, 1 s tick.
-JS=("<script>(function(){if(window.__crInit)return;window.__crInit=1;var K='stockdesk-cr-mkt',Q='stockdesk-cr-quiet',HOT="+str(HOT_MIN)+"*60000;"
+JS=("<script>(function(){var K='stockdesk-cr-mkt',Q='stockdesk-cr-quiet',HOT="+str(HOT_MIN)+"*60000;"
     "function g(k,d){try{return localStorage.getItem(k)||d}catch(x){return d}}function s(k,v){try{localStorage.setItem(k,v)}catch(x){}}"
     "function all(q){return [].slice.call(document.querySelectorAll(q))}"
     "function fmt(d){var m=Math.floor(d/60000),dd=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60,sec=Math.floor(d/1000)%60;"
@@ -59,8 +59,8 @@ JS=("<script>(function(){if(window.__crInit)return;window.__crInit=1;var K='stoc
     "function apply(){var m=g(K,'both'),q=g(Q,'0')==='1';all('.cr-mkt button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===m)});"
     "all('.cr-quiet').forEach(function(c){c.checked=q});all('.cr-row').forEach(function(r){var tr=r.closest('tr');if(!tr)return;"
     "tr.style.display=(m==='both'||m===r.getAttribute('data-m').toLowerCase())?'':'none';tr.classList.toggle('cr-dim',q&&r.getAttribute('data-ah')==='1')});tick()}"
-    "all('.cr-mkt button').forEach(function(b){b.addEventListener('click',function(){s(K,b.getAttribute('data-v'));apply()})});"
-    "all('.cr-quiet').forEach(function(c){c.addEventListener('change',function(){s(Q,c.checked?'1':'0');apply()})});apply();setInterval(tick,1000)})();</script>")
+    "all('.cr-mkt button').forEach(function(b){if(b.dataset.crB)return;b.dataset.crB='1';b.addEventListener('click',function(){s(K,b.getAttribute('data-v'));apply()})});"
+    "all('.cr-quiet').forEach(function(c){if(c.dataset.crB)return;c.dataset.crB='1';c.addEventListener('change',function(){s(Q,c.checked?'1':'0');apply()})});apply();if(!window.__crInit){window.__crInit=1;setInterval(tick,1000)}})();</script>")
 CONTROLS=("<div class=cr-ctl><span class=cr-mkt><button data-v=us>US only</button> <button data-v=in>India only</button> <button data-v=both class=on>Both</button></span>"
           f"<label><input type=checkbox class=cr-quiet> Quiet: mute after-close pings (dims those rows)</label>"
           f"<span class=note>Rows pulse when an event is {HOT_MIN} min away or less.</span></div>")

@@ -2,9 +2,11 @@
    unit-tested in tests/tables_test.mjs. Every <table class=dt> (built by table() in s3_dashboard.py) gets:
    click a header to sort (asc/desc, arrow shown; '–' always last; rows keep their original rank), and, when the table
    has a sector or ticker column, a filter bar: sector dropdown (code + full name), ticker/name search, an optional
-   numeric minimum (data-min = column index, data-min-label = label) and a "showing X of Y" count. */
+   numeric minimum (data-min = column index, data-min-label = label) and a "showing X of Y" count.
+   Wide .tw table wrappers also get a synchronized top horizontal scrollbar on desktop when content overflows. */
 (function(root){
 var MULT={K:1e3,M:1e6,B:1e9,T:1e12};
+var TOP_SCROLLS=[];
 function parseSortValue(t){
   /* '–'/'' -> null; analyst text -> its upside % ('… target $112 (+12%)' -> 12); '€1,234' '$1.2B' '₹377 cr' '-3.5%' '#4' -> numbers;
      anything else -> lower-case string. */
@@ -35,9 +37,43 @@ function sortRows(rows,key,dir){
   /* stable sort of [{key:value,…}] by rows[i].vals[key] */
   return rows.map(function(r,i){return [r,i]}).sort(function(x,y){return compareVals(x[0].vals[key],y[0].vals[key],dir)||x[1]-y[1]}).map(function(x){return x[0]});
 }
+function syncOneScroll(item){
+  var tw=item.tw, bar=item.bar, inner=item.inner;
+  if(!tw||!tw.parentNode||!bar||!bar.parentNode) return;
+  var sw=tw.scrollWidth, cw=tw.clientWidth;
+  if(sw>cw+2){
+    inner.style.width=sw+'px';
+    bar.style.display='block';
+    if(bar.scrollLeft!==tw.scrollLeft) bar.scrollLeft=tw.scrollLeft;
+  } else {
+    bar.style.display='none';
+  }
+}
+function syncScrollbars(){
+  for(var i=TOP_SCROLLS.length-1;i>=0;i--){
+    if(!TOP_SCROLLS[i].tw.isConnected){TOP_SCROLLS.splice(i,1);continue;}
+    syncOneScroll(TOP_SCROLLS[i]);
+  }
+}
+function attachTopScroll(tw,doc){
+  if(!tw||!tw.parentNode||tw.getAttribute('data-top-scroll')==='1') return;
+  tw.setAttribute('data-top-scroll','1');
+  var bar=doc.createElement('div'); bar.className='tw-top-scroll'; bar.setAttribute('aria-hidden','true');
+  var inner=doc.createElement('div'); inner.className='tw-top-scroll-inner';
+  bar.appendChild(inner);
+  tw.parentNode.insertBefore(bar,tw);
+  var lock=false;
+  bar.addEventListener('scroll',function(){if(lock)return;lock=true;tw.scrollLeft=bar.scrollLeft;lock=false;},{passive:true});
+  tw.addEventListener('scroll',function(){if(lock)return;lock=true;bar.scrollLeft=tw.scrollLeft;lock=false;},{passive:true});
+  var item={tw:tw,bar:bar,inner:inner};
+  TOP_SCROLLS.push(item);
+  syncOneScroll(item);
+}
 function enhance(doc){
   var tables=doc.querySelectorAll('table.dt');
   for(var n=0;n<tables.length;n++) (function(tb){
+    if(tb.getAttribute('data-sdt')==='1') return;
+    tb.setAttribute('data-sdt','1');
     var trs=[].slice.call(tb.rows); if(!trs.length) return; var hr=trs[0], body=trs.slice(1); var hs=[].slice.call(hr.cells);
     var names=hs.map(function(h){return h.textContent.trim().toLowerCase()});
     var si=names.indexOf('sector'), ti=hs.findIndex(function(h){return h.classList.contains('stk')}), ni=Math.max(names.indexOf('company'),names.indexOf('name'));
@@ -53,7 +89,7 @@ function enhance(doc){
     if(si<0&&ti<0) return;
     var bar=doc.createElement('div'); bar.className='fb'; var f={sector:'',q:'',min:''};
     var cnt=doc.createElement('span'); cnt.className='note';
-    function apply(){var shown=0;data.forEach(function(r){var ok=rowMatches(r,f);r.tr.style.display=ok?'':'none';if(ok)shown++});cnt.textContent='showing '+shown+' of '+data.length}
+    function apply(){var shown=0;data.forEach(function(r){var ok=rowMatches(r,f);r.tr.style.display=ok?'':'none';if(ok)shown++});cnt.textContent='showing '+shown+' of '+data.length;syncScrollbars();}
     if(si>=0){var sel=doc.createElement('select'),seen={};sel.innerHTML='<option value="">all sectors</option>';
       data.forEach(function(r){var td=r.tr.cells[si];if(r.sector&&r.sector!=='–'&&!seen[r.sector])seen[r.sector]=(td&&td.title)||r.sector});
       Object.keys(seen).sort().forEach(function(c){var o=doc.createElement('option');o.value=c;o.textContent=c+' · '+seen[c];sel.appendChild(o)});
@@ -63,8 +99,14 @@ function enhance(doc){
       mn.addEventListener('input',function(){f.min=mn.value;apply()});bar.appendChild(mn)}
     bar.appendChild(cnt); parent.parentNode.insertBefore(bar,parent); apply();
   })(tables[n]);
+  var tws=doc.querySelectorAll('.tw');
+  for(var i=0;i<tws.length;i++) attachTopScroll(tws[i],doc);
+  syncScrollbars();
 }
-var api={parseSortValue:parseSortValue,compareVals:compareVals,rowMatches:rowMatches,sortRows:sortRows,enhance:enhance};
+var api={parseSortValue:parseSortValue,compareVals:compareVals,rowMatches:rowMatches,sortRows:sortRows,enhance:enhance,syncScrollbars:syncScrollbars};
 if(typeof module!=='undefined'&&module.exports) module.exports=api;
-else {root.StockDeskTables=api; if(root.document){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){enhance(document)});else enhance(document)}}
+else {root.StockDeskTables=api; if(root.document){
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){enhance(document)});else enhance(document);
+  root.addEventListener('resize',syncScrollbars,{passive:true});
+}}
 })(this);

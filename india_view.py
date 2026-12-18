@@ -24,7 +24,7 @@ SWITCH_CSS=("input[name=mkt]{display:none} input[name=mkt]+label{display:inline-
             "cursor:pointer;font-weight:700;background:#fff} input[name=mkt]:checked+label{background:#222;color:#fff} .mkt{display:none} "
             "#m_us:checked~#mk_us,#m_in:checked~#mk_in{display:block} ")
 def lab(t,names): n=names.get(t); return f"{IN.nse(t)} ({n})" if n else IN.nse(t)
-def render(RI,RCI,BTI,guest,table,has_chart=True,an=None,screens=(),fund=None):
+def render(RI,RCI,BTI,guest,table,has_chart=True,an=None,screens=(),fund=None,fragments=None,build_id=None):
     """RI: data/in/results.json; RCI: data/in/recovery.json; BTI: results/india_backtest.json (any may be None)."""
     if not RI: return "<h2>India</h2><p class=note>No India run yet. The next run fills this view.</p>"
     names={}; nsym=lambda t:IN.nse(t)
@@ -83,12 +83,25 @@ def render(RI,RCI,BTI,guest,table,has_chart=True,an=None,screens=(),fund=None):
     tabs.append(('bt','Backtest',bt))
     tabs.append(('mk','Market',(f"<img src=market_in.png alt='Nifty 50 chart'>" if has_chart else '')+f"<div class=note>Light: RED when the Nifty 50 closes below its 50-day; GREEN when it is above its 50-day and its 20-day is above its 50-day; YELLOW otherwise (RULES.md 10).</div>"))
     radios="".join(f"<input type=radio name=tabin id=ti_{k}{' checked' if i==0 else ''}>" for i,(k,_,_) in enumerate(tabs))
-    tabbar="<div class=tabbar role=tablist>"+"".join(f"<label for=ti_{k} role=tab>{n}</label>" for k,n,_ in tabs)+"</div>"
-    panes="".join(f"<section class=pane id=pi_{k}>{c}</section>" for k,_,c in tabs)
-    css="<style>"+" ".join(f"#ti_{k}:checked~#pi_{k}{{display:block}} #ti_{k}:checked~.tabbar label[for=ti_{k}]{{background:#fff;color:#111;border-color:#999}}" for k,_,_ in tabs)+"</style>"
+    mob_jump=("<div class=mob-tab-jump><label class=mob-tab-lbl for=mob_sel_in>Tab</label>"
+              "<select id=mob_sel_in class=mob-tab-sel data-group=tabin aria-label='Jump to India tab'>"
+              +"".join(f"<option value=ti_{k}{' selected' if i==0 else ''}>{e(n)}</option>" for i,(k,n,_) in enumerate(tabs))
+              +"</select></div>")
+    tabbar="<div class=tabbar-wrap><div class=tabbar role=tablist>"+"".join(f"<label for=ti_{k} role=tab>{n}</label>" for k,n,_ in tabs)+"</div></div>"
+    if fragments is not None:
+        v_q=f"?v={build_id}" if build_id else ""
+        pane_parts=[]
+        for k,n,c in tabs:
+            pid=f"pi_{k}"
+            fragments[pid]=c
+            pane_parts.append(f"<section class=pane id={pid} data-src=\"tabs/{pid}.html{v_q}\"><div class='note tab-loading'>Loading {e(n)}…</div></section>")
+        panes="".join(pane_parts)
+    else:
+        panes="".join(f"<section class=pane id=pi_{k}>{c}</section>" for k,_,c in tabs)
+    css="<style>"+" ".join(f"#ti_{k}:checked~#pi_{k}{{display:block}} #ti_{k}:checked~.tabbar-wrap .tabbar label[for=ti_{k}]{{background:#fff;color:#111;border-color:#999}}" for k,_,_ in tabs)+"</style>"
     head=(f"<div class=note>India (NSE) · {e(RI.get('universe',''))} · last run {e(hb.get('last_run',''))} ({e(hb.get('slot',''))}) · prices to {e(RI['data_date'])}{'' if RI['bar_final'] else ' (intraday)'} · "
           "runs ~10:15, ~13:15 and after the 15:30 close IST on NSE trading days, plus every US run · prices in ₹ · general guidance only, no orders</div>")
-    return css+head+radios+tabbar+panes
+    return css+head+radios+mob_jump+tabbar+panes
 def load(root):
     j=lambda f:json.load(open(f)) if os.path.exists(f) else None
     return j(f"{root}/data/in/results.json"),j(f"{root}/data/in/recovery.json"),j(f"{root}/results/india_backtest.json")

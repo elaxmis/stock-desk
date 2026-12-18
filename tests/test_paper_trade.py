@@ -228,8 +228,9 @@ def test_render_layout_scroll_mobile_safety_and_tag_balance():
     # Layout & mobile scroll regression assertions
     assert ".pt-wrap .tw{overflow-x:auto;overflow-y:visible;max-height:none;-webkit-overflow-scrolling:touch" in html_out
     assert "env(safe-area-inset-bottom" in html_out
-    assert "@media (max-width:720px){.pt-wrap td.stk,.pt-wrap th.stk{position:static;box-shadow:none}" in html_out
-    assert ".pt-wrap #pt-pos-table td.stk,.pt-wrap #pt-pos-table th.stk{position:static;box-shadow:none}" in html_out
+    assert "@media (max-width:720px){.pt-wrap td.stk,.pt-wrap th.stk{position:sticky;left:0;z-index:3" in html_out
+    assert ".pt-wrap td.stk,.pt-wrap th.stk{position:sticky;left:0;z-index:2" in html_out
+    assert "<tr><th class=stk>Ticker</th><th>#</th>" in html_out
     assert "class='stk pt-tk'" in html_out
     assert "class=pt-tabs-col" in html_out
     assert "class=pt-why" in html_out
@@ -280,5 +281,7 @@ def test_real_data_dragon_portfolio_and_dashboard_integration():
     if os.path.exists(owner_path) and os.path.exists(guest_path):
         owner_html = open(owner_path, encoding="utf-8").read()
         guest_html = open(guest_path, encoding="utf-8").read()
-        assert "id=t_pt" in owner_html and "Dragon Portfolio" in owner_html
+        pt_frag_path = os.path.join(ROOT, "dashboard", "tabs", "p_pt.html")
+        pt_html = open(pt_frag_path, encoding="utf-8").read() if os.path.exists(pt_frag_path) else owner_html
+        assert "id=t_pt" in owner_html and "Dragon Portfolio" in pt_html
         assert "id=t_pt" not in guest_html and "Dragon Portfolio" not in guest_html

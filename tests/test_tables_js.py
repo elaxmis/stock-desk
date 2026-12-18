@@ -9,5 +9,7 @@ def test_both_pages_have_sortable_tables_and_min_filters():
     if not os.path.exists(os.path.join(d,'guest','index.html')): return
     for f in (os.path.join(d,'index.html'),os.path.join(d,'guest','index.html')):
         p=open(f).read()
+        td=os.path.join(os.path.dirname(f),'tabs')
+        all_html=p+(''.join(open(os.path.join(td,fn)).read() for fn in os.listdir(td)) if os.path.isdir(td) else '')
         assert '<table class=dt' in p and 'parseSortValue' in p and 'showing ' in p
-        assert "data-min-label='min avg volume" in p and "data-min-label='min upside %'" in p and "data-min-label='min score'" in p
+        assert "data-min-label='min avg volume" in all_html and "data-min-label='min upside %'" in all_html and "data-min-label='min score'" in all_html
