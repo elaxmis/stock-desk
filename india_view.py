@@ -82,12 +82,13 @@ def render(RI,RCI,BTI,guest,table,has_chart=True,an=None,screens=(),fund=None):
     else: bt="<p class=note>No India backtest results yet (python backtest/bt_data_in.py && python backtest/india_bt.py).</p>"
     tabs.append(('bt','Backtest',bt))
     tabs.append(('mk','Market',(f"<img src=market_in.png alt='Nifty 50 chart'>" if has_chart else '')+f"<div class=note>Light: RED when the Nifty 50 closes below its 50-day; GREEN when it is above its 50-day and its 20-day is above its 50-day; YELLOW otherwise (RULES.md 10).</div>"))
-    radios="".join(f"<input type=radio name=tabin id=ti_{k}{' checked' if i==0 else ''}><label for=ti_{k}>{n}</label>" for i,(k,n,_) in enumerate(tabs))
+    radios="".join(f"<input type=radio name=tabin id=ti_{k}{' checked' if i==0 else ''}>" for i,(k,_,_) in enumerate(tabs))
+    tabbar="<div class=tabbar role=tablist>"+"".join(f"<label for=ti_{k} role=tab>{n}</label>" for k,n,_ in tabs)+"</div>"
     panes="".join(f"<section class=pane id=pi_{k}>{c}</section>" for k,_,c in tabs)
-    css="<style>"+" ".join(f"#ti_{k}:checked~#pi_{k}{{display:block}}" for k,_,_ in tabs)+"</style>"
+    css="<style>"+" ".join(f"#ti_{k}:checked~#pi_{k}{{display:block}} #ti_{k}:checked~.tabbar label[for=ti_{k}]{{background:#fff;color:#111;border-color:#999}}" for k,_,_ in tabs)+"</style>"
     head=(f"<div class=note>India (NSE) · {e(RI.get('universe',''))} · last run {e(hb.get('last_run',''))} ({e(hb.get('slot',''))}) · prices to {e(RI['data_date'])}{'' if RI['bar_final'] else ' (intraday)'} · "
           "runs ~10:15, ~13:15 and after the 15:30 close IST on NSE trading days, plus every US run · prices in ₹ · general guidance only, no orders</div>")
-    return css+head+radios+panes
+    return css+head+radios+tabbar+panes
 def load(root):
     j=lambda f:json.load(open(f)) if os.path.exists(f) else None
     return j(f"{root}/data/in/results.json"),j(f"{root}/data/in/recovery.json"),j(f"{root}/results/india_backtest.json")

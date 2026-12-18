@@ -88,7 +88,7 @@ def note(F,market):
 def tab(F,market,guest,held,table,disp=lambda t:t):
     if not F or not F.get('items'): return "<h2>Fundamentals</h2><p class=note>No data yet. The weekly refresh fills this tab over the next runs.</p>"
     R=[dict(r,ticker=disp(r['ticker'])) for r in rows(F,market,guest,held)]; c,h=_cols(market)
-    return "<h2>Fundamentals</h2><style>.why{min-width:440px;font-size:12px;line-height:1.35;white-space:normal}</style>"+note(F,market)+table(R,c,h,market=market,minf=('sc_s','min scorecard'),raw=('why_h',))
+    return "<h2>Fundamentals</h2><style>div.why{min-width:440px;font-size:12px;line-height:1.35;white-space:normal}@media (max-width:768px){div.why{min-width:220px;max-width:280px}}</style>"+note(F,market)+table(R,c,h,market=market,minf=('sc_s','min scorecard'),raw=('why_h',))
 def toggle(F,tickers,market,guest,held,table,disp=lambda t:t):
     """Collapsed block under a setups table: the same fundamentals for the names in that table."""
     R=[dict(r,ticker=disp(r['ticker'])) for r in rows(F,market,guest,held,only=set(tickers))]
