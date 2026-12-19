@@ -2,7 +2,7 @@
 snapshot, source link on every row), nearest event day on top, with a live countdown per row, a US / India / Both filter and a
 Quiet toggle for after-close prints. Latest prices come from the run's own price cache (same as the IPO calendar tab).
 Not fetched, not used by the rules, the ranking, alerts or the backtest. Guest page: rows and banner lines naming an owner holding are left out."""
-import html, os, urllib.parse, yaml
+import html, json, os, urllib.parse, yaml
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from common import ROOT, TV_CHART
@@ -10,10 +10,37 @@ from guest_view import _hits
 from ipo_view import REFRESH_BTN, last_close, links
 e=lambda s: html.escape(str(s))
 PATH=f"{ROOT}/config/catalyst_radar.yaml"
+AUTO_PATH=f"{ROOT}/data/catalyst_radar_auto.json"
 HEL=ZoneInfo('Europe/Helsinki')
 HOT_MIN=30   # a row pings (highlight + tab title) when its event is this many minutes away or less
 def load(path=PATH):
     return yaml.safe_load(open(path)) if os.path.exists(path) else None
+def load_auto(path=AUTO_PATH):
+    if not os.path.exists(path): return None
+    try:
+        d=json.load(open(path))
+        return d if isinstance(d,dict) else None
+    except Exception:
+        return None
+def merge(curated,auto,today=None):
+    """Merge auto-fetched catalyst data with upcoming future curated rows from config/catalyst_radar.yaml.
+    Dedupes by (ticker, Helsinki date) preferring curated rows, drops stale past rows, and refreshes as_of."""
+    if not auto: return curated
+    today=today or datetime.now(HEL).date().isoformat()
+    seen=set(); events=[]
+    for src in (curated,auto):
+        for r in upcoming(src,today):
+            key=(str(r.get('ticker','')).upper(),day(r['at']))
+            if key in seen: continue
+            seen.add(key); events.append(r)
+    events.sort(key=lambda r: datetime.fromisoformat(r['at']))
+    ab=auto.get('banner'); cb=(curated or {}).get('banner')
+    ban=ab if (isinstance(ab,dict) and ab.get('items')) else cb
+    caution=auto.get('caution') or (curated or {}).get('caution') or {'text':'Auto-fetched earnings dates may shift; verify before acting.'}
+    return {'as_of':auto.get('as_of') or today,'auto_refreshed':bool(auto.get('auto_refreshed',True)),
+            'banner':ban,'events':events,'caution':caution}
+def load_merged(path=PATH,auto_path=AUTO_PATH,today=None):
+    return merge(load(path),load_auto(auto_path),today=today)
 def when(at):
     """'Thu 17 Dec 23:00 EET' (Helsinki) for an ISO time with offset."""
     return datetime.fromisoformat(at).astimezone(HEL).strftime('%a %d %b %H:%M %Z')

@@ -57,27 +57,49 @@ def test_loader_uses_fresh_download(tmp_path):
 
 # ---------------------------------------------------------------- gate: India slots
 TUE_US=(U('2026-12-08 14:30'),U('2026-12-08 21:00')); TUE_IN=(U('2026-12-08 03:45'),U('2026-12-08 10:00'))
+def _expand_cron(expr, lo, hi):
+    out=[]
+    for part in expr.split(','):
+        if '/' in part:
+            base,step=part.split('/'); step=int(step)
+            a,b=(lo,hi) if base=='*' else (map(int,base.split('-')) if '-' in base else (int(base),hi))
+            out.extend(range(a,b+1,step))
+        elif '-' in part:
+            a,b=map(int,part.split('-')); out.extend(range(a,b+1))
+        elif part=='*':
+            out.extend(range(lo,hi+1))
+        else:
+            out.append(int(part))
+    return sorted(set(out))
+
 def test_india_slots():
-    assert G.decide_in(U('2026-12-08 04:41'),TUE_IN)[:2]==(True,'in-open')
-    assert G.decide_in(U('2026-12-08 07:43'),TUE_IN)[:2]==(True,'in-mid')
-    assert G.decide_in(U('2026-12-08 10:23'),TUE_IN)[:2]==(True,'in-close')
+    assert G.decide_in(U('2026-12-08 04:41'),TUE_IN)[:2]==(True,'in-0430')
+    assert G.decide_in(U('2026-12-08 07:43'),TUE_IN)[:2]==(True,'in-0730')
+    assert G.decide_in(U('2026-12-08 10:23'),TUE_IN)[:2]==(True,'in-1000')
+    assert G.decide_in(U('2026-12-08 11:00'),TUE_IN)[:2]==(True,'in-close')
     assert G.decide_in(U('2026-12-08 12:05'),TUE_IN)[0] is False          # ends 2 h after the NSE close
     assert G.decide_in(U('2026-12-08 04:41'),None)[0] is False             # NSE holiday
 
 def test_route_us_slot_runs_both_markets_india_slot_only_india():
-    assert G.route(U('2026-12-08 13:31'),'schedule',TUE_US,TUE_IN)[:3]==(True,'premarket','ALL')
-    r=G.route(U('2026-12-08 10:23'),'schedule',TUE_US,TUE_IN); assert r[:3]==(True,'in-close','IN') and r[3]=='2026-12-08'
+    assert G.route(U('2026-12-08 13:31'),'schedule',TUE_US,TUE_IN)[:3]==(True,'us-1330','ALL')
+    r=G.route(U('2026-12-08 10:23'),'schedule',TUE_US,TUE_IN); assert r[:3]==(True,'in-1000','IN') and r[3]=='2026-12-08'
+    r2=G.route(U('2026-12-08 11:00'),'schedule',TUE_US,TUE_IN); assert r2[:3]==(True,'in-close','IN') and r2[3]=='2026-12-08'
     assert G.route(U('2026-12-08 12:05'),'schedule',TUE_US,TUE_IN)[0] is False
     assert G.route(U('2026-12-08 12:05'),'workflow_dispatch',None,None)[2]=='ALL'   # manual / Refresh button = both
 
 def test_every_cron_hits_a_slot_on_a_trading_day():
     wf=yaml.safe_load(open(f"{ROOT}/.github/workflows/stock-desk.yml"))
     crons=[c['cron'] for c in (wf.get('on') or wf.get(True))['schedule']]
+    in_hits=0
     for c in crons:
-        mi,h=c.split()[:2]; now=U(f'2026-12-08 {int(h):02d}:{int(mi):02d}')
-        summer=(now.replace(hour=13,minute=30),now.replace(hour=20,minute=0))   # NYSE in US summer time (some US crons are summer-only)
-        assert G.route(now,'schedule',TUE_US,TUE_IN)[0] or G.route(now,'schedule',summer,TUE_IN)[0], c
-    assert sum(int(c.split()[1])<12 for c in crons)>=6         # India crons are in the NSE window / after close
+        mi_s,h_s=c.split()[:2]
+        for h in _expand_cron(h_s,0,23):
+            for mi in _expand_cron(mi_s,0,59):
+                now=U(f'2026-12-08 {h:02d}:{mi:02d}')
+                summer=(now.replace(hour=13,minute=30),now.replace(hour=20,minute=0))   # NYSE in US summer time
+                assert G.route(now,'schedule',TUE_US,TUE_IN)[0] or G.route(now,'schedule',summer,TUE_IN)[0], (c,h,mi)
+                if h<12: in_hits+=1
+    assert in_hits>=12         # India crons cover NSE 30-min window + close
 
 # ---------------------------------------------------------------- US | India switch
 def test_switch_defaults_to_us_and_wraps_both():
