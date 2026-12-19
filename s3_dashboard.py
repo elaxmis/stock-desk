@@ -159,8 +159,13 @@ MOBILE_CSS=(
     ".topbar-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end} "
     ".topbar-act .lo{float:none;margin:0 !important} "
     ".topbar-act #rfs{float:none !important;clear:none !important;flex-basis:100%;text-align:right;margin:2px 0 0 !important} "
+    ".mob-tab-jump{display:none} "
+    ".tabbar-wrap{position:relative} "
     ".tabbar{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end;margin-top:6px} "
     ".tabbar label{display:inline-flex;align-items:center;padding:8px 14px;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600;user-select:none;-webkit-user-select:none} "
+    ".tw-top-scroll{display:none;overflow-x:auto;overflow-y:hidden;height:14px;margin:4px 0 2px;border-radius:6px;background:#eef0f2;overscroll-behavior-x:contain} "
+    ".tw-top-scroll-inner{height:1px} "
+    ".tab-loading{padding:18px 8px;font-size:14px} "
     ".note,.light,.strong,.plan,.pend,.miss,details.why,li{overflow-wrap:anywhere;word-wrap:break-word} "
     "@media (max-width:768px){"
     "body{padding:10px calc(10px + env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));font-size:14px;-webkit-text-size-adjust:100%}"
@@ -170,12 +175,23 @@ MOBILE_CSS=(
     ".topbar-act .lo{min-height:40px;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;touch-action:manipulation}"
     ".topbar-act #rfs{text-align:left}"
     "input[name=mkt]+label{min-height:40px;padding:8px 18px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;touch-action:manipulation}"
-    ".tabbar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;white-space:nowrap;gap:6px;padding:4px 2px 6px;margin:6px 0 0;border-bottom:1px solid #ccc}"
+    ".mob-tab-jump{display:flex;align-items:center;gap:8px;margin:8px 0 4px}"
+    ".mob-tab-lbl{font-size:13px;font-weight:700;color:#444;flex:0 0 auto}"
+    ".mob-tab-sel{flex:1 1 auto;min-width:0;font:600 16px/1.2 -apple-system,system-ui,sans-serif;min-height:42px;padding:8px 10px;border:1px solid #bbb;border-radius:10px;background:#fff;color:#111}"
+    ".tabbar-wrap::after{content:'';position:absolute;top:0;right:0;bottom:2px;width:28px;pointer-events:none;background:linear-gradient(to right,rgba(250,250,250,0),rgba(250,250,250,0.96))}"
+    ".tabbar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;white-space:nowrap;gap:6px;padding:4px 28px 6px 2px;margin:4px 0 0;border-bottom:1px solid #ccc}"
     ".tabbar::-webkit-scrollbar{display:none}"
     ".tabbar label{flex:0 0 auto;min-height:40px;padding:8px 14px;border:1px solid #ccc;border-radius:10px;font-size:14px;line-height:1.2;touch-action:manipulation}"
     ".pane{border-top:none;padding-top:8px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}"
-    ".tw{max-height:none;overflow-y:visible;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;margin-bottom:12px}"
-    "td.stk,th.stk,th{position:static;left:auto;top:auto;z-index:auto;box-shadow:none}"
+    ".tw-top-scroll{display:none !important}"
+    ".tw{max-height:none;overflow-y:visible;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;max-width:100%;margin-bottom:12px}"
+    "th{position:static;top:auto;z-index:auto}"
+    "td.stk,th.stk{position:sticky;left:0;z-index:3;background:#fff;min-width:72px;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:2px 0 6px rgba(0,0,0,0.22)}"
+    "th.stk{z-index:4;background:#f0f0f0}"
+    "tr:hover td.stk{background:#f5f8ff}"
+    "td.stk.pt-tk{min-width:74px;max-width:92px;white-space:normal}"
+    "td.stk.pt-tk a.tk,td.stk.pt-tk .note{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+    "td.stk.pt-tk .note{font-size:11px}"
     "table{font-size:12.5px} td,th{padding:6px 7px}"
     ".fb{gap:8px;margin:8px 0}"
     ".fb select,.fb input,.pt-ctl select,.pt-ctl input{font-size:16px;min-height:40px;padding:8px 10px;max-width:100%}"
@@ -190,15 +206,47 @@ MOBILE_CSS=(
     "} "
 )
 MOBILE_JS=(
-    "(function(){function centerTab(inp){if(!inp||!inp.id)return;"
-    "var lbl=document.querySelector('.tabbar label[for="'+inp.id+'"]');"
+    "(function(){"
+    "function syncBars(){if(window.StockDeskTables&&window.StockDeskTables.syncScrollbars)window.StockDeskTables.syncScrollbars();}"
+    "function paneForRadio(inp){if(!inp||!inp.id)return null;"
+    "if(inp.id.indexOf('ti_')===0)return document.getElementById('pi_'+inp.id.slice(3));"
+    "if(inp.id.indexOf('t_')===0)return document.getElementById('p_'+inp.id.slice(2));return null;}"
+    "function runScripts(root){"
+    "root.querySelectorAll('script').forEach(function(old){"
+    "var tp=(old.getAttribute('type')||'').toLowerCase();"
+    "if(tp&&tp!=='text/javascript'&&tp!=='application/javascript')return;"
+    "var s=document.createElement('script');s.textContent=old.textContent;old.parentNode.replaceChild(s,old);});}"
+    "function loadPane(pane){"
+    "if(!pane||!pane.dataset||!pane.dataset.src||pane.dataset.loaded==='1'||pane.dataset.loading==='1'){setTimeout(syncBars,20);return;}"
+    "pane.dataset.loading='1';"
+    "fetch(pane.dataset.src,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(function(html){"
+    "pane.innerHTML=html;pane.dataset.loaded='1';delete pane.dataset.loading;runScripts(pane);"
+    "if(window.StockDeskTables&&window.StockDeskTables.enhance){"
+    "window.StockDeskTables.enhance({querySelectorAll:function(s){return pane.querySelectorAll(s);},createElement:function(t){return document.createElement(t);}});}"
+    "setTimeout(syncBars,30);"
+    "}).catch(function(err){delete pane.dataset.loading;"
+    r'''pane.innerHTML='<div class=pend>Could not load tab ('+String(err)+'). <button class=lo style="float:none;margin-left:6px" onclick="window.__sdRetryTab&&window.__sdRetryTab(\''+pane.id+'\')">Retry</button></div>';});}'''
+    "window.__sdRetryTab=function(id){var p=document.getElementById(id);if(p){delete p.dataset.loading;delete p.dataset.loaded;loadPane(p);}};"
+    "function centerTab(inp){if(!inp||!inp.id)return;"
+    r'''var lbl=document.querySelector('.tabbar label[for="'+inp.id+'"]');'''
     "if(lbl&&lbl.scrollIntoView)lbl.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});}"
+    "function syncSelect(inp){if(!inp||!inp.id)return;"
+    r'''var sel=document.querySelector('.mob-tab-sel[data-group="'+inp.name+'"]');'''
+    "if(sel&&sel.value!==inp.id)sel.value=inp.id;}"
+    "function activate(inp,doScroll){if(!inp)return;if(doScroll)centerTab(inp);syncSelect(inp);loadPane(paneForRadio(inp));setTimeout(syncBars,30);}"
     "document.querySelectorAll('input[name=tab],input[name=tabin]').forEach(function(inp){"
-    "inp.addEventListener('change',function(){if(inp.checked)centerTab(inp);});});"
+    "inp.addEventListener('change',function(){if(inp.checked)activate(inp,true);});});"
+    "document.querySelectorAll('.mob-tab-sel').forEach(function(sel){"
+    "sel.addEventListener('change',function(){var inp=document.getElementById(sel.value);"
+    "if(inp){inp.checked=true;inp.dispatchEvent(new Event('change'));}});});"
     "document.querySelectorAll('input[name=mkt]').forEach(function(inp){"
     "inp.addEventListener('change',function(){"
     "var active=document.querySelector(inp.id==='m_in'?'#mk_in input[name=tabin]:checked':'#mk_us input[name=tab]:checked');"
-    "if(active)setTimeout(function(){centerTab(active);},30);});});})();"
+    "if(active)setTimeout(function(){activate(active,true);},30);});});"
+    "var initMkt=document.getElementById('m_in');"
+    "var initTab=document.querySelector(initMkt&&initMkt.checked?'#mk_in input[name=tabin]:checked':'#mk_us input[name=tab]:checked');"
+    "if(initTab)activate(initTab,false);"
+    "})();"
 )
 TABLES_JS=open(f"{ROOT}/dashboard_js/tables.js").read()
 FILTER_CSS=(".fb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0} .fb select,.fb input{font:13px system-ui,sans-serif;padding:3px 6px;border:1px solid #ccc;border-radius:6px;background:#fff} "
@@ -207,16 +255,17 @@ def held_all():
     """Every owner holding (US swing, long-term, India) as tickers and company names, for the global tabs' guest filter."""
     t=list(R['holdings'])+list(R.get('long_term',{}))+[INM.nse(x) for x in ((RI or {}).get('holdings') or {})]
     return t,[n for n in (name(x) for x in t) if n]
-def build(guest):
+def build(guest,fragments=None):
     """The page with the US | India switch at the top: US (default) = every existing tab unchanged; India = india_view.py."""
-    p=_build(guest); i,j=p.index('<!--US-START-->'),p.index('<!--US-END-->')
+    p=_build(guest,fragments=fragments); i,j=p.index('<!--US-START-->'),p.index('<!--US-END-->')
     in_held={INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})}
     india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"),an=AV,fund=lambda tks:FV.toggle(FUN,[INM.yahoo(t) for t in tks],'IN',guest,in_held,table,disp=INM.nse),
-                    screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse)+[('dv','Dividends',DV.tab(DIV,UNI_IN,'IN',guest,in_held,table,disp=INM.nse)),('fu','Fundamentals',FV.tab(FUN,'IN',guest,in_held,table,disp=INM.nse)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))])
+                    screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse)+[('dv','Dividends',DV.tab(DIV,UNI_IN,'IN',guest,in_held,table,disp=INM.nse)),('fu','Fundamentals',FV.tab(FUN,'IN',guest,in_held,table,disp=INM.nse)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))],
+                    fragments=fragments,build_id=BUILD)
     p=p[:i]+IV.market_switch(p[i+len('<!--US-START-->'):j],india)+p[j+len('<!--US-END-->'):]
     p=p.replace('</body>',"<script>"+TABLES_JS+"</script><script>"+MOBILE_JS+"</script></body>",1)   # sort + filter + mobile tab scroll
     return p.replace('</style></head>',IV.SWITCH_CSS+TABIN_CSS+FILTER_CSS+MOBILE_CSS+'</style></head>',1)
-def _build(guest):
+def _build(guest,fragments=None):
     HOLD=set(R['holdings'])|set(R.get('long_term',{})) if guest else set()
     setups=GV.ranked([dict(r,agree=', '.join(r['agree'])) for r in R['setups'] if r['ticker'] not in HOLD])   # guest: renumbered after removing held names
     if guest: setups=[dict(r,status=GUEST_STATUS(r['status'])) for r in setups]
@@ -306,18 +355,33 @@ def _build(guest):
     rcv=RC.render(RCV,guest,held,lambda h:GV.safe_text(h,R['holdings'],R.get('long_term',{}),name),an=AV)
     tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv)]+SV.tabs(SCR.get('US'),AV,'US',guest,held,table)+[('dv','Dividends',DV.tab(DIV,UNI_US,'US',guest,held,table)),('fu','Fundamentals',FV.tab(FUN,'US',guest,held,table)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))]+([] if guest else [('pt','Paper Trade',PTV.render(PAPER))])+ [('bt','Backtest',btab),('mk','Market',market)]
     radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}>" for i,(k,_,_) in enumerate(tabs))
-    tabbar="<div class=tabbar role=tablist>"+"".join(f"<label for=t_{k} role=tab>{n}</label>" for k,n,_ in tabs)+"</div>"
-    panes="".join(f"<section class=pane id=p_{k}>{c}</section>" for k,_,c in tabs)
-    css_show=" ".join(f"#t_{k}:checked~#p_{k}{{display:block}} #t_{k}:checked~.tabbar label[for=t_{k}]{{background:#fff;color:#111;border-color:#999}}" for k,_,_ in tabs)
+    mob_jump=("<div class=mob-tab-jump><label class=mob-tab-lbl for=mob_sel_us>Tab</label>"
+              "<select id=mob_sel_us class=mob-tab-sel data-group=tab aria-label='Jump to tab'>"
+              +"".join(f"<option value=t_{k}{' selected' if i==0 else ''}>{e(n)}</option>" for i,(k,n,_) in enumerate(tabs))
+              +"</select></div>")
+    tabbar="<div class=tabbar-wrap><div class=tabbar role=tablist>"+"".join(f"<label for=t_{k} role=tab>{n}</label>" for k,n,_ in tabs)+"</div></div>"
+    if fragments is not None:
+        pane_parts=[]
+        for k,n,c in tabs:
+            pid=f"p_{k}"
+            if k=='swing':
+                pane_parts.append(f"<section class=pane id={pid}>{c}</section>")
+            else:
+                fragments[pid]=c
+                pane_parts.append(f"<section class=pane id={pid} data-src=\"tabs/{pid}.html?v={BUILD}\"><div class='note tab-loading'>Loading {e(n)}…</div></section>")
+        panes="".join(pane_parts)
+    else:
+        panes="".join(f"<section class=pane id=p_{k}>{c}</section>" for k,_,c in tabs)
+    css_show=" ".join(f"#t_{k}:checked~#p_{k}{{display:block}} #t_{k}:checked~.tabbar-wrap .tabbar label[for=t_{k}]{{background:#fff;color:#111;border-color:#999}}" for k,_,_ in tabs)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name=apple-mobile-web-app-capable content=yes><title>Stock desk{" (guest)" if guest else ""}</title><style>
-body{{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0 auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px));max-width:960px;color:#222;background:#fafafa}}
+body{{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0 auto;padding:12px 16px calc(24px + env(safe-area-inset-bottom,0px));max-width:min(1440px,96vw);color:#222;background:#fafafa}}
 a.tk{{color:#0b57d0;font-weight:600;text-decoration:none;white-space:nowrap}}a.tk:hover{{text-decoration:underline}}
 .light{{background:{col};color:#fff;border-radius:12px;padding:14px;margin:8px 0}} .light b{{font-size:22px}} .pend{{background:#fff4ce;border:1px solid #e0c060;border-radius:10px;padding:10px;margin:8px 0}}
 .strong{{background:#fff8e1;border:3px solid #f9a825;border-radius:12px;padding:12px;margin:10px 0;font-size:16px}} .strong>b{{font-size:20px;color:#e65100}} .plan{{background:#eef5ff;border:1px solid #9cc0ef;border-radius:10px;padding:10px;margin:8px 0;line-height:1.5}}
 .miss{{display:none;background:#fde2e1;border:1px solid #c62828;border-radius:10px;padding:10px;margin:8px 0}}
 h2{{margin:22px 0 6px;font-size:18px;border-bottom:1px solid #ddd}} img{{width:100%;height:auto;border:1px solid #eee;border-radius:8px;background:#fff}}
-.tw{{overflow:auto;max-height:80vh}} th{{position:sticky;top:0;z-index:2}} td.stk,th.stk{{position:sticky;left:0;z-index:1;background:#fff;box-shadow:inset -1px 0 #ccc}} th.stk{{z-index:3;background:#f0f0f0}} table{{border-collapse:collapse;font-size:13px;width:100%;background:#fff}} td,th{{border:1px solid #e3e3e3;padding:4px 6px;white-space:nowrap;text-align:left}} th{{background:#f0f0f0}}
+.tw{{overflow:auto;max-height:80vh;overscroll-behavior-x:contain}} th{{position:sticky;top:0;z-index:2}} td.stk,th.stk{{position:sticky;left:0;z-index:1;background:#fff;box-shadow:2px 0 6px rgba(0,0,0,0.14)}} th.stk{{z-index:3;background:#f0f0f0}} tr:hover td.stk{{background:#f5f8ff}} table{{border-collapse:collapse;font-size:13px;width:100%;background:#fff}} td,th{{border:1px solid #e3e3e3;padding:4px 6px;white-space:nowrap;text-align:left}} th{{background:#f0f0f0}}
 .src{{color:#777;font-size:12px}} .tag{{font-size:11px;padding:1px 5px;border-radius:6px}} .ok{{background:#d7f5dd}} .no{{background:#fde2e1}} .note{{color:#555;font-size:13px}}
 details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:6px 0;padding:6px 10px}} details.why summary{{cursor:pointer;font-weight:600;padding:4px 0}} details.why h4{{margin:10px 0 4px;font-size:14px}} td.ok{{background:#d7f5dd}} td.no{{background:#fde2e1}} td.nt,.nt{{background:#eee}} details.why ul{{padding-left:18px;margin:4px 0}}
 .lo{{float:right;margin-top:4px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;text-decoration:none;font-weight:600}} input[name=tab]{{display:none}} input[name=tab]+label{{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600}}
@@ -329,16 +393,27 @@ input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};
 document.getElementById('nr').textContent=f(t);var m=function(){{if(Date.now()>t+90*60000){{document.getElementById('due').textContent=f(t);document.getElementById('miss').style.display='block'}}}};m();setInterval(m,60000)}})();</script>
 {AR.script(BUILD,'/guest/version.json' if guest else '/version.json')}
-{radios}{tabbar}{panes}<!--US-END-->
+{radios}{mob_jump}{tabbar}{panes}<!--US-END-->
 </body></html>"""
-open(f"{ROOT}/dashboard/index.html","w").write(build(False))
+def _write_tabs(base_dir,frags):
+    td=f"{base_dir}/tabs"; shutil.rmtree(td,ignore_errors=True); os.makedirs(td,exist_ok=True)
+    for pid,content in frags.items():
+        open(f"{td}/{pid}.html","w").write(content)
+owner_frags={}
+open(f"{ROOT}/dashboard/index.html","w").write(build(False,fragments=owner_frags))
+_write_tabs(f"{ROOT}/dashboard",owner_frags)
 open(f"{ROOT}/dashboard/version.json","w").write(AR.version_json(BUILD))   # owner tab auto-reload
 if os.path.exists(f"{ROOT}/results/equity.png"): shutil.copy(f"{ROOT}/results/equity.png",f"{ROOT}/dashboard/backtest.png")
 G=f"{ROOT}/dashboard/guest"; shutil.rmtree(G,ignore_errors=True); os.makedirs(G)
 for f in ("market.png","backtest.png","seasonality.png","market_in.png"):
     if os.path.exists(f"{ROOT}/dashboard/{f}"): shutil.copy(f"{ROOT}/dashboard/{f}",f"{G}/{f}")
-gp=build(True)
+guest_frags={}
+gp=build(True,fragments=guest_frags)
 _IH={IV.IN.nse(t):h for t,h in ((RI or {}).get('holdings') or {}).items()}; _INN={IV.IN.nse(t):h.get('name') for t,h in ((RI or {}).get('holdings') or {}).items()}
-leaks=GV.leak_check(gp,{**R['holdings'],**_IH},R.get('long_term',{}),lambda t:name(t) or _INN.get(t))
+_all_h={**R['holdings'],**_IH}; _all_lt=R.get('long_term',{}); _nm=lambda t:name(t) or _INN.get(t)
+leaks=GV.leak_check(gp,_all_h,_all_lt,_nm)
+for pid,frag in guest_frags.items():
+    fl=GV.leak_check(frag,_all_h,_all_lt,_nm)
+    if fl: leaks.extend(f"{pid}:{x}" for x in fl)
 if leaks: raise SystemExit(f"guest page leak check failed: {leaks}")
-open(f"{G}/index.html","w").write(gp); open(f"{G}/version.json","w").write(AR.version_json(BUILD)); log("dashboard written (full + guest), guest leak check passed"+(f"; recovery tab rows: {len(RCV['full'])} pass all 7, {len(RCV['near'])} near misses" if RCV else "; recovery tab: no data"))
+open(f"{G}/index.html","w").write(gp); _write_tabs(G,guest_frags); open(f"{G}/version.json","w").write(AR.version_json(BUILD)); log(f"dashboard written (full + guest, {len(owner_frags)}/{len(guest_frags)} lazy tabs), guest leak check passed"+(f"; recovery tab rows: {len(RCV['full'])} pass all 7, {len(RCV['near'])} near misses" if RCV else "; recovery tab: no data"))
