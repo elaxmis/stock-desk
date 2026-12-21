@@ -19,7 +19,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: stock-desk
@@ -74,6 +74,23 @@ jobs:
           key: prices-${{ github.run_id }}
           restore-keys: prices-
 
+      - name: Restore paper trade ledgers (state branch)
+        if: steps.go.outputs.go == 'true'
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin paper-trade-state 2>/dev/null; then
+            for f in paper_trade_us.json paper_trade_in.json; do
+              if git show "origin/paper-trade-state:$f" > "data/$f.tmp" 2>/dev/null && [ -s "data/$f.tmp" ]; then
+                mv "data/$f.tmp" "data/$f"
+                echo "Restored data/$f from paper-trade-state"
+              else
+                rm -f "data/$f.tmp"
+              fi
+            done
+          else
+            echo "paper-trade-state branch not created yet; using cache or fresh seed"
+          fi
+
       - name: Install
         if: steps.go.outputs.go == 'true'
         run: pip install -r requirements.txt
@@ -92,6 +109,39 @@ jobs:
         with:
           path: data
           key: prices-${{ github.run_id }}
+
+      - name: Persist paper trade ledgers (state branch)
+        if: steps.go.outputs.go == 'true' && steps.pipe.outcome == 'success'
+        run: |
+          if [ ! -f data/paper_trade_us.json ] && [ ! -f data/paper_trade_in.json ]; then
+            echo "No paper trade ledgers to persist"; exit 0
+          fi
+          WT=/tmp/paper-trade-state-wt
+          rm -rf "$WT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin paper-trade-state 2>/dev/null; then
+            git worktree add --detach "$WT" origin/paper-trade-state
+            git -C "$WT" checkout -B paper-trade-state
+          else
+            git worktree add --orphan -b paper-trade-state "$WT"
+          fi
+          for f in paper_trade_us.json paper_trade_in.json; do
+            if [ -f "data/$f" ]; then cp "data/$f" "$WT/$f"; fi
+          done
+          git -C "$WT" add paper_trade_us.json paper_trade_in.json 2>/dev/null || git -C "$WT" add -A
+          if git -C "$WT" diff --cached --quiet; then
+            echo "Paper trade ledgers unchanged"
+          else
+            git -C "$WT" commit -m "Update paper trade ledgers (${{ steps.gate.outputs.slot }}) [skip ci]"
+            if ! git -C "$WT" push origin HEAD:refs/heads/paper-trade-state; then
+              echo "::warning::First push to paper-trade-state failed; retrying after fetch"
+              git -C "$WT" fetch --depth=1 origin paper-trade-state || true
+              git -C "$WT" rebase origin/paper-trade-state || true
+              git -C "$WT" push origin HEAD:refs/heads/paper-trade-state || echo "::warning::Could not push paper-trade-state (cache still holds ledgers)"
+            fi
+          fi
+          git worktree remove --force "$WT" 2>/dev/null || rm -rf "$WT"
 
       - name: Upload dashboard
         if: steps.go.outputs.go == 'true'
