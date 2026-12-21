@@ -41,7 +41,9 @@ from typing import Any
 
 import india as IN
 import paper_trade as PT
+import copy
 from common import ROOT, HEL
+import paper_ledger as PL
 
 STARTING_BUDGET_EUR = PT.STARTING_BUDGET_EUR
 MAX_POSITION_PCT = PT.MAX_POSITION_PCT
@@ -823,6 +825,143 @@ def score_india_candidates(
     return out
 
 
+def default_ledger_path(root: str = ROOT) -> str:
+    return os.path.join(root, PL.IN_LEDGER_REL)
+
+
+def load_ledger(path: str | None = None) -> dict[str, Any] | None:
+    return PL.load_ledger(path or default_ledger_path(), expected_market="IN")
+
+
+def save_ledger(ledger: dict[str, Any], path: str | None = None) -> None:
+    PL.save_ledger(ledger, path or default_ledger_path())
+
+
+def _lookup_india_live_price(
+    ticker: str,
+    asset_class: str,
+    data: dict[str, Any],
+    cand_by_ticker: dict[str, dict[str, Any]],
+    usd_inr: float,
+    use_parquet_prices: bool = True,
+) -> tuple[float | None, str]:
+    """Resolve latest INR price for an open India position even if it dropped out of top candidates."""
+    c = cand_by_ticker.get(ticker)
+    if c and PT._safe_float(c.get("current_price")) and float(c["current_price"]) > 0:
+        return round(float(c["current_price"]), 2), "candidates"
+
+    markets = data.get("markets") or {}
+    if asset_class == "Metals":
+        rows = (markets.get("metals") or {}).get("rows") or []
+        by_id = {str(r.get("id") or "").lower(): r for r in rows}
+        for mid, spec in PT.METALS_SPECS.items():
+            if spec["ticker"] == ticker:
+                r = by_id.get(mid) or {}
+                px_inr = PT._safe_float(r.get("inr"))
+                if px_inr and px_inr > 0:
+                    return round(px_inr, 2), "markets.metals"
+                px_usd = PT._safe_float(r.get("price"))
+                if px_usd and px_usd > 0 and usd_inr > 0:
+                    return round(px_usd * usd_inr, 2), "markets.metals.usd"
+    elif asset_class == "Crypto":
+        rows = (markets.get("crypto") or {}).get("rows") or []
+        by_id = {str(r.get("id") or "").lower(): r for r in rows}
+        for cid, spec in PT.CRYPTO_SPECS.items():
+            if spec["ticker"] == ticker:
+                r = by_id.get(cid) or {}
+                px_inr = PT._safe_float(r.get("inr"))
+                if px_inr and px_inr > 0:
+                    return round(px_inr, 2), "markets.crypto"
+                px_usd = PT._safe_float(r.get("price"))
+                if px_usd and px_usd > 0 and usd_inr > 0:
+                    return round(px_usd * usd_inr, 2), "markets.crypto.usd"
+
+    root = data.get("root") or ROOT
+    if use_parquet_prices and asset_class == "Equity":
+        pq = _in_parquet_last_close(ticker, root)
+        if pq and pq[0] > 0:
+            return round(float(pq[0]), 2), "parquet"
+
+    # India desk JSON fallbacks
+    R = data.get("results_in") or data.get("results") or {}
+    for row in R.get("setups") or []:
+        if IN.nse(str(row.get("ticker") or "")) == ticker:
+            px = PT._safe_float(row.get("close") or row.get("price") or row.get("entry"))
+            if px and px > 0:
+                return round(px, 2), "results_in.setups"
+    for k, h in (R.get("holdings") or {}).items():
+        if IN.nse(str(k)) == ticker and isinstance(h, dict):
+            px = PT._safe_float(h.get("close") or h.get("price") or h.get("last"))
+            if px and px > 0:
+                return round(px, 2), "results_in.holdings"
+
+    scr_in = (data.get("screens") or {}).get("IN") or {}
+    for bucket in ("traded", "most_traded", "breakout", "upside"):
+        for row in scr_in.get(bucket) or []:
+            if IN.nse(str(row.get("ticker") or "")) == ticker:
+                px = PT._safe_float(row.get("close") or row.get("price"))
+                if px and px > 0:
+                    return round(px, 2), f"screens.{bucket}"
+
+    an_map = (data.get("analysts") or {}).get("items") or (data.get("analysts") or {})
+    dv_map = (data.get("dividends") or {}).get("items") or (data.get("dividends") or {})
+    for key in (f"{ticker}.NS", f"{ticker}.BO", ticker):
+        an = an_map.get(key) if isinstance(an_map, dict) else None
+        if isinstance(an, dict):
+            px = PT._safe_float(an.get("close") or an.get("price"))
+            if px and px > 0:
+                return round(px, 2), "analysts"
+        dv = dv_map.get(key) if isinstance(dv_map, dict) else None
+        if isinstance(dv, dict):
+            px = PT._safe_float(dv.get("price") or dv.get("close"))
+            if px and px > 0:
+                return round(px, 2), "dividends"
+
+    rec = data.get("recovery_in") or data.get("recovery") or {}
+    for bucket in ("full", "near", "rows"):
+        for row in rec.get(bucket) or []:
+            if IN.nse(str(row.get("ticker") or "")) == ticker:
+                px = PT._safe_float(row.get("close") or row.get("price"))
+                if px and px > 0:
+                    return round(px, 2), "recovery_in"
+
+    return None, "missing"
+
+
+def _india_disqualifying_reason(
+    ticker: str,
+    data: dict[str, Any],
+    cand_by_ticker: dict[str, dict[str, Any]],
+) -> str | None:
+    """Return a disqualifying exit reason if Fundamentals Avoid or Bad news triggers."""
+    c = cand_by_ticker.get(ticker)
+    if c:
+        for r in c.get("reject_reasons") or []:
+            low = str(r).lower()
+            if "bad news" in low or "fundamentals avoid" in low:
+                return str(r)
+
+    fun_map = (data.get("fundamentals") or {}).get("items") or (data.get("fundamentals") or {})
+    for key in (f"{ticker}.NS", f"{ticker}.BO", ticker):
+        fun = fun_map.get(key) if isinstance(fun_map, dict) else None
+        if isinstance(fun, dict):
+            verdict = str(((fun.get("sc") or {}).get("verdict")) or "").strip()
+            if verdict.lower() == "avoid":
+                return "Fundamentals Avoid"
+
+    R = data.get("results_in") or data.get("results") or {}
+    for row in R.get("setups") or []:
+        if IN.nse(str(row.get("ticker") or "")) == ticker:
+            status = str(row.get("status") or "")
+            if "bad news" in status.lower() or str(row.get("news_tag") or "").lower() == "bad":
+                return f"Bad news ({status or 'blocked'})"
+    return None
+
+
+def _fmt_inr_plain(v: float) -> str:
+    return f"₹{v:,.2f}"
+
+
 def run_india_paper_strategy(
     data: dict[str, Any] | None = None,
     root: str = ROOT,
@@ -834,26 +973,232 @@ def run_india_paper_strategy(
     sector_penalty_step: float = SECTOR_PENALTY_PER_POS,
     chase_max_pct: float = DEFAULT_CHASE_MAX_PCT,
     use_parquet_prices: bool = True,
+    ledger: dict[str, Any] | None = None,
+    ledger_path: str | None = None,
+    as_of_date: str | None = None,
 ) -> dict[str, Any]:
-    """Run the India Dragon Portfolio engine on the same EUR 100,000 budget (converted to INR at live EUR/INR)."""
+    """Run the India Dragon Portfolio engine with persistent ledger & mark-to-market P&L.
+
+    Starts at EUR 100,000 (converted to INR at live EUR/INR). When `ledger` or `ledger_path`
+    is provided, open positions lock entry_date, entry_price (INR), entry_fx (EUR/INR),
+    shares (whole NSE shares for Equity), cost_eur, stop, and target across runs; subsequent
+    runs mark to market at live INR prices and live EUR/INR, execute deterministic exits
+    (stop-loss, target hit, Fundamentals Avoid / Bad news), track Realized P&L & trade history,
+    and deploy available cash into new top-ranked qualifying candidates.
+    """
     if data is None:
         data = load_india_desk_data(root=root)
 
     macro = build_india_macro_context(data)
     eur_inr = macro["eur_inr"]
-    budget_inr = round(budget_eur * eur_inr, 2)
-    max_pos_eur = round(budget_eur * (max_position_pct / 100.0), 2)
-    max_pos_inr = round(max_pos_eur * eur_inr, 2)
-    max_sec_eur = round(budget_eur * (max_sector_pct / 100.0), 2)
-    max_sec_inr = round(max_sec_eur * eur_inr, 2)
+    usd_inr = macro["usd_inr"]
+    run_date = PL.normalize_date(as_of_date or macro.get("data_date"))
 
     candidates = score_india_candidates(data, chase_max_pct=chase_max_pct, use_parquet_prices=use_parquet_prices)
+    cand_by_ticker = {c["ticker"]: c for c in candidates}
 
+    persisted_mode = (ledger is not None) or (ledger_path is not None)
+    state: dict[str, Any] | None = None
+    if ledger is not None:
+        state = copy.deepcopy(ledger)
+    elif ledger_path is not None:
+        state = PL.load_ledger(ledger_path, expected_market="IN")
+
+    if state is None:
+        state = PL.new_ledger(
+            market="IN",
+            currency="INR",
+            starting_budget_eur=budget_eur,
+            inception_date=run_date,
+            inception_fx=eur_inr,
+        )
+
+    starting_budget = float(state.get("starting_budget_eur") or budget_eur)
+    budget_inr = round(starting_budget * eur_inr, 2)
+    cash_eur = round(float(state.get("cash_eur", starting_budget)), 2)
+    realized_pnl_eur = round(float(state.get("realized_pnl_eur", 0.0)), 2)
+    realized_pnl_inr = round(float(state.get("realized_pnl_native", 0.0)), 2)
+    closed_trades: list[dict[str, Any]] = list(state.get("closed_trades") or [])
+
+    max_pos_eur = round(starting_budget * (max_position_pct / 100.0), 2)
+    max_pos_inr = round(max_pos_eur * eur_inr, 2)
+    max_sec_eur = round(starting_budget * (max_sector_pct / 100.0), 2)
+    max_sec_inr = round(max_sec_eur * eur_inr, 2)
+
+    # ---------------- Step 1: Mark-to-Market & Exit Evaluation on Open Positions ----------------
+    positions: list[dict[str, Any]] = []
+    next_open_ledger: list[dict[str, Any]] = []
+    held_tickers: set[str] = set()
+    exited_this_run: set[str] = set()
+    sector_counts: dict[str, int] = {}
+    sector_invested_eur: dict[str, float] = {}
+    sector_invested_inr: dict[str, float] = {}
+    invested_eur_total = 0.0
+    invested_inr_total = 0.0
+    market_value_eur_total = 0.0
+    market_value_inr_total = 0.0
+    metals_picked = 0
+    crypto_picked = 0
+
+    for lp in list(state.get("open_positions") or []):
+        tk = str(lp["ticker"]).upper()
+        asset_class = str(lp.get("asset_class") or "Equity")
+        sec = str(lp.get("sector") or normalize_india_sector(None, asset_class))
+        entry_date = PL.normalize_date(lp.get("entry_date"), fallback=run_date)
+        entry_inr = float(lp["entry_price"])
+        entry_fx = float(lp.get("entry_fx") or eur_inr)
+        shares = float(lp["shares"])
+        whole_shares = bool(lp.get("whole_shares", asset_class == "Equity"))
+        cost_inr = round(float(lp.get("cost_native", round(shares * entry_inr, 2))), 2)
+        cost_eur = round(float(lp.get("cost_eur", round(cost_inr / entry_fx, 2))), 2)
+        stop = float(lp["stop"])
+        target = float(lp["target"])
+        held_days = PL.days_held(entry_date, run_date)
+
+        live_px, px_src = _lookup_india_live_price(
+            tk, asset_class, data, cand_by_ticker, usd_inr=usd_inr, use_parquet_prices=use_parquet_prices
+        )
+        stale_warning = None
+        if live_px is None or live_px <= 0:
+            live_px = float(lp.get("last_price") or entry_inr)
+            stale_warning = "Price fallback (using last known close)"
+
+        exit_reason: str | None = None
+        if stop > 0 and live_px <= stop:
+            exit_reason = f"Stop-loss hit ({_fmt_inr_plain(live_px)} <= {_fmt_inr_plain(stop)})"
+        elif target > 0 and live_px >= target:
+            exit_reason = f"Target hit ({_fmt_inr_plain(live_px)} >= {_fmt_inr_plain(target)})"
+        else:
+            disq = _india_disqualifying_reason(tk, data, cand_by_ticker)
+            if disq:
+                exit_reason = f"Rule exit: {disq}"
+
+        if exit_reason:
+            proceeds_inr = round(shares * live_px, 2)
+            proceeds_eur = round(proceeds_inr / eur_inr, 2)
+            r_pnl_eur = round(proceeds_eur - cost_eur, 2)
+            r_pnl_inr = round(proceeds_inr - cost_inr, 2)
+            r_pnl_pct = round(((live_px - entry_inr) / entry_inr) * 100.0, 2) if entry_inr > 0 else 0.0
+            cash_eur = round(cash_eur + proceeds_eur, 2)
+            realized_pnl_eur = round(realized_pnl_eur + r_pnl_eur, 2)
+            realized_pnl_inr = round(realized_pnl_inr + r_pnl_inr, 2)
+            closed_trades.append({
+                "ticker": tk,
+                "name": lp.get("name") or tk,
+                "sector": sec,
+                "asset_class": asset_class,
+                "tv_url": lp.get("tv_url") or PT.tv_url(tk, market="IN"),
+                "entry_date": entry_date,
+                "exit_date": run_date,
+                "days_held": held_days,
+                "entry_price": entry_inr,
+                "exit_price": live_px,
+                "entry_fx": entry_fx,
+                "exit_fx": eur_inr,
+                "shares": shares,
+                "whole_shares": whole_shares,
+                "cost_eur": cost_eur,
+                "cost_inr": cost_inr,
+                "proceeds_eur": proceeds_eur,
+                "proceeds_inr": proceeds_inr,
+                "realized_pnl_eur": r_pnl_eur,
+                "realized_pnl_inr": r_pnl_inr,
+                "realized_pnl_pct": r_pnl_pct,
+                "exit_reason": exit_reason,
+            })
+            exited_this_run.add(tk)
+            continue
+
+        # Keep position open & mark to market
+        mv_inr = round(shares * live_px, 2)
+        mv_eur = round(mv_inr / eur_inr, 2)
+        pnl_inr = round(mv_inr - cost_inr, 2)
+        pnl_eur = round(mv_eur - cost_eur, 2)
+        pnl_pct = round(((live_px - entry_inr) / entry_inr) * 100.0, 2) if entry_inr > 0 else 0.0
+        to_stop_pct = round(((stop - live_px) / live_px) * 100.0, 1) if (stop and live_px > 0) else 0.0
+        to_target_pct = round(((target - live_px) / live_px) * 100.0, 1) if (target and live_px > 0) else 0.0
+
+        c_live = cand_by_ticker.get(tk)
+        base_score = float(c_live["score"]) if c_live else float(lp.get("entry_score", 0.0))
+        existing_in_sec = sector_counts.get(sec, 0)
+        penalty = round(-sector_penalty_step * existing_in_sec, 2)
+        eff_score = round(base_score + penalty, 2)
+        tabs = list(c_live["tabs"]) if c_live else list(lp.get("entry_tabs") or [])
+        signals = list(c_live["signals"]) if c_live else list(lp.get("entry_signals") or [])
+        warnings = list(c_live["warnings"]) if c_live else []
+        if stale_warning:
+            warnings.append(stale_warning)
+
+        held_tickers.add(tk)
+        sector_counts[sec] = existing_in_sec + 1
+        sector_invested_eur[sec] = round(sector_invested_eur.get(sec, 0.0) + cost_eur, 2)
+        sector_invested_inr[sec] = round(sector_invested_inr.get(sec, 0.0) + cost_inr, 2)
+        invested_eur_total = round(invested_eur_total + cost_eur, 2)
+        invested_inr_total = round(invested_inr_total + cost_inr, 2)
+        market_value_eur_total = round(market_value_eur_total + mv_eur, 2)
+        market_value_inr_total = round(market_value_inr_total + mv_inr, 2)
+        if asset_class == "Metals":
+            metals_picked += 1
+        elif asset_class == "Crypto":
+            crypto_picked += 1
+
+        lp_updated = dict(lp)
+        lp_updated["last_price"] = live_px
+        next_open_ledger.append(lp_updated)
+
+        positions.append({
+            "rank": len(positions) + 1,
+            "ticker": tk,
+            "name": (c_live or {}).get("name") or lp.get("name") or tk,
+            "asset_class": asset_class,
+            "sector": sec,
+            "tv_url": (c_live or {}).get("tv_url") or lp.get("tv_url") or PT.tv_url(tk, market="IN"),
+            "base_score": base_score,
+            "div_penalty": penalty,
+            "effective_score": eff_score,
+            "confluence_count": (c_live or {}).get("confluence_count", lp.get("entry_confluence", len(tabs))),
+            "tabs": tabs,
+            "signals": signals,
+            "warnings": warnings,
+            "entry_date": entry_date,
+            "days_held": held_days,
+            "entry_fx": entry_fx,
+            "entry": entry_inr,
+            "current_price": live_px,
+            "price_source": px_src,
+            "price_date": (c_live or {}).get("price_date") or run_date,
+            "qty": shares,
+            "shares": shares,
+            "whole_shares": whole_shares,
+            "invested_eur": cost_eur,
+            "cost_eur": cost_eur,
+            "invested_inr": cost_inr,
+            "cost_inr": cost_inr,
+            "market_value_eur": mv_eur,
+            "market_value_inr": mv_inr,
+            "pnl_eur": pnl_eur,
+            "pnl_inr": pnl_inr,
+            "pnl_pct": pnl_pct,
+            "stop": stop,
+            "stop_source": lp.get("stop_source") or "",
+            "to_stop_pct": to_stop_pct,
+            "target": target,
+            "target_source": lp.get("target_source") or "",
+            "to_target_pct": to_target_pct,
+            "dont_chase_above": lp.get("dont_chase_above") or (c_live or {}).get("dont_chase_above"),
+            "pct_of_budget": round((cost_eur / starting_budget) * 100.0, 2) if starting_budget > 0 else 0.0,
+        })
+
+    # ---------------- Step 2: Partition Candidates & Deploy Available Cash ----------------
     remaining: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
 
     for c in candidates:
+        if c["ticker"] in held_tickers:
+            continue
         reasons = list(c["reject_reasons"])
+        if c["ticker"] in exited_this_run and not reasons:
+            reasons.append("Exited on this run (cooldown)")
         if c["confluence_count"] < min_confluence and not reasons:
             reasons.append(f"Below min confluence ({c['confluence_count']} < {min_confluence} tabs)")
         if reasons:
@@ -873,18 +1218,7 @@ def run_india_paper_strategy(
         else:
             remaining.append(c)
 
-    positions: list[dict[str, Any]] = []
-    sector_counts: dict[str, int] = {}
-    sector_invested_eur: dict[str, float] = {}
-    sector_invested_inr: dict[str, float] = {}
-    invested_eur_total = 0.0
-    invested_inr_total = 0.0
-    market_value_eur_total = 0.0
-    market_value_inr_total = 0.0
-    metals_picked = 0
-    crypto_picked = 0
-
-    while len(positions) < max_positions and remaining:
+    while len(positions) < max_positions and remaining and cash_eur >= 50.0:
         slots_left = max_positions - len(positions)
         has_metals_avail = any(c["asset_class"] == "Metals" for c in remaining)
         has_crypto_avail = any(c["asset_class"] == "Crypto" for c in remaining)
@@ -899,14 +1233,13 @@ def run_india_paper_strategy(
             sec = c["sector"]
             sec_used = sector_invested_eur.get(sec, 0.0)
             sec_room = round(max_sec_eur - sec_used, 2)
-            cash_room = round(budget_eur - invested_eur_total, 2)
-            alloc_eur = min(max_pos_eur, sec_room, cash_room)
+            alloc_eur = min(max_pos_eur, sec_room, cash_eur)
 
             if alloc_eur < 50.0:
                 reason = (
                     f"Sector cap reached ({sec}: €{sec_used:,.0f} / €{max_sec_eur:,.0f} max)"
                     if sec_room < 50.0
-                    else "Budget fully deployed"
+                    else "Insufficient cash available"
                 )
                 skipped.append({
                     "ticker": c["ticker"],
@@ -968,13 +1301,13 @@ def run_india_paper_strategy(
         penalty = round(-sector_penalty_step * existing_in_sec, 2)
 
         sec_room = round(max_sec_eur - sector_invested_eur.get(sec, 0.0), 2)
-        cash_room = round(budget_eur - invested_eur_total, 2)
-        alloc_eur = min(max_pos_eur, sec_room, cash_room)
+        alloc_eur = min(max_pos_eur, sec_room, cash_eur)
         alloc_inr = alloc_eur * eur_inr
 
         entry = pick["entry"]
         cur = pick["current_price"]
-        if pick["asset_class"] == "Equity":
+        whole_shares = pick["asset_class"] == "Equity"
+        if whole_shares:
             qty = float(math.floor(alloc_inr / entry))
         else:
             qty = math.floor((alloc_inr / entry) * (10 ** SHARE_DECIMALS)) / (10 ** SHARE_DECIMALS)
@@ -990,9 +1323,11 @@ def run_india_paper_strategy(
         to_stop_pct = round(((pick["stop"] - cur) / cur) * 100.0, 1) if (pick["stop"] and cur > 0) else 0.0
         to_target_pct = round(((pick["target"] - cur) / cur) * 100.0, 1) if (pick["target"] and cur > 0) else 0.0
 
+        held_tickers.add(pick["ticker"])
         sector_counts[sec] = existing_in_sec + 1
         sector_invested_eur[sec] = round(sector_invested_eur.get(sec, 0.0) + inv_eur, 2)
         sector_invested_inr[sec] = round(sector_invested_inr.get(sec, 0.0) + inv_inr, 2)
+        cash_eur = round(cash_eur - inv_eur, 2)
         invested_eur_total = round(invested_eur_total + inv_eur, 2)
         invested_inr_total = round(invested_inr_total + inv_inr, 2)
         market_value_eur_total = round(market_value_eur_total + mv_eur, 2)
@@ -1001,6 +1336,31 @@ def run_india_paper_strategy(
             metals_picked += 1
         elif pick["asset_class"] == "Crypto":
             crypto_picked += 1
+
+        next_open_ledger.append({
+            "ticker": pick["ticker"],
+            "name": pick["name"],
+            "sector": sec,
+            "asset_class": pick["asset_class"],
+            "tv_url": pick["tv_url"],
+            "entry_date": run_date,
+            "entry_price": entry,
+            "last_price": cur,
+            "entry_fx": eur_inr,
+            "cost_eur": inv_eur,
+            "cost_native": inv_inr,
+            "shares": qty,
+            "whole_shares": whole_shares,
+            "stop": pick["stop"],
+            "stop_source": pick["stop_source"],
+            "target": pick["target"],
+            "target_source": pick["target_source"],
+            "dont_chase_above": pick["dont_chase_above"],
+            "entry_score": pick["score"],
+            "entry_confluence": pick["confluence_count"],
+            "entry_tabs": pick["tabs"],
+            "entry_signals": pick["signals"],
+        })
 
         positions.append({
             "rank": len(positions) + 1,
@@ -1016,13 +1376,20 @@ def run_india_paper_strategy(
             "tabs": pick["tabs"],
             "signals": pick["signals"],
             "warnings": pick["warnings"],
+            "entry_date": run_date,
+            "days_held": 0,
+            "entry_fx": eur_inr,
             "entry": entry,
             "current_price": cur,
+            "price_source": "candidates",
             "price_date": pick["price_date"],
             "qty": qty,
-            "whole_shares": pick["asset_class"] == "Equity",
+            "shares": qty,
+            "whole_shares": whole_shares,
             "invested_eur": inv_eur,
+            "cost_eur": inv_eur,
             "invested_inr": inv_inr,
+            "cost_inr": inv_inr,
             "market_value_eur": mv_eur,
             "market_value_inr": mv_inr,
             "pnl_eur": pnl_eur,
@@ -1035,7 +1402,7 @@ def run_india_paper_strategy(
             "target_source": pick["target_source"],
             "to_target_pct": to_target_pct,
             "dont_chase_above": pick["dont_chase_above"],
-            "pct_of_budget": round((inv_eur / budget_eur) * 100.0, 2) if budget_eur > 0 else 0.0,
+            "pct_of_budget": round((inv_eur / starting_budget) * 100.0, 2) if starting_budget > 0 else 0.0,
         })
 
     # Remaining unpicked candidates go to skipped/watchlist
@@ -1051,14 +1418,14 @@ def run_india_paper_strategy(
             "tabs": c["tabs"],
             "current_price": c["current_price"],
             "dont_chase_above": c["dont_chase_above"],
-            "reason": f"Outside top {max_positions} after diversification re-ranking",
+            "reason": f"Outside top {max_positions} after diversification re-ranking" if len(positions) >= max_positions else "Insufficient cash available",
         })
 
     sector_breakdown = []
     for sec, cnt in sorted(sector_counts.items(), key=lambda kv: (-sector_invested_eur[kv[0]], kv[0])):
         s_eur = sector_invested_eur[sec]
         s_inr = sector_invested_inr[sec]
-        pct = round((s_eur / budget_eur) * 100.0, 1) if budget_eur > 0 else 0.0
+        pct = round((s_eur / starting_budget) * 100.0, 1) if starting_budget > 0 else 0.0
         sector_breakdown.append({
             "sector": sec,
             "positions": cnt,
@@ -1071,19 +1438,38 @@ def run_india_paper_strategy(
             "over_cap": pct > max_sector_pct + 0.01,
         })
 
-    cash_eur = round(budget_eur - invested_eur_total, 2)
-    cash_inr = round(budget_inr - invested_inr_total, 2)
+    cash_inr = round(cash_eur * eur_inr, 2)
     open_pnl_eur = round(market_value_eur_total - invested_eur_total, 2)
     open_pnl_inr = round(market_value_inr_total - invested_inr_total, 2)
     open_pnl_pct = round((open_pnl_eur / invested_eur_total) * 100.0, 2) if invested_eur_total > 0 else 0.0
     total_equity_eur = round(cash_eur + market_value_eur_total, 2)
     total_equity_inr = round(cash_inr + market_value_inr_total, 2)
-    total_return_pct = round(((total_equity_eur - budget_eur) / budget_eur) * 100.0, 2) if budget_eur > 0 else 0.0
-    invested_pct = round((invested_eur_total / budget_eur) * 100.0, 1) if budget_eur > 0 else 0.0
+    total_return_pct = round(((total_equity_eur - starting_budget) / starting_budget) * 100.0, 2) if starting_budget > 0 else 0.0
+    invested_pct = round((invested_eur_total / starting_budget) * 100.0, 1) if starting_budget > 0 else 0.0
+    evaluated_at = datetime.now(HEL).strftime("%Y-%m-%d %H:%M %Z")
+
+    updated_ledger = {
+        "schema_version": PL.SCHEMA_VERSION,
+        "market": "IN",
+        "currency": "INR",
+        "starting_budget_eur": round(starting_budget, 2),
+        "inception_date": state.get("inception_date") or run_date,
+        "inception_fx": float(state.get("inception_fx") or eur_inr),
+        "cash_eur": cash_eur,
+        "realized_pnl_eur": realized_pnl_eur,
+        "realized_pnl_native": realized_pnl_inr,
+        "last_updated": evaluated_at,
+        "last_data_date": run_date,
+        "run_count": int(state.get("run_count", 0)) + 1,
+        "open_positions": next_open_ledger,
+        "closed_trades": closed_trades,
+    }
+    if ledger_path is not None:
+        PL.save_ledger(updated_ledger, ledger_path)
 
     summary = {
         "strategy": "India Dragon Portfolio (NSE + Metals + Crypto)",
-        "starting_budget_eur": round(budget_eur, 2),
+        "starting_budget_eur": round(starting_budget, 2),
         "starting_budget_inr": budget_inr,
         "cash_eur": cash_eur,
         "cash_inr": cash_inr,
@@ -1097,6 +1483,9 @@ def run_india_paper_strategy(
         "open_pnl_eur": open_pnl_eur,
         "open_pnl_inr": open_pnl_inr,
         "open_pnl_pct": open_pnl_pct,
+        "realized_pnl_eur": realized_pnl_eur,
+        "realized_pnl_inr": realized_pnl_inr,
+        "closed_trades_count": len(closed_trades),
         "total_return_pct": total_return_pct,
         "open_positions": len(positions),
         "max_positions": max_positions,
@@ -1112,9 +1501,13 @@ def run_india_paper_strategy(
         "crypto_positions": crypto_picked,
         "min_confluence": min_confluence,
         "eur_inr": eur_inr,
-        "usd_inr": macro["usd_inr"],
+        "usd_inr": usd_inr,
         "fx_source": macro["fx_source"],
-        "evaluated_at": datetime.now(HEL).strftime("%Y-%m-%d %H:%M %Z"),
+        "inception_date": updated_ledger["inception_date"],
+        "as_of_date": run_date,
+        "run_count": updated_ledger["run_count"],
+        "persisted": persisted_mode,
+        "evaluated_at": evaluated_at,
     }
 
     return {
@@ -1122,6 +1515,8 @@ def run_india_paper_strategy(
         "macro": macro,
         "sector_breakdown": sector_breakdown,
         "positions": positions,
+        "closed_trades": list(reversed(closed_trades)),
         "skipped": skipped[:25],
         "candidates": candidates[:120],
+        "ledger": updated_ledger,
     }

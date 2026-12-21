@@ -1,10 +1,10 @@
 """Dragon Portfolio Paper Trade tab renderer (display only, no real orders).
 
-Renders the simulated EUR 100,000 multi-asset, sector-diversified Dragon Portfolio
-paper-trading dashboard for the owner page. Includes a Sector Breakdown section with
-<=25% cap bars and a client-side "Refresh / Re-run Strategy" button that runs the exact
-same iterative diversification-penalty + 25% sector cap + Metals/Crypto sleeve engine
-in the browser with zero backend changes.
+Renders the persisted EUR 100,000 multi-asset, sector-diversified Dragon Portfolio
+paper-trading dashboard for the owner page, including locked entry dates/prices,
+live mark-to-market Open P&L (EUR, USD, %), Realized P&L, Closed Trades history,
+Sector Breakdown with <=25% cap bars, and a local client-side What-If preview that
+never modifies the persisted ledger.
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ e = html.escape
 CSS = (
     "<style>"
     ".pt-banner{background:#eef5ff;border:1px solid #9cc0ef;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px}"
+    ".pt-whatif{display:none;background:#fff4ce;border:1px solid #e0c060;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px;color:#5c3d00}"
     ".pt-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:8px 10px;background:#fff;border:1px solid #ddd;border-radius:10px}"
     ".pt-ctl button{font:13px system-ui,sans-serif;font-weight:600;padding:6px 12px;border:1px solid #1a73e8;background:#1a73e8;color:#fff;border-radius:6px;cursor:pointer}"
     ".pt-ctl button:hover{background:#1558b0}"
@@ -81,9 +82,13 @@ def _fmt_eur(v: float, signed: bool = False) -> str:
     return f"€{v:,.2f}"
 
 
-def _fmt_usd(v: float | None) -> str:
+def _fmt_usd(v: float | None, signed: bool = False) -> str:
     if v is None:
         return "–"
+    if signed:
+        sign = "+" if v >= 0 else "-"
+        av = abs(v)
+        return f"{sign}${av:,.4f}" if av < 5.0 else f"{sign}${av:,.2f}"
     if abs(v) < 5.0:
         return "$" + f"{v:,.4f}"
     return "$" + f"{v:,.2f}"
@@ -107,19 +112,28 @@ def _asset_pill(asset_class: str) -> str:
 
 def _render_cards(summary: dict[str, Any]) -> str:
     pnl_c = _pnl_cls(summary["open_pnl_eur"])
+    real_eur = float(summary.get("realized_pnl_eur", 0.0))
+    real_usd = float(summary.get("realized_pnl_usd", 0.0))
+    real_c = _pnl_cls(real_eur)
+    ret_c = _pnl_cls(summary["total_return_pct"])
+    open_usd = float(summary.get("open_pnl_usd", 0.0))
+    closed_cnt = int(summary.get("closed_trades_count", 0))
     fx_val = "$" + f"{summary['eur_usd']:.4f}"
+    inc = summary.get("inception_date") or summary.get("as_of_date") or ""
+    runs = int(summary.get("run_count", 1))
+    inc_note = f"Since {e(inc)} · {runs} run{'s' if runs != 1 else ''}" if inc else f"Caps: ≤{summary['max_position_pct']:g}%/pos"
     return (
         "<div class=pt-cards id=pt-cards>"
-        f"<div class=pt-card><div class=k>Starting Budget</div><div class=v>{_fmt_eur(summary['starting_budget_eur'])}</div>"
-        f"<div class=s>Caps: ≤{summary['max_position_pct']:g}%/pos · ≤{summary['max_sector_pct']:g}%/sector</div></div>"
-        f"<div class=pt-card><div class=k>Cash Balance</div><div class=v>{_fmt_eur(summary['cash_eur'])}</div>"
-        f"<div class=s>{100.0 - summary['invested_pct']:.1f}% cash buffer</div></div>"
-        f"<div class=pt-card><div class=k>Invested</div><div class=v>{_fmt_eur(summary['invested_eur'])}</div>"
-        f"<div class=s>{summary['invested_pct']:.1f}% of budget</div></div>"
         f"<div class=pt-card><div class=k>Total Equity</div><div class=v>{_fmt_eur(summary['total_equity_eur'])}</div>"
-        f"<div class=s>Return {summary['total_return_pct']:+.2f}%</div></div>"
+        f"<div class='s {ret_c}'>Return {summary['total_return_pct']:+.2f}% · {inc_note}</div></div>"
         f"<div class=pt-card><div class=k>Open P&amp;L</div><div class='v {pnl_c}'>{_fmt_eur(summary['open_pnl_eur'], True)}</div>"
-        f"<div class='s {pnl_c}'>{summary['open_pnl_pct']:+.2f}% on invested</div></div>"
+        f"<div class='s {pnl_c}'>{_fmt_usd(open_usd, True)} ({summary['open_pnl_pct']:+.2f}% on cost)</div></div>"
+        f"<div class=pt-card><div class=k>Realized P&amp;L</div><div class='v {real_c}'>{_fmt_eur(real_eur, True)}</div>"
+        f"<div class='s {real_c}'>{_fmt_usd(real_usd, True)} · {closed_cnt} closed trade{'s' if closed_cnt != 1 else ''}</div></div>"
+        f"<div class=pt-card><div class=k>Invested (Cost)</div><div class=v>{_fmt_eur(summary['invested_eur'])}</div>"
+        f"<div class=s>MV {_fmt_eur(summary.get('market_value_eur', summary['invested_eur']))} · {summary['invested_pct']:.1f}% of €100k</div></div>"
+        f"<div class=pt-card><div class=k>Cash Balance</div><div class=v>{_fmt_eur(summary['cash_eur'])}</div>"
+        f"<div class=s>Start {_fmt_eur(summary['starting_budget_eur'])} · ≤{summary['max_position_pct']:g}%/pos</div></div>"
         f"<div class=pt-card><div class=k>Dragon Diversification</div><div class=v>{summary['open_positions']} / {summary['max_positions']}</div>"
         f"<div class=s>{summary['distinct_sectors']} sectors · {summary['metals_positions']} Metals · {summary['crypto_positions']} Crypto · €1={fx_val}</div></div>"
         "</div>"
@@ -216,20 +230,25 @@ def _render_positions_table(positions: list[dict[str, Any]]) -> str:
         pen_cls = "pt-dn" if pen < 0 else "note"
         raw_rk = p.get("raw_rank")
         rk_note = f"<br><span class=note>raw #{raw_rk}</span>" if raw_rk else ""
+        edate = p.get("entry_date") or "–"
+        dheld = int(p.get("days_held", 0))
+        pnl_usd = float(p.get("pnl_usd", 0.0))
+        val_eur = float(p.get("value_eur", p["invested_eur"]))
         rows_html.append(
             "<tr>"
             f"<td class='stk pt-tk'><a class=tk href=\"{e(p['tv_url'])}\" target=_blank rel=noopener>{e(p['ticker'])}</a>"
             f"<br><span class=note>{e(p['name'])}</span></td>"
             f"<td class=pt-num><b>{p['rank']}</b>{rk_note}</td>"
             f"<td><b>{e(p['sector'])}</b><br>{_asset_pill(p.get('asset_class', 'Equity'))}</td>"
+            f"<td class=pt-num>{e(edate)}<br><span class=note>{dheld}d held</span></td>"
             f"<td class=pt-num>{p['base_score']:.1f}<br><span class=note>{p['confluence_count']} tabs</span></td>"
             f"<td class='pt-num {pen_cls}'>{pen_str}</td>"
             f"<td class=pt-num><b>{p['effective_score']:.1f}</b></td>"
             f"<td class=pt-num>{_fmt_usd(p['entry'])}</td>"
             f"<td class=pt-num>{_fmt_usd(p['current_price'])}</td>"
             f"<td class=pt-num>{p['qty']:.3f}</td>"
-            f"<td class=pt-num>{_fmt_eur(p['invested_eur'])}</td>"
-            f"<td class='pt-num {pnl_c}'><b>{_fmt_eur(p['pnl_eur'], True)}</b><br>{p['pnl_pct']:+.2f}%</td>"
+            f"<td class=pt-num>{_fmt_eur(p['invested_eur'])}<br><span class=note>MV {_fmt_eur(val_eur)}</span></td>"
+            f"<td class='pt-num {pnl_c}'><b>{_fmt_eur(p['pnl_eur'], True)}</b><br>{_fmt_usd(pnl_usd, True)} ({p['pnl_pct']:+.2f}%)</td>"
             f"<td class=pt-num>{_fmt_usd(p['stop'])}<br><span class=note>{p['to_stop_pct']:+.1f}% · {e(p.get('stop_source') or '')}</span></td>"
             f"<td class=pt-num>{_fmt_usd(p['target'])}<br><span class=note>{p['to_target_pct']:+.1f}% · {e(p.get('target_source') or '')}</span></td>"
             f"<td class=pt-rat><div class=pt-pills>{pills}</div>{details}</td>"
@@ -237,9 +256,42 @@ def _render_positions_table(positions: list[dict[str, Any]]) -> str:
         )
     return (
         "<div class=tw><table class=dt id=pt-pos-table>"
-        "<tr><th class=stk>Ticker</th><th>#</th><th>Sector / Asset</th><th>Base Score</th><th>Div Penalty</th>"
-        "<th>Eff Score</th><th>Entry $</th><th>Current $</th><th>Qty</th><th>Invested €</th>"
+        "<tr><th class=stk>Ticker</th><th>#</th><th>Sector / Asset</th><th>Entry Date</th><th>Base Score</th><th>Div Penalty</th>"
+        "<th>Eff Score</th><th>Locked Entry $</th><th>Current $</th><th>Qty</th><th>Cost / MV €</th>"
         "<th>Open P&amp;L</th><th>Stop $</th><th>Target $</th><th>Confirming Tabs &amp; Rationale</th></tr>"
+        + "".join(rows_html)
+        + "</table></div>"
+    )
+
+
+def _render_closed_trades_table(closed_trades: list[dict[str, Any]]) -> str:
+    if not closed_trades:
+        return (
+            "<p class=note>No closed trades yet — open positions lock their entry date and price, "
+            "track mark-to-market Open P&amp;L on every run, and exit automatically on stop-loss, "
+            "target hit, or Avoid / Bad-news rules.</p>"
+        )
+    rows_html = []
+    for t in closed_trades:
+        pnl_c = _pnl_cls(t["realized_pnl_eur"])
+        rows_html.append(
+            "<tr>"
+            f"<td class='stk pt-tk'><a class=tk href=\"{e(t.get('tv_url') or PT.tv_url(t['ticker']))}\" target=_blank rel=noopener>{e(t['ticker'])}</a>"
+            f"<br><span class=note>{e(t.get('name') or t['ticker'])}</span></td>"
+            f"<td><b>{e(t.get('sector') or '–')}</b><br>{_asset_pill(t.get('asset_class', 'Equity'))}</td>"
+            f"<td class=pt-num>{e(t['entry_date'])} → {e(t['exit_date'])}<br><span class=note>{int(t.get('days_held', 0))}d held</span></td>"
+            f"<td class=pt-num>{_fmt_usd(t['entry_price'])} → {_fmt_usd(t['exit_price'])}</td>"
+            f"<td class=pt-num>{float(t['shares']):.3f}</td>"
+            f"<td class=pt-num>{_fmt_eur(t['cost_eur'])} → {_fmt_eur(t['proceeds_eur'])}</td>"
+            f"<td class='pt-num {pnl_c}'><b>{_fmt_eur(t['realized_pnl_eur'], True)}</b><br>{_fmt_usd(t.get('realized_pnl_usd', 0.0), True)} ({t['realized_pnl_pct']:+.2f}%)</td>"
+            f"<td class=pt-why>{e(t.get('exit_reason') or '')}</td>"
+            "</tr>"
+        )
+    return (
+        "<div class=tw><table class=dt id=pt-hist-table>"
+        "<tr><th class=stk>Ticker</th><th>Sector / Asset</th><th>Entry → Exit</th>"
+        "<th>Entry → Exit $</th><th>Qty</th><th>Cost → Proceeds €</th>"
+        "<th>Realized P&amp;L</th><th>Exit Reason</th></tr>"
         + "".join(rows_html)
         + "</table></div>"
     )
@@ -279,14 +331,18 @@ JS = (
     "var el=document.getElementById('pt-data');if(!el)return;"
     "var DATA;try{DATA=JSON.parse(el.textContent)}catch(x){return;}"
     "var DUAL={'GOOG':'ALPHABET','GOOGL':'ALPHABET','BRK-A':'BERKSHIRE','BRK-B':'BERKSHIRE','BRK.A':'BERKSHIRE','BRK.B':'BERKSHIRE','FOX':'FOXCORP','FOXA':'FOXCORP','NWS':'NEWSCORP','NWSA':'NEWSCORP','BF-A':'BROWNFORMAN','BF-B':'BROWNFORMAN','HEI':'HEICO','HEI-A':'HEICO'};"
-    "var SK='stockdesk-pt-dragon-cfg';"
+    "var snap={};['pt-cards','pt-sec-wrap','pt-pos-wrap','pt-skip-wrap','pt-ts'].forEach(function(id){var n=document.getElementById(id);if(n)snap[id]=n.innerHTML;});"
     "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}"
     "function eur(v,sgn){var n=Number(v||0);return '€'+(sgn&&n>=0?'+':'')+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}"
     "function usd(v){if(v==null)return '–';var n=Number(v);var d=Math.abs(n)<5?4:2;return '$'+n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}"
     "function pcls(v){return v>0.005?'pt-up':(v<-0.005?'pt-dn':'pt-nt');}"
     "function apill(a){return a==='Metals'?'<span class=\"pt-pill metals\">Metals</span>':(a==='Crypto'?'<span class=\"pt-pill crypto\">Crypto</span>':'<span class=pt-pill>Equity</span>');}"
     "function nowHel(){try{return new Date().toLocaleString('en-GB',{timeZone:'Europe/Helsinki',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' Helsinki';}catch(x){return new Date().toISOString();}}"
-    "function run(minConf,maxPos,penStep){"
+    "function restorePersisted(){"
+    "Object.keys(snap).forEach(function(id){var n=document.getElementById(id);if(n)n.innerHTML=snap[id];});"
+    "var wi=document.getElementById('pt-whatif');if(wi)wi.style.display='none';if(window.StockDeskTables&&window.StockDeskTables.enhance)window.StockDeskTables.enhance(document.getElementById('p_pt')||document);"
+    "}"
+    "function runWhatIf(minConf,maxPos,penStep){"
     "var cfg=DATA.config,eurUsd=cfg.eur_usd,budget=cfg.starting_budget_eur;"
     "var maxPosEur=Math.round(budget*(cfg.max_position_pct/100)*100)/100;"
     "var maxSecEur=Math.round(budget*(cfg.max_sector_pct/100)*100)/100;"
@@ -302,24 +358,23 @@ JS = (
     "for(var i=0;i<rem.length;i++){"
     "var c=rem[i],grp=DUAL[c.ticker]||c.ticker,sec=c.sector||'Other';"
     "if(seen[grp]){skip.push({ticker:c.ticker,name:c.name,sector:sec,tv_url:c.tv_url,score:c.score,confluence_count:c.confluence_count,tabs:c.tabs,current_price:c.current_price,dont_chase_above:c.dont_chase_above,reason:'Duplicate share class already held ('+grp+')'});continue;}"
-    "if(Math.round(((secInv[sec]||0)+maxPosEur)*100)/100>maxSecEur){skip.push({ticker:c.ticker,name:c.name,sector:sec,tv_url:c.tv_url,score:c.score,confluence_count:c.confluence_count,tabs:c.tabs,current_price:c.current_price,dont_chase_above:c.dont_chase_above,reason:'Sector cap ('+cfg.max_sector_pct+'% / EUR '+maxSecEur.toFixed(0)+') reached for '+sec});continue;}"
+    "if(Math.round(((secInv[sec]||0)+maxPosEur)*100)/100>maxSecEur){skip.push({ticker:c.ticker,name:c.name,sector:sec,tv_url:c.tv_url,score:c.score,confluence_count:c.confluence_count,tabs:c.tabs,current_price:c.current_price,dont_chase_above:c.dont_chase_above,reason:'Sector cap ('+cfg.max_sector_pct+'% / EUR '+Math.round(maxSecEur).toLocaleString()+') reached for '+sec});continue;}"
     "nextRem.push(c);"
     "}"
     "rem=nextRem;if(!rem.length)break;"
-    "var slotsLeft=maxPos-pos.length,needM=(mPick===0)&&rem.some(function(x){return x.asset_class==='Metals';}),needC=(cPick===0)&&rem.some(function(x){return x.asset_class==='Crypto';});"
-    "var resSlots=(needM?1:0)+(needC?1:0),mustSleeve=(slotsLeft<=resSlots&&resSlots>0);"
-    "var bIdx=-1,bEff=-1e9,bConf=-1,bBase=-1e9,bTk='',bPen=0;"
+    "var slotsLeft=maxPos-pos.length;"
+    "var hasM=rem.some(function(x){return x.asset_class==='Metals';}),hasC=rem.some(function(x){return x.asset_class==='Crypto';});"
+    "var needM=(mPick===0)&&hasM,needC=(cPick===0)&&hasC,resSlots=(needM?1:0)+(needC?1:0);"
+    "var mustSleeve=slotsLeft<=resSlots&&resSlots>0;"
+    "var bIdx=-1,bEff=-1e9,bConf=-1,bBase=-1e9,bTk='~',bPen=0;"
     "for(var i=0;i<rem.length;i++){"
-    "var c=rem[i];"
-    "if(mustSleeve&&!((needM&&c.asset_class==='Metals')||(needC&&c.asset_class==='Crypto')))continue;"
-    "var sec=c.sector||'Other',pen=Math.round((-penStep*(secCnt[sec]||0))*100)/100,eff=Math.round((c.score+pen)*100)/100;"
-    "var better=(bIdx<0)||(eff>bEff)||(eff===bEff&&c.confluence_count>bConf)||(eff===bEff&&c.confluence_count===bConf&&c.score>bBase)||(eff===bEff&&c.confluence_count===bConf&&c.score===bBase&&c.ticker<bTk);"
-    "if(better){bIdx=i;bEff=eff;bConf=c.confluence_count;bBase=c.score;bTk=c.ticker;bPen=pen;}"
+    "var c=rem[i];if(mustSleeve&&!((needM&&c.asset_class==='Metals')||(needC&&c.asset_class==='Crypto')))continue;"
+    "var sec=c.sector||'Other',pen=-penStep*(secCnt[sec]||0),eff=Math.round((c.score+pen)*100)/100;"
+    "if(eff>bEff||(eff===bEff&&(c.confluence_count>bConf||(c.confluence_count===bConf&&(c.score>bBase||(c.score===bBase&&c.ticker<bTk)))))){bIdx=i;bEff=eff;bConf=c.confluence_count;bBase=c.score;bTk=c.ticker;bPen=pen;}"
     "}"
     "if(bIdx<0)break;"
     "var ch=rem.splice(bIdx,1)[0];"
-    "var qty=Math.floor(((maxPosEur*eurUsd)/ch.entry)*1000)/1000;"
-    "if(qty<=0){skip.push({ticker:ch.ticker,name:ch.name,sector:ch.sector,tv_url:ch.tv_url,score:ch.score,confluence_count:ch.confluence_count,tabs:ch.tabs,current_price:ch.current_price,dont_chase_above:ch.dont_chase_above,reason:'Share quantity rounds to 0'});continue;}"
+    "var qty=Math.floor(((maxPosEur*eurUsd)/ch.entry)*1000)/1000;if(qty<=0)continue;"
     "var inv=Math.round(((qty*ch.entry)/eurUsd)*100)/100,val=Math.round(((qty*ch.current_price)/eurUsd)*100)/100;"
     "var pnl=Math.round((val-inv)*100)/100,pnlPct=ch.entry?Math.round(((ch.current_price-ch.entry)/ch.entry)*10000)/100:0;"
     "var toStop=Math.round(((ch.stop-ch.current_price)/ch.current_price)*1000)/10,toTgt=Math.round(((ch.target-ch.current_price)/ch.current_price)*1000)/10;"
@@ -334,13 +389,13 @@ JS = (
     "var cash=Math.round((budget-invTot)*100)/100,openPnl=Math.round((valTot-invTot)*100)/100,eq=Math.round((cash+valTot)*100)/100;"
     "var openPnlPct=invTot>0?Math.round((openPnl/invTot)*10000)/100:0,totRetPct=budget>0?Math.round(((eq-budget)/budget)*10000)/100:0,invPct=budget>0?Math.round((invTot/budget)*1000)/10:0;"
     "var distSec=Object.keys(secCnt).length;"
+    "var wi=document.getElementById('pt-whatif');if(wi)wi.style.display='block';"
     "var cards=document.getElementById('pt-cards');"
     "if(cards){var pc=pcls(openPnl);cards.innerHTML="
-    "'<div class=pt-card><div class=k>Starting Budget</div><div class=v>'+eur(budget)+'</div><div class=s>Caps: ≤'+cfg.max_position_pct+'%/pos · ≤'+cfg.max_sector_pct+'%/sector</div></div>'+"
-    "'<div class=pt-card><div class=k>Cash Balance</div><div class=v>'+eur(cash)+'</div><div class=s>'+(100-invPct).toFixed(1)+'% cash buffer</div></div>'+"
-    "'<div class=pt-card><div class=k>Invested</div><div class=v>'+eur(invTot)+'</div><div class=s>'+invPct.toFixed(1)+'% of budget</div></div>'+"
-    "'<div class=pt-card><div class=k>Total Equity</div><div class=v>'+eur(eq)+'</div><div class=s>Return '+(totRetPct>=0?'+':'')+totRetPct.toFixed(2)+'%</div></div>'+"
+    "'<div class=pt-card><div class=k>What-If Equity</div><div class=v>'+eur(eq)+'</div><div class=s>Fresh preview · not saved</div></div>'+"
     "'<div class=pt-card><div class=k>Open P&amp;L</div><div class=\"v '+pc+'\">'+eur(openPnl,true)+'</div><div class=\"s '+pc+'\">'+(openPnlPct>=0?'+':'')+openPnlPct.toFixed(2)+'% on invested</div></div>'+"
+    "'<div class=pt-card><div class=k>Invested</div><div class=v>'+eur(invTot)+'</div><div class=s>'+invPct.toFixed(1)+'% of budget</div></div>'+"
+    "'<div class=pt-card><div class=k>Cash Balance</div><div class=v>'+eur(cash)+'</div><div class=s>'+(100-invPct).toFixed(1)+'% cash buffer</div></div>'+"
     "'<div class=pt-card><div class=k>Dragon Diversification</div><div class=v>'+pos.length+' / '+maxPos+'</div><div class=s>'+distSec+' sectors · '+mPick+' Metals · '+cPick+' Crypto · €1=$'+eurUsd.toFixed(4)+'</div></div>';}"
     "var secWrap=document.getElementById('pt-sec-wrap');"
     "if(secWrap){var sKeys=Object.keys(secCnt).sort(function(a,b){return (secInv[b]||0)-(secInv[a]||0)||(a<b?-1:1);});"
@@ -350,44 +405,40 @@ JS = (
     "secWrap.innerHTML=srh?'<div class=tw><table class=dt id=pt-sec-table><tr><th class=stk>Sector / Sleeve</th><th>Positions</th><th>Invested €</th><th>% of €100k Budget</th><th>25% Cap Utilization</th><th>Tickers</th></tr>'+srh+'</table></div>':'<p class=note>No sector allocations yet.</p>';}"
     "var pt=document.getElementById('pt-pos-wrap');"
     "if(pt){if(!pos.length){pt.innerHTML='<p class=note>No candidates met all Dragon Portfolio confluence and risk filters.</p>';}else{"
-    "var rh='';for(var j=0;j<pos.length;j++){var p=pos[j],pc2=pcls(p.pnl_eur),pl='';"
+    "var rh='';for(var j=0;j<pos.length;j++){var p=pos[j],pcc=pcls(p.pnl_eur),pl='',sg='',wr='';"
     "for(var k=0;k<p.tabs.length;k++)pl+='<span class=pt-pill>'+esc(p.tabs[k])+'</span>';"
-    "var si='';for(var k=0;k<p.signals.length;k++)si+='<li>'+esc(p.signals[k])+'</li>';"
-    "for(var k=0;k<p.warnings.length;k++)si+='<li class=pt-dn>'+esc(p.warnings[k])+'</li>';"
-    "var pstr=p.sector_penalty?(p.sector_penalty>0?'+':'')+p.sector_penalty.toFixed(0):'0',pcls2=p.sector_penalty<0?'pt-dn':'note';"
+    "for(var k=0;k<p.signals.length;k++)sg+='<li>'+esc(p.signals[k])+'</li>';"
+    "for(var k=0;k<p.warnings.length;k++)wr+='<li class=pt-dn>'+esc(p.warnings[k])+'</li>';"
+    "var penS=p.sector_penalty?(p.sector_penalty>0?'+':'')+Math.round(p.sector_penalty):'0',penC=p.sector_penalty<0?'pt-dn':'note';"
     "rh+='<tr><td class=\"stk pt-tk\"><a class=tk href=\"'+esc(p.tv_url)+'\" target=_blank rel=noopener>'+esc(p.ticker)+'</a><br><span class=note>'+esc(p.name)+'</span></td>'+"
     "'<td class=pt-num><b>'+p.rank+'</b>'+(p.raw_rank?'<br><span class=note>raw #'+p.raw_rank+'</span>':'')+'</td>'+"
     "'<td><b>'+esc(p.sector)+'</b><br>'+apill(p.asset_class)+'</td>'+"
+    "'<td class=pt-num>What-If<br><span class=note>preview</span></td>'+"
     "'<td class=pt-num>'+p.base_score.toFixed(1)+'<br><span class=note>'+p.confluence_count+' tabs</span></td>'+"
-    "'<td class=\"pt-num '+pcls2+'\">'+pstr+'</td><td class=pt-num><b>'+p.effective_score.toFixed(1)+'</b></td>'+"
+    "'<td class=\"pt-num '+penC+'\">'+penS+'</td>'+"
+    "'<td class=pt-num><b>'+p.effective_score.toFixed(1)+'</b></td>'+"
     "'<td class=pt-num>'+usd(p.entry)+'</td><td class=pt-num>'+usd(p.current_price)+'</td><td class=pt-num>'+p.qty.toFixed(3)+'</td><td class=pt-num>'+eur(p.invested_eur)+'</td>'+"
-    "'<td class=\"pt-num '+pc2+'\"><b>'+eur(p.pnl_eur,true)+'</b><br>'+(p.pnl_pct>=0?'+':'')+p.pnl_pct.toFixed(2)+'%</td>'+"
+    "'<td class=\"pt-num '+pcc+'\"><b>'+eur(p.pnl_eur,true)+'</b><br>'+(p.pnl_pct>=0?'+':'')+p.pnl_pct.toFixed(2)+'%</td>'+"
     "'<td class=pt-num>'+usd(p.stop)+'<br><span class=note>'+(p.to_stop_pct>=0?'+':'')+p.to_stop_pct.toFixed(1)+'% · '+esc(p.stop_source)+'</span></td>'+"
     "'<td class=pt-num>'+usd(p.target)+'<br><span class=note>'+(p.to_target_pct>=0?'+':'')+p.to_target_pct.toFixed(1)+'% · '+esc(p.target_source)+'</span></td>'+"
-    "'<td class=pt-rat><div class=pt-pills>'+pl+'</div><details><summary>Signal breakdown ('+p.signals.length+')</summary><ul>'+si+'</ul></details></td></tr>';}"
-    "pt.innerHTML='<div class=tw><table class=dt id=pt-pos-table><tr><th class=stk>Ticker</th><th>#</th><th>Sector / Asset</th><th>Base Score</th><th>Div Penalty</th><th>Eff Score</th><th>Entry $</th><th>Current $</th><th>Qty</th><th>Invested €</th><th>Open P&amp;L</th><th>Stop $</th><th>Target $</th><th>Confirming Tabs &amp; Rationale</th></tr>'+rh+'</table></div>';}}"
-    "var sw=document.getElementById('pt-skip-wrap');"
-    "if(sw){var topSkip=skip.slice(0,25);if(!topSkip.length){sw.innerHTML='<p class=note>None.</p>';}else{"
-    "var sh='';for(var j=0;j<topSkip.length;j++){var s=topSkip[j],pl2='';for(var k=0;k<(s.tabs||[]).length;k++)pl2+='<span class=pt-pill>'+esc(s.tabs[k])+'</span>';"
-    "sh+='<tr><td class=\"stk pt-tk\"><a class=tk href=\"'+esc(s.tv_url)+'\" target=_blank rel=noopener>'+esc(s.ticker)+'</a><br><span class=note>'+esc(s.name)+'</span></td>'+"
-    "'<td class=pt-sec-col>'+esc(s.sector||'–')+'</td><td class=pt-num>'+Number(s.score).toFixed(1)+'</td><td class=pt-num>'+s.confluence_count+'</td><td class=pt-num>'+usd(s.current_price)+'</td><td class=pt-num>'+usd(s.dont_chase_above)+'</td>'+"
-    "'<td class=pt-tabs-col><div class=pt-pills>'+pl2+'</div></td><td class=pt-why>'+esc(s.reason)+'</td></tr>';}"
-    "sw.innerHTML='<div class=tw><table class=dt id=pt-skip-table><tr><th class=stk>Ticker</th><th>Sector</th><th>Base Score</th><th>Tabs</th><th>Current $</th><th>Don\\'t chase $</th><th>Triggering Tabs</th><th>Why Skipped / Watchlist</th></tr>'+sh+'</table></div>';}}"
-    "if(window.StockDeskTables&&window.StockDeskTables.enhance){[secWrap,pt,sw].forEach(function(w){if(w)window.StockDeskTables.enhance({querySelectorAll:function(s){return w.querySelectorAll(s);},createElement:function(t){return document.createElement(t);}});});}"
-    "var ts=document.getElementById('pt-ts');if(ts)ts.textContent='Strategy evaluated: '+nowHel();"
-    "try{localStorage.setItem(SK,JSON.stringify({minConf:minConf,maxPos:maxPos,penStep:penStep}));}catch(x){}"
+    "'<td class=pt-rat><div class=pt-pills>'+pl+'</div><details><summary>Signal breakdown ('+p.signals.length+')</summary><ul>'+sg+wr+'</ul></details></td></tr>';}"
+    "pt.innerHTML='<div class=tw><table class=dt id=pt-pos-table><tr><th class=stk>Ticker</th><th>#</th><th>Sector / Asset</th><th>Entry Date</th><th>Base Score</th><th>Div Penalty</th><th>Eff Score</th><th>Entry $</th><th>Current $</th><th>Qty</th><th>Invested €</th><th>Open P&amp;L</th><th>Stop $</th><th>Target $</th><th>Confirming Tabs &amp; Rationale</th></tr>'+rh+'</table></div>';}}"
+    "var sk=document.getElementById('pt-skip-wrap');"
+    "if(sk){var sh='';for(var j=0;j<Math.min(25,skip.length);j++){var s=skip[j],pl='';for(var k=0;k<s.tabs.length;k++)pl+='<span class=pt-pill>'+esc(s.tabs[k])+'</span>';"
+    "sh+='<tr><td class=\"stk pt-tk\"><a class=tk href=\"'+esc(s.tv_url)+'\" target=_blank rel=noopener>'+esc(s.ticker)+'</a><br><span class=note>'+esc(s.name)+'</span></td><td class=pt-sec-col>'+esc(s.sector||'–')+'</td><td class=pt-num>'+s.score.toFixed(1)+'</td><td class=pt-num>'+s.confluence_count+'</td><td class=pt-num>'+usd(s.current_price)+'</td><td class=pt-num>'+usd(s.dont_chase_above)+'</td><td class=pt-tabs-col><div class=pt-pills>'+pl+'</div></td><td class=pt-why>'+esc(s.reason)+'</td></tr>';}"
+    "sk.innerHTML=sh?'<div class=tw><table class=dt id=pt-skip-table><tr><th class=stk>Ticker</th><th>Sector</th><th>Base Score</th><th>Tabs</th><th>Current $</th><th>Don\\'t chase $</th><th>Triggering Tabs</th><th>Why Skipped / Watchlist</th></tr>'+sh+'</table></div>':'<p class=note>None.</p>';}"
+    "var ts=document.getElementById('pt-ts');if(ts)ts.textContent='What-If preview: '+nowHel()+' (local only · persisted ledger unchanged)';if(window.StockDeskTables&&window.StockDeskTables.enhance)window.StockDeskTables.enhance(document.getElementById('p_pt')||document);"
     "}"
     "var mcEl=document.getElementById('pt-min-conf'),mpEl=document.getElementById('pt-max-pos'),spEl=document.getElementById('pt-sec-pen'),rfEl=document.getElementById('pt-refresh'),rsEl=document.getElementById('pt-reset');"
-    "function go(){run(parseInt(mcEl?mcEl.value:'2',10)||2,parseInt(mpEl?mpEl.value:'14',10)||14,parseFloat(spEl?spEl.value:'10')||10);}"
+    "function go(){runWhatIf(parseInt(mcEl?mcEl.value:'2',10)||2,parseInt(mpEl?mpEl.value:'14',10)||14,parseFloat(spEl?spEl.value:'10')||10);}"
     "if(rfEl)rfEl.addEventListener('click',go);"
-    "if(rsEl)rsEl.addEventListener('click',function(){if(mcEl)mcEl.value='2';if(mpEl)mpEl.value='14';if(spEl)spEl.value='10';go();});"
+    "if(rsEl)rsEl.addEventListener('click',function(){if(mcEl)mcEl.value='2';if(mpEl)mpEl.value='14';if(spEl)spEl.value='10';restorePersisted();});"
     "if(mcEl)mcEl.addEventListener('change',go);"
     "if(mpEl)mpEl.addEventListener('change',go);"
     "if(spEl)spEl.addEventListener('change',go);"
     "var lv=document.getElementById('pt-live-rf');if(lv){if(!document.getElementById('rf'))lv.style.display='none';else lv.addEventListener('click',function(){var b=document.getElementById('rf');if(b)b.click();});}"
     "})();</" + "script>"
 )
-
 
 def render(result: dict[str, Any] | None) -> str:
     """Render the complete Dragon Portfolio Paper Trade tab HTML (display only, owner dashboard)."""
@@ -397,6 +448,7 @@ def render(result: dict[str, Any] | None) -> str:
     macro = result["macro"]
     sector_breakdown = result.get("sector_breakdown") or []
     positions = result["positions"]
+    closed_trades = result.get("closed_trades") or []
     skipped = result["skipped"]
     candidates = result.get("candidates") or []
 
@@ -442,16 +494,14 @@ def render(result: dict[str, Any] | None) -> str:
         CSS
         + "<div class=pt-wrap>"
         + "<h2>Paper Trade — Dragon Portfolio (Multi-Asset, Sector-Diversified)</h2>"
-        + "<div class=pt-banner><b>Simulated paper trading · display only · no real orders.</b> "
-        + "Multi-asset Dragon Portfolio combining signals from all 13 Stock Desk tabs across "
-        + "<b>US Equities</b>, <b>Metals</b> (Gold, Silver, Copper, Platinum, Palladium, Aluminium from Metals &amp; FX), "
-        + "and <b>Crypto</b> (BTC, ETH, SOL, BNB, XRP from Metals &amp; FX). "
-        + "Iterative diversification-aware re-ranking applies a <b>−10 pt sector penalty per existing same-sector holding</b>, "
-        + "enforces hard <b>≤5% (€5,000) position</b> and <b>≤25% (€25,000) sector</b> caps, targets <b>12–15 positions</b> across <b>≥6 sectors</b>, "
-        + "guarantees ≥1 Metals and ≥1 Crypto sleeve, and preserves all chase, stop, Fundamentals Avoid, and Bad news filters. "
+        + "<div class=pt-banner><b>Simulated paper trading (persisted ledger) · display only · no real orders.</b> "
+        + "Entries lock their entry date, price, FX, and share count across runs; Open P&amp;L marks to live market prices &amp; FX on every Stock Desk run, "
+        + "and positions exit automatically on stop-loss, target hit, or Fundamentals Avoid / Bad-news rules, recording Realized P&amp;L and redeploying cash. "
+        + "Multi-asset Dragon Portfolio across <b>US Equities</b>, <b>Metals</b>, and <b>Crypto</b> with hard <b>≤5% (€5,000) position</b> and <b>≤25% (€25,000) sector</b> caps. "
         + "Does not alter live trading rules, portfolio.yml, or trades.yml.</div>"
+        + "<div class=pt-whatif id=pt-whatif><b>Local What-If Preview:</b> Showing a fresh browser-side parameter simulation. Your persisted paper ledger and P&amp;L are unchanged — click <b>Reset to Persisted</b> to return to the live persisted portfolio.</div>"
         + "<div class=pt-ctl>"
-        + "<button type=button id=pt-refresh>Refresh / Re-run Strategy</button>"
+        + "<button type=button id=pt-refresh>Preview What-If</button>"
         + "<label>Positions: <select id=pt-max-pos>"
         + "<option value=12>12</option>"
         + "<option value=14 selected>14</option>"
@@ -467,16 +517,18 @@ def render(result: dict[str, Any] | None) -> str:
         + "<option value=10 selected>-10 / pos</option>"
         + "<option value=12>-12 / pos</option>"
         + "</select></label>"
-        + "<button type=button class=sec id=pt-reset>Reset</button>"
+        + "<button type=button class=sec id=pt-reset>Reset to Persisted</button>"
         + "<button type=button class=sec id=pt-live-rf title='Trigger live Stock Desk workflow refresh'>Refresh live desk data</button>"
-        + f"<span class=pt-ts id=pt-ts>Strategy evaluated: {e(summary['evaluated_at'])}</span>"
+        + f"<span class=pt-ts id=pt-ts>Persisted ledger updated: {e(summary['evaluated_at'])}</span>"
         + "</div>"
         + _render_cards(summary)
         + _render_macro(macro)
         + "<h3>Sector Breakdown (Hard ≤25% Cap per Sector)</h3>"
         + f"<div id=pt-sec-wrap>{_render_sector_breakdown(sector_breakdown)}</div>"
-        + "<h3>Simulated Open Positions (Iterative Diversification Re-Ranked)</h3>"
+        + "<h3>Persisted Open Positions (Mark-to-Market)</h3>"
         + f"<div id=pt-pos-wrap>{_render_positions_table(positions)}</div>"
+        + "<h3>Closed Trades / Trade History</h3>"
+        + f"<div id=pt-hist-wrap>{_render_closed_trades_table(closed_trades)}</div>"
         + "<h3>Top Skipped / Watchlist Candidates</h3>"
         + "<div class=note>Candidates excluded by the don't-chase-above cap, 25% sector cap, Fundamentals Avoid, Bad news, duplicate share class, or target position count.</div>"
         + f"<div id=pt-skip-wrap>{_render_skipped_table(skipped)}</div>"
