@@ -127,3 +127,70 @@ def save_ledger(ledger: dict[str, Any], path: str) -> None:
         except OSError:
             pass
         raise
+
+
+def parquet_prev_close(
+    parquet_path: str,
+    current_price: float | None = None,
+    as_of_date: str | None = None,
+) -> float | None:
+    """Resolve previous trading day's close from a Parquet OHLCV file.
+
+    Avoids comparing a close against itself: if the last bar in Parquet is on/after
+    as_of_date OR matches current_price (within 0.01%), returns the second-to-last
+    trading day's close (iloc[-2]); otherwise returns the last completed bar (iloc[-1]).
+    """
+    if not parquet_path or not os.path.exists(parquet_path):
+        return None
+    try:
+        import pandas as pd
+        df = pd.read_parquet(parquet_path, columns=["Close"])
+        s = df["Close"].dropna()
+        if s.empty:
+            return None
+        last_close = float(s.iloc[-1])
+        last_date = str(s.index[-1])[:10]
+        same_as_current = (
+            current_price is not None
+            and last_close > 0
+            and abs(float(current_price) - last_close) <= max(1e-4, last_close * 1e-4)
+        )
+        is_today_or_newer = bool(as_of_date and last_date >= str(as_of_date)[:10])
+        if same_as_current or is_today_or_newer:
+            if len(s) >= 2:
+                prev = float(s.iloc[-2])
+                return prev if prev > 0 else None
+            return None
+        return last_close if last_close > 0 else None
+    except Exception:
+        return None
+
+
+def compute_daily_metrics(
+    current_price: float,
+    prev_close: float | None,
+    shares: float,
+    live_fx: float,
+    native_decimals: int = 2,
+) -> dict[str, float | None]:
+    """Compute IBKR-style per-share daily change and position Today's P&L."""
+    if prev_close is None or prev_close <= 0 or current_price <= 0:
+        return {
+            "prev_close": None,
+            "day_chg_per_share": None,
+            "day_chg_pct": None,
+            "day_pnl_native": None,
+            "day_pnl_eur": None,
+        }
+    prec = 4 if abs(current_price) < 5.0 else native_decimals
+    day_chg = round(current_price - prev_close, prec)
+    day_pct = round(((current_price - prev_close) / prev_close) * 100.0, 2)
+    day_pnl_native = round((current_price - prev_close) * shares, 2)
+    day_pnl_eur = round(day_pnl_native / live_fx, 2) if live_fx > 0 else 0.0
+    return {
+        "prev_close": round(prev_close, prec),
+        "day_chg_per_share": day_chg,
+        "day_chg_pct": day_pct,
+        "day_pnl_native": day_pnl_native,
+        "day_pnl_eur": day_pnl_eur,
+    }
