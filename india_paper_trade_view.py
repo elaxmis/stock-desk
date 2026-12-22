@@ -44,6 +44,17 @@ def _fmt_qty(qty: float, whole: bool) -> str:
 
 def _render_cards(summary: dict[str, Any]) -> str:
     pnl_c = PTV._pnl_cls(summary["open_pnl_eur"])
+    day_eur = float(summary.get("day_pnl_eur", 0.0))
+    day_inr = float(summary.get("day_pnl_inr", 0.0))
+    day_pct = float(summary.get("day_pnl_pct", 0.0))
+    day_cov = int(summary.get("day_pnl_covered", 0))
+    day_c = PTV._pnl_cls(day_eur) if day_cov > 0 else "pt-nt"
+    day_val_html = _fmt_eur(day_eur, True) if (day_cov > 0 or summary["open_positions"] == 0) else "–"
+    day_sub_html = (
+        f"{_fmt_inr(day_inr, signed=True, compact=True)} ({day_pct:+.2f}% vs prev close)"
+        if (day_cov > 0 or summary["open_positions"] == 0)
+        else "Prev close unavailable"
+    )
     real_eur = float(summary.get("realized_pnl_eur", 0.0))
     real_inr = float(summary.get("realized_pnl_inr", 0.0))
     real_c = PTV._pnl_cls(real_eur)
@@ -56,6 +67,8 @@ def _render_cards(summary: dict[str, Any]) -> str:
         "<div class=pt-cards id=pi-pt-cards>"
         f"<div class=pt-card><div class=k>Total Equity</div><div class='v {ret_c}'>{_fmt_eur(summary['total_equity_eur'])}</div>"
         f"<div class='s {ret_c}'>{_fmt_inr(summary['total_equity_inr'], compact=True)} ({summary['total_return_pct']:+.2f}%) · {inc_note}</div></div>"
+        f"<div class=pt-card><div class=k>Today's P&amp;L</div><div class='v {day_c}'>{day_val_html}</div>"
+        f"<div class='s {day_c}'>{day_sub_html}</div></div>"
         f"<div class=pt-card><div class=k>Open P&amp;L</div><div class='v {pnl_c}'>{_fmt_eur(summary['open_pnl_eur'], True)}</div>"
         f"<div class='s {pnl_c}'>{_fmt_inr(summary['open_pnl_inr'], signed=True, compact=True)} ({summary['open_pnl_pct']:+.2f}%)</div></div>"
         f"<div class=pt-card><div class=k>Realized P&amp;L</div><div class='v {real_c}'>{_fmt_eur(real_eur, True)}</div>"
@@ -135,6 +148,20 @@ def _render_positions_table(positions: list[dict[str, Any]]) -> str:
         edate = p.get("entry_date") or "–"
         dheld = int(p.get("days_held", 0))
         mv_eur = float(p.get("market_value_eur", p["invested_eur"]))
+        d_chg = p.get("day_chg_per_share")
+        d_pct = p.get("day_chg_pct")
+        d_eur = p.get("day_pnl_eur")
+        d_inr = p.get("day_pnl_inr")
+        if d_chg is not None and d_pct is not None:
+            dc_c = PTV._pnl_cls(d_chg)
+            day_chg_cell = f"<td class='pt-num {dc_c}'><b>{_fmt_inr(d_chg, signed=True)}</b><br>({d_pct:+.2f}%)</td>"
+        else:
+            day_chg_cell = "<td class='pt-num pt-nt'>–</td>"
+        if d_eur is not None and d_inr is not None:
+            dp_c = PTV._pnl_cls(d_eur)
+            day_pnl_cell = f"<td class='pt-num {dp_c}'><b>{_fmt_eur(d_eur, True)}</b><br>{_fmt_inr(d_inr, signed=True, compact=True)}</td>"
+        else:
+            day_pnl_cell = "<td class='pt-num pt-nt'>–</td>"
         rows_html.append(
             "<tr>"
             f"<td class='stk pt-tk'><a class=tk href=\"{e(p['tv_url'])}\" target=_blank rel=noopener>{e(p['ticker'])}</a>"
@@ -147,7 +174,9 @@ def _render_positions_table(positions: list[dict[str, Any]]) -> str:
             f"<td class=pt-num><b>{p['effective_score']:.1f}</b></td>"
             f"<td class=pt-num>{_fmt_inr(p['entry'])}</td>"
             f"<td class=pt-num>{_fmt_inr(p['current_price'])}</td>"
-            f"<td class=pt-num>{_fmt_qty(p['qty'], bool(p.get('whole_shares')))}</td>"
+            + day_chg_cell
+            + day_pnl_cell
+            + f"<td class=pt-num>{_fmt_qty(p['qty'], bool(p.get('whole_shares')))}</td>"
             f"<td class=pt-num>{_fmt_eur(p['invested_eur'])}<br><span class=note>MV {_fmt_eur(mv_eur)} · {_fmt_inr(p['invested_inr'], compact=True)}</span></td>"
             f"<td class='pt-num {pnl_c}'><b>{_fmt_eur(p['pnl_eur'], True)}</b><br>{_fmt_inr(p['pnl_inr'], signed=True, compact=True)} ({p['pnl_pct']:+.2f}%)</td>"
             f"<td class=pt-num>{_fmt_inr(p['stop'])}<br><span class=note>{p['to_stop_pct']:+.1f}% · {e(p.get('stop_source') or '')}</span></td>"
@@ -158,7 +187,7 @@ def _render_positions_table(positions: list[dict[str, Any]]) -> str:
     return (
         "<div class=tw><table class=dt id=pi-pt-pos-table>"
         "<tr><th class=stk>Ticker</th><th>#</th><th>Sector / Asset</th><th>Entry Date</th><th>Base Score</th><th>Div Penalty</th>"
-        "<th>Eff Score</th><th>Locked Entry ₹</th><th>Current ₹</th><th>Qty</th><th>Cost / MV (€ / ₹)</th>"
+        "<th>Eff Score</th><th>Locked Entry ₹</th><th>Current ₹</th><th>Day Chg / sh</th><th>Today's P&amp;L</th><th>Qty</th><th>Cost / MV (€ / ₹)</th>"
         "<th>Open P&amp;L</th><th>Stop ₹</th><th>Target ₹</th><th>Confirming Tabs &amp; Rationale</th></tr>"
         + "".join(rows_html)
         + "</table></div>"

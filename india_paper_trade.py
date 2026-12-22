@@ -928,6 +928,97 @@ def _lookup_india_live_price(
     return None, "missing"
 
 
+def _lookup_india_prev_close(
+    ticker: str,
+    asset_class: str,
+    current_price: float,
+    data: dict[str, Any],
+    run_date: str | None = None,
+    usd_inr: float = 0.0,
+    use_parquet_prices: bool = True,
+) -> float | None:
+    """Resolve previous trading day's INR close for an open India position."""
+    markets = data.get("markets") or {}
+    if asset_class == "Metals":
+        rows = (markets.get("metals") or {}).get("rows") or []
+        by_id = {str(r.get("id") or "").lower(): r for r in rows}
+        for mid, spec in PT.METALS_SPECS.items():
+            if spec["ticker"] == ticker:
+                r = by_id.get(mid) or {}
+                pc = PT._safe_float(r.get("prev_close_inr") or r.get("prev_close"))
+                if pc and pc > 0:
+                    return pc
+                d1 = PT._safe_float(r.get("d1"))
+                if d1 is not None and (1.0 + d1 / 100.0) > 0 and current_price > 0:
+                    return current_price / (1.0 + d1 / 100.0)
+    elif asset_class == "Crypto":
+        rows = (markets.get("crypto") or {}).get("rows") or []
+        by_id = {str(r.get("id") or "").lower(): r for r in rows}
+        for cid, spec in PT.CRYPTO_SPECS.items():
+            if spec["ticker"] == ticker:
+                r = by_id.get(cid) or {}
+                pc = PT._safe_float(r.get("prev_close_inr") or r.get("prev_close"))
+                if pc and pc > 0:
+                    return pc
+                d1 = PT._safe_float(r.get("d1"))
+                if d1 is not None and (1.0 + d1 / 100.0) > 0 and current_price > 0:
+                    return current_price / (1.0 + d1 / 100.0)
+
+    root = data.get("root") or ROOT
+    if use_parquet_prices and asset_class == "Equity":
+        for sfx in (".NS", ".BO", ""):
+            pq_path = os.path.join(root, "data", "in", f"{ticker}{sfx}.parquet")
+            if os.path.exists(pq_path):
+                pc = PL.parquet_prev_close(pq_path, current_price=current_price, as_of_date=run_date)
+                if pc and pc > 0:
+                    return pc
+
+    def _row_prev(row: dict[str, Any]) -> float | None:
+        pc = PT._safe_float(row.get("prev_close") or row.get("previous_close"))
+        if pc and pc > 0:
+            return pc
+        pct = PT._safe_float(row.get("d1") if row.get("d1") is not None else (row.get("chg_pct") if row.get("chg_pct") is not None else row.get("day_chg_pct")))
+        if pct is not None and (1.0 + pct / 100.0) > 0 and current_price > 0:
+            return current_price / (1.0 + pct / 100.0)
+        return None
+
+    R = data.get("results_in") or data.get("results") or {}
+    for row in R.get("setups") or []:
+        if IN.nse(str(row.get("ticker") or "")) == ticker:
+            pc = _row_prev(row)
+            if pc:
+                return pc
+    for k, h in (R.get("holdings") or {}).items():
+        if IN.nse(str(k)) == ticker and isinstance(h, dict):
+            pc = _row_prev(h)
+            if pc:
+                return pc
+
+    scr_in = (data.get("screens") or {}).get("IN") or {}
+    for bucket in ("traded", "most_traded", "breakout", "upside"):
+        for row in scr_in.get(bucket) or []:
+            if IN.nse(str(row.get("ticker") or "")) == ticker:
+                pc = _row_prev(row)
+                if pc:
+                    return pc
+
+    rec = data.get("recovery_in") or data.get("recovery") or {}
+    for bucket in ("full", "near", "rows"):
+        for row in rec.get(bucket) or []:
+            if IN.nse(str(row.get("ticker") or "")) == ticker:
+                pc = _row_prev(row)
+                if pc:
+                    return pc
+
+    for row in (data.get("trending") or {}).get("rows") or []:
+        if IN.nse(str(row.get("ticker") or "")) == ticker:
+            pc = _row_prev(row)
+            if pc:
+                return pc
+
+    return None
+
+
 def _india_disqualifying_reason(
     ticker: str,
     data: dict[str, Any],
@@ -1146,6 +1237,9 @@ def run_india_paper_strategy(
         lp_updated["last_price"] = live_px
         next_open_ledger.append(lp_updated)
 
+        prev_close = _lookup_india_prev_close(tk, asset_class, live_px, data, run_date=run_date, usd_inr=usd_inr, use_parquet_prices=use_parquet_prices)
+        dm = PL.compute_daily_metrics(live_px, prev_close, shares, eur_inr, native_decimals=2)
+
         positions.append({
             "rank": len(positions) + 1,
             "ticker": tk,
@@ -1179,6 +1273,11 @@ def run_india_paper_strategy(
             "pnl_eur": pnl_eur,
             "pnl_inr": pnl_inr,
             "pnl_pct": pnl_pct,
+            "prev_close": dm["prev_close"],
+            "day_chg_per_share": dm["day_chg_per_share"],
+            "day_chg_pct": dm["day_chg_pct"],
+            "day_pnl_inr": dm["day_pnl_native"],
+            "day_pnl_eur": dm["day_pnl_eur"],
             "stop": stop,
             "stop_source": lp.get("stop_source") or "",
             "to_stop_pct": to_stop_pct,
@@ -1362,6 +1461,9 @@ def run_india_paper_strategy(
             "entry_signals": pick["signals"],
         })
 
+        prev_close = _lookup_india_prev_close(pick["ticker"], pick["asset_class"], cur, data, run_date=run_date, usd_inr=usd_inr, use_parquet_prices=use_parquet_prices)
+        dm = PL.compute_daily_metrics(cur, prev_close, qty, eur_inr, native_decimals=2)
+
         positions.append({
             "rank": len(positions) + 1,
             "ticker": pick["ticker"],
@@ -1395,6 +1497,11 @@ def run_india_paper_strategy(
             "pnl_eur": pnl_eur,
             "pnl_inr": pnl_inr,
             "pnl_pct": pnl_pct,
+            "prev_close": dm["prev_close"],
+            "day_chg_per_share": dm["day_chg_per_share"],
+            "day_chg_pct": dm["day_chg_pct"],
+            "day_pnl_inr": dm["day_pnl_native"],
+            "day_pnl_eur": dm["day_pnl_eur"],
             "stop": pick["stop"],
             "stop_source": pick["stop_source"],
             "to_stop_pct": to_stop_pct,
@@ -1440,6 +1547,11 @@ def run_india_paper_strategy(
 
     cash_inr = round(cash_eur * eur_inr, 2)
     open_pnl_eur = round(market_value_eur_total - invested_eur_total, 2)
+    day_pnl_eur_total = round(sum(float(p["day_pnl_eur"]) for p in positions if p.get("day_pnl_eur") is not None), 2)
+    day_pnl_inr_total = round(sum(float(p["day_pnl_inr"]) for p in positions if p.get("day_pnl_inr") is not None), 2)
+    day_pnl_covered = sum(1 for p in positions if p.get("prev_close") is not None)
+    prev_mv_eur_total = sum((float(p["shares"]) * float(p["prev_close"])) / eur_inr for p in positions if p.get("prev_close"))
+    day_pnl_pct = round((day_pnl_eur_total / prev_mv_eur_total) * 100.0, 2) if prev_mv_eur_total > 0 else 0.0
     open_pnl_inr = round(market_value_inr_total - invested_inr_total, 2)
     open_pnl_pct = round((open_pnl_eur / invested_eur_total) * 100.0, 2) if invested_eur_total > 0 else 0.0
     total_equity_eur = round(cash_eur + market_value_eur_total, 2)
@@ -1483,6 +1595,10 @@ def run_india_paper_strategy(
         "open_pnl_eur": open_pnl_eur,
         "open_pnl_inr": open_pnl_inr,
         "open_pnl_pct": open_pnl_pct,
+        "day_pnl_eur": day_pnl_eur_total,
+        "day_pnl_inr": day_pnl_inr_total,
+        "day_pnl_pct": day_pnl_pct,
+        "day_pnl_covered": day_pnl_covered,
         "realized_pnl_eur": realized_pnl_eur,
         "realized_pnl_inr": realized_pnl_inr,
         "closed_trades_count": len(closed_trades),
