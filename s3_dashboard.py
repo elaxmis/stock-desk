@@ -20,6 +20,7 @@ import catalyst_view as CRV
 import paper_trade as PT, paper_trade_view as PTV
 import india_paper_trade as IPT, india_paper_trade_view as IPTV
 import paper_trade_public as PTP
+import stock_funnel_paper as SFP, stock_funnel_view as SFV
 import india as INM
 import autoreload as AR
 BUILD=AR.build_id()   # page build id; version.json beside each page lets an open tab reload itself (autoreload.py)
@@ -38,6 +39,7 @@ WLD=json.load(open(f"{ROOT}/data/world.json")) if os.path.exists(f"{ROOT}/data/w
 IPO=IPV.load()   # 2027 IPO calendar tab (static snapshot, display only)
 CAT=CRV.load_merged()   # Catalyst radar tab (auto-refreshed earnings/indexes + curated snapshot, display only)
 PAPER=PT.run_paper_strategy(PT.load_desk_data(ROOT), ledger_path=PT.default_ledger_path(ROOT))   # Paper Trade tab (persisted EUR 100k, display only)
+FNL=SFV.load(ROOT); FNP=SFP.load(ROOT)   # Stock Funnel (committed snapshot) and Paper Trade (2) tabs, display only
 PAPER_IN=IPT.run_india_paper_strategy(IPT.load_india_desk_data(ROOT), ledger_path=IPT.default_ledger_path(ROOT))   # India Paper Trade tab (persisted EUR 100k in INR, display only)
 MAC=json.load(open(f"{ROOT}/data/macro_dates.json")) if os.path.exists(f"{ROOT}/data/macro_dates.json") else {}   # macro_dates.py (weekly, display only)
 TRD=json.load(open(f"{ROOT}/data/trending.json")) if os.path.exists(f"{ROOT}/data/trending.json") else {}   # trending.py (daily, display only)
@@ -356,7 +358,7 @@ def _build(guest,fragments=None):
 <h2>Run stats</h2><div class=note>Slot {e(R.get('slot',''))}. Prices updated for {DL['ok']} tickers, failed: {e(', '.join(DL['fail'][:30])) or 'none'}. Analysis {R['runtime_s']}s.</div>"""
     held=set(R['holdings'])|set(R.get('long_term',{}))
     rcv=RC.render(RCV,guest,held,lambda h:GV.safe_text(h,R['holdings'],R.get('long_term',{}),name),an=AV)
-    tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv)]+SV.tabs(SCR.get('US'),AV,'US',guest,held,table)+[('dv','Dividends',DV.tab(DIV,UNI_US,'US',guest,held,table)),('fu','Fundamentals',FV.tab(FUN,'US',guest,held,table)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))]+([] if guest else [('pt','Paper Trade',PTV.render(PAPER))])+ [('bt','Backtest',btab),('mk','Market',market)]
+    tabs=[('swing','Swing',swing)]+([] if guest else [('lt','Long-term',lt)])+[('rc','Recovery',rcv)]+SV.tabs(SCR.get('US'),AV,'US',guest,held,table)+[('dv','Dividends',DV.tab(DIV,UNI_US,'US',guest,held,table)),('fu','Fundamentals',FV.tab(FUN,'US',guest,held,table)),('mf','Metals & FX',MV.render(MKT,table)),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))]+([] if guest else [('pt','Paper Trade',PTV.render(PAPER))])+SFV.tabs(FNL,FNP,guest,*held_all())+ [('bt','Backtest',btab),('mk','Market',market)]
     radios="".join(f"<input type=radio name=tab id=t_{k}{' checked' if i==0 else ''}>" for i,(k,_,_) in enumerate(tabs))
     mob_jump=("<div class=mob-tab-jump><label class=mob-tab-lbl for=mob_sel_us>Tab</label>"
               "<select id=mob_sel_us class=mob-tab-sel data-group=tab aria-label='Jump to tab'>"
