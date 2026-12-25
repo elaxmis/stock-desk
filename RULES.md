@@ -398,3 +398,12 @@ Per market (US = S&P 500 + Nasdaq-100, India = Nifty 500), owner and guest (held
 - **Checks (do not publish wrong data):** each live date is compared with the committed schedule. A live date within 12 days of a different committed date, or a committed date missing from the live page's range, is shown with ⚠ and the reason. Every date is also sanity-checked: weekday, no duplicates, a gap to the neighbouring date of the same kind of at least 60% of the normal minimum (FOMC 35, monthly releases 20, ECB 35, RBI 50 days), and nothing in the past. A PCE date on which the two BEA files differ is shown with ⚠.
 - **Rules, not calendars:** FOMC minutes are dated 3 weeks after each decision at 14:00 ET (Fed practice), and India CPI dates after March 2027 follow MoSPI's stated practice (12th, or the next working day). Both are labelled "(rule)".
 - **Runner reach:** `probe_sources.py` (probe workflow) prints which pages answer from a GitHub runner.
+
+## 18. Stock Funnel and Paper Trade (2) tabs (display only; `stock_funnel_view.py`, `stock_funnel_paper.py`, `results/stock_funnel.json`)
+
+US only, owner and guest. Not used by the rules, the ranking or alerts. No orders.
+- **List:** US stocks with $20M+ traded a day, a typical daily move of 2%+, above their 20-day average and not held still by a takeover offer. First places go to stocks 10%+ below their one-year high that turned up in about the last two weeks, ordered by how past winners looked before they rose. Weak accounts and falling sales are shown as risk and remove nothing.
+- **Paper Trade (2)** (`stock_funnel_paper.py`): $10,000 of pretend money, $1,000 for each stock in `config/stock_funnel_picks.json` (NXPI, PWR and VST from 28 Dec 2026), the rest in cash. Bought at the next open and sold in six ways side by side, at most 21 trading days, 0.3% cost a side. If a day touches both the stop and the target, the stop counts. Worked out on every run from the daily prices in `data/`, so it keeps no ledger and is separate from the Paper Trade tab.
+- **List data:** a committed snapshot made outside this repository. It does not refresh itself yet; a note appears on the tab when it is more than 5 days old.
+- **Test (July 2025 to December 2026, the same months the rules were chosen on):** 21% of the first 30 reached +15% before falling 7%, 47% fell 7% first.
+- **Guest page:** held tickers and names are removed before places are worked out. If a tab would still name a holding, it shows a note instead.

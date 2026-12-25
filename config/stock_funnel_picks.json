@@ -1,0 +1,29 @@
+[
+ {
+  "t": "NXPI",
+  "date": "2026-12-24",
+  "place": 21,
+  "level": 1,
+  "sector": "Information Technology",
+  "name": "NXP Semiconductors",
+  "ex": "NASDAQ"
+ },
+ {
+  "t": "PWR",
+  "date": "2026-12-24",
+  "place": 8,
+  "level": 1,
+  "sector": "Industrials",
+  "name": "Quanta Services",
+  "ex": "NYSE"
+ },
+ {
+  "t": "VST",
+  "date": "2026-12-24",
+  "place": 17,
+  "level": 1,
+  "sector": "Utilities",
+  "name": "Vistra Corp.",
+  "ex": "NYSE"
+ }
+]
