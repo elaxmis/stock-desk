@@ -1,6 +1,7 @@
 // Public guest view + owner-only everything else (owner, 9 Dec 2026: "guest is public no login, I can login and check my data").
 //  - PUBLIC, no login, no password prompt: "/" without owner credentials (302 to /guest/), /guest and /guest/* (the guest
-//    page and its charts: no holdings, sizes or long-term, leak-checked by s3_dashboard.py), and /logout.
+//    page and its charts: no holdings, sizes or long-term, leak-checked by s3_dashboard.py), /paper-trade and /paper-trade/*
+//    (standalone public US + India Paper Trade page, leak-checked by s3_dashboard.py), /paper (302 to /paper-trade/), and /logout.
 //  - OWNER (HTTP Basic Auth, user laxmi, Pages secret DASHBOARD_PASSWORD): every other path, i.e. the owner page
 //    (/index.html, also "/" when the browser sends the owner login), its charts (holdings.png, longterm.png, ...),
 //    heartbeat.json and /api/refresh. Without valid owner credentials they answer 401 (browser login prompt).
@@ -30,7 +31,7 @@ function deny(status, msg, extra = {}) {
 }
 const LOGGED_OUT = `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Logged out</title>
 <style>body{font:16px -apple-system,system-ui,sans-serif;max-width:480px;margin:40px auto;padding:0 16px;color:#222}a{display:inline-block;margin-top:12px;padding:8px 14px;border:1px solid #ccc;border-radius:8px;text-decoration:none;color:#222;font-weight:600}</style></head>
-<body><h1 style="font-size:20px">You are logged out of the stock desk</h1><p>Your saved login for this site was cleared. If your browser still logs you straight back in, close the tab or the browser and open it again.</p><a href="/login" id=li>Owner login</a> <a href="/guest/">Public view</a>
+<body><h1 style="font-size:20px">You are logged out of the stock desk</h1><p>Your saved login for this site was cleared. If your browser still logs you straight back in, close the tab or the browser and open it again.</p><a href="/login" id=li>Owner login</a> <a href="/guest/">Public view</a> <a href="/paper-trade/">Paper Trade</a>
 <script>document.getElementById('li').href='/login?t='+Date.now()</script></body></html>`;
 function loggedOut() {
   return new Response(LOGGED_OUT, { status: 401, headers: { ...SEC, "Content-Type": "text/html; charset=utf-8", "WWW-Authenticate": REALM, "Clear-Site-Data": '"cache"' } });
@@ -60,6 +61,8 @@ export async function onRequest(ctx) {
   const full = ctx.env.DASHBOARD_PASSWORD;
   const owner = await isOwner(ctx, full);
   if (path === "/guest" || path.startsWith("/guest/")) return secure(await ctx.next());          // public guest page
+  if (path === "/paper-trade" || path.startsWith("/paper-trade/")) return secure(await ctx.next()); // public Paper Trade (US + India)
+  if (path === "/paper" || path === "/paper/") return deny(302, "", { Location: "/paper-trade/" }); // public Paper Trade alias
   if (path === "/" && !owner) return deny(302, "", { Location: "/guest/" });                       // public landing
   if (path === "/login" || path === "/login/") {                                                   // "Owner login" button
     if (!full) return deny(500, "Locked: server not configured.");

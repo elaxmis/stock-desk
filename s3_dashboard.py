@@ -19,6 +19,7 @@ import ipo_view as IPV
 import catalyst_view as CRV
 import paper_trade as PT, paper_trade_view as PTV
 import india_paper_trade as IPT, india_paper_trade_view as IPTV
+import paper_trade_public as PTP
 import india as INM
 import autoreload as AR
 BUILD=AR.build_id()   # page build id; version.json beside each page lets an open tab reload itself (autoreload.py)
@@ -389,7 +390,7 @@ details.why{{background:#fff;border:1px solid #e3e3e3;border-radius:10px;margin:
 .lo{{float:right;margin-top:4px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;text-decoration:none;font-weight:600}} input[name=tab]{{display:none}} input[name=tab]+label{{display:inline-block;padding:8px 14px;margin:0 4px 0 0;border:1px solid #ccc;border-bottom:none;border-radius:10px 10px 0 0;background:#eee;cursor:pointer;font-weight:600}}
 input[name=tab]:checked+label{{background:#fff}} .pane{{display:none;border-top:1px solid #ccc;padding-top:6px}} {css_show}
 </style></head><body>
-<header class=topbar><h1>Stock desk{" · guest view" if guest else ""}</h1><div class=topbar-act>{GUEST_REFRESH if guest else REFRESH}{GUEST_LOGIN if guest else LOGOUT}</div></header>
+<header class=topbar><h1>Stock desk{" · guest view" if guest else ""}</h1><div class=topbar-act>{GUEST_REFRESH if guest else REFRESH}{'<a class=lo href=/paper-trade/ style="margin-right:6px">Paper Trade</a>' if guest else ''}{GUEST_LOGIN if guest else LOGOUT}</div></header>
 <!--US-START--><div class=note>Last run {e(hb['last_run'])} ({e(hb.get('slot',''))}) · prices to {e(R['data_date'])}{' (intraday)' if not FINAL else ' US close'} · next run due <span id=nr>{e(str(hb.get('next_run_utc')))}</span> · general guidance only, no orders</div>
 <div class=miss id=miss><b>Run missed.</b> The scheduled run due <span id=due></span> has not updated this page. Start one from GitHub Actions (stock-desk, Run workflow) or check the Actions log.</div>
 <script>(function(){{var n="{e(str(hb.get('next_run_utc') or ''))}";if(!n)return;var t=Date.parse(n);if(isNaN(t))return;var f=function(d){{return new Date(d).toLocaleString('en-GB',{{timeZone:'Europe/Helsinki',weekday:'short',hour:'2-digit',minute:'2-digit'}})+' Helsinki'}};
@@ -419,3 +420,8 @@ for pid,frag in guest_frags.items():
     if fl: leaks.extend(f"{pid}:{x}" for x in fl)
 if leaks: raise SystemExit(f"guest page leak check failed: {leaks}")
 open(f"{G}/index.html","w").write(gp); _write_tabs(G,guest_frags); open(f"{G}/version.json","w").write(AR.version_json(BUILD)); log(f"dashboard written (full + guest, {len(owner_frags)}/{len(guest_frags)} lazy tabs), guest leak check passed"+(f"; recovery tab rows: {len(RCV['full'])} pass all 7, {len(RCV['near'])} near misses" if RCV else "; recovery tab: no data"))
+PT_PUB=f"{ROOT}/dashboard/paper-trade"; shutil.rmtree(PT_PUB,ignore_errors=True); os.makedirs(PT_PUB)
+pt_pub_html=PTP.render_page(PAPER,PAPER_IN,build_id=BUILD,last_run=hb['last_run'],slot=hb.get('slot',''),data_date=R['data_date'],guest_refresh_html=GUEST_REFRESH,tables_js=TABLES_JS,mobile_js=MOBILE_JS,switch_css=IV.SWITCH_CSS,filter_css=FILTER_CSS,mobile_css=MOBILE_CSS)
+pt_leaks=PTP.leak_check(pt_pub_html)
+if pt_leaks: raise SystemExit(f"public paper-trade leak check failed: {pt_leaks}")
+open(f"{PT_PUB}/index.html","w").write(pt_pub_html); open(f"{PT_PUB}/version.json","w").write(AR.version_json(BUILD))
