@@ -1,4 +1,4 @@
-"""Stock Funnel and Paper Trade (2) tabs (US, display only, no orders; RULES.md 18). The list is the committed snapshot results/stock_funnel.json; the paper trades come from stock_funnel_paper.py.
+"""Stock Funnel and Paper Trade (2) tabs (US, display only, no orders; RULES.md 18). The list comes from stock_funnel_fetch.py, or from the committed snapshot results/stock_funnel.json if that is newer; the paper trades come from stock_funnel_paper.py.
 hide: tickers that must not appear, for the guest page. They are taken out before places are worked out, so no gap shows."""
 from __future__ import annotations
 import datetime as dt, html, json, os, urllib.parse
@@ -8,7 +8,12 @@ CSS = ("<style>.sf-up{color:#137333}.sf-dn{color:#b3261e}.sf-w{white-space:norma
        ".sf-l0{background:#d7f5dd;color:#137333;border-color:#a8e6b4}.sf-l1{background:#fff4ce;color:#7a4f01;border-color:#e0c060}.sf-l2,.sf-l3{background:#fde2e1;color:#9b1c1c;border-color:#f5b7b1}td.sf-n{text-align:right;font-variant-numeric:tabular-nums}</style>")
 STALE_DAYS = 5      # a long weekend is at most 4 days
 def load(root):
-    f = f'{root}/results/stock_funnel.json'; return json.load(open(f)) if os.path.exists(f) else None
+    """The newer of the fetched list and the committed one."""
+    D = []
+    for f in ('data', 'results'):
+        try: D.append(json.load(open(f'{root}/{f}/stock_funnel.json')))
+        except (OSError, ValueError): pass
+    return max(D, key=lambda d: d['day'], default=None)
 def day(s): d = dt.date.fromisoformat(s) if s else None; return f"{d.day} {d.strftime('%b')}" if d else '–'
 def pct(v, n=1):
     v = None if v is None else round(v, n) + 0.0      # no -0.0
