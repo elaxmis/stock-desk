@@ -8,9 +8,9 @@
   "cash_eur": 30042.67,
   "realized_pnl_eur": 0.0,
   "realized_pnl_native": 0.0,
-  "last_updated": "2026-12-26 17:13 EET",
+  "last_updated": "2026-12-26 18:17 EET",
   "last_data_date": "2026-12-24",
-  "run_count": 25,
+  "run_count": 26,
   "open_positions": [
     {
       "ticker": "NDSN",
@@ -472,7 +472,7 @@
       "tv_url": "https://www.tradingview.com/chart/?symbol=COINBASE%3ABTCUSD",
       "entry_date": "2026-12-21",
       "entry_price": 44990.0,
-      "last_price": 49301.0,
+      "last_price": 49360.0,
       "entry_fx": 1.0707,
       "cost_eur": 4958.27,
       "cost_native": 5308.82,
