@@ -279,3 +279,159 @@ def test_debt_parking_html_rendering_and_leak_safety():
     # Leak safety: never expose private/guest/portfolio secrets
     for bad in ("CLOUDFLARE_API_TOKEN", "DASHBOARD_PASSWORD", "GH_DISPATCH_TOKEN", "GUEST_PASSWORD"):
         assert bad not in html_out
+
+
+class _FakeHTTPResponse:
+    def __init__(self, body: str):
+        self._data = body.encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+_SAMPLE_EURIBOR_HTML = """
+<html><body>
+<table class="table table-striped">
+  <thead><tr><th></th><th class="text-right">29/12/2026</th><th class="text-right">24/12/2026</th></tr></thead>
+  <tbody>
+    <tr><th><a href="/en/current-euribor-rates/5/euribor-rate-1-week/">Euribor 1 week</a></th>
+        <td class="text-right">2.641 %</td><td class="text-right">2.600 %</td></tr>
+    <tr><th><a href="/en/current-euribor-rates/2/euribor-rate-3-months/">Euribor 3 months</a></th>
+        <td class="text-right">3.125 %</td><td class="text-right">2.971 %</td></tr>
+    <tr><th><a href="/en/current-euribor-rates/4/euribor-rate-12-months/">Euribor 12 months</a></th>
+        <td class="text-right">3.480 %</td><td class="text-right">3.369 %</td></tr>
+  </tbody>
+</table>
+</body></html>
+"""
+
+_SAMPLE_ECB_ESTR_CSV = (
+    "KEY,FREQ,TIME_PERIOD,OBS_VALUE\n"
+    "EST.B.EU000A2X2A25.WT,B,2026-12-28,2.815\n"
+)
+
+
+def test_fetch_live_euro_benchmarks_parses_live_responses_and_rescores_debt_etfs(tmp_path):
+    base = _load_baseline()
+    seeded_bm = base["debt_parking"]["benchmarks"]
+
+    def fake_opener(req, timeout=10):
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        if "euribor-rates.eu" in url:
+            return _FakeHTTPResponse(_SAMPLE_EURIBOR_HTML)
+        if "data-api.ecb.europa.eu" in url:
+            return _FakeHTTPResponse(_SAMPLE_ECB_ESTR_CSV)
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    live_bm = GE.fetch_live_euro_benchmarks(seeded_bm, opener=fake_opener)
+    assert live_bm["live_refreshed"] is True
+    assert live_bm["euribor_3m_pct"] == 3.125
+    assert live_bm["euribor_12m_pct"] == 3.48
+    assert live_bm["estr_pct"] == 2.815
+    assert live_bm["benchmark_date"] == "2026-12-29"
+    assert live_bm["estr_date"] == "2026-12-28"
+    assert live_bm["as_of"] == "2026-12-29"
+    assert "euribor-rates.eu" in live_bm["source"]
+    assert "ECB Data Portal" in live_bm["source"]
+
+    # Refresh with live benchmarks updates debt ETF spreads & scores against the new 3m Euribor
+    out_file = tmp_path / "global_etfs.json"
+    res = GE.refresh(
+        baseline_path=GE.BASELINE_PATH,
+        out_path=str(out_file),
+        offline=False,
+        fetcher=lambda _t: None,
+        benchmark_fetcher=lambda fb: GE.fetch_live_euro_benchmarks(fb, opener=fake_opener),
+    )
+    debt = res["debt_parking"]
+    assert debt["benchmarks"]["euribor_3m_pct"] == 3.125
+    assert debt["benchmarks"]["live_refreshed"] is True
+    # Every debt ETF with a 1Y CAGR should have spread computed vs 3.125% (not baseline 2.971%)
+    for row in debt["etfs"]:
+        if row.get("cagr_1y_pct") is not None:
+            expected_spread = round(float(row["cagr_1y_pct"]) - 3.125, 2)
+            assert row["spread_vs_euribor_3m_pct"] == expected_spread
+
+    # View renders updated rates, dates, and live badge
+    html_out = GEV.render(res, panel_id="us")
+    assert "3.125%" in html_out
+    assert "3.480%" in html_out
+    assert "2.815%" in html_out
+    assert "2026-12-29" in html_out
+    assert "Live Euribor/€STR" in html_out
+
+
+def test_fetch_live_euro_benchmarks_partial_and_full_failure_fallback():
+    base = _load_baseline()
+    seeded_bm = base["debt_parking"]["benchmarks"]
+
+    # Partial failure: Euribor fails, ECB €STR succeeds
+    def partial_opener(req, timeout=10):
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        if "euribor-rates.eu" in url:
+            raise OSError("euribor host unreachable")
+        return _FakeHTTPResponse(_SAMPLE_ECB_ESTR_CSV)
+
+    partial_bm = GE.fetch_live_euro_benchmarks(seeded_bm, opener=partial_opener)
+    assert partial_bm["live_refreshed"] is True
+    assert partial_bm["euribor_3m_pct"] == seeded_bm["euribor_3m_pct"]
+    assert partial_bm["euribor_12m_pct"] == seeded_bm["euribor_12m_pct"]
+    assert partial_bm["benchmark_date"] == seeded_bm["benchmark_date"]
+    assert partial_bm["estr_pct"] == 2.815
+    assert partial_bm["estr_date"] == "2026-12-28"
+
+    # Full failure + out-of-range garbage falls back cleanly without raising
+    def full_fail_opener(req, timeout=10):
+        raise TimeoutError("network timeout")
+
+    fallback_bm = GE.fetch_live_euro_benchmarks(seeded_bm, opener=full_fail_opener)
+    assert fallback_bm["live_refreshed"] is False
+    assert fallback_bm["euribor_3m_pct"] == seeded_bm["euribor_3m_pct"]
+    assert fallback_bm["euribor_12m_pct"] == seeded_bm["euribor_12m_pct"]
+    assert fallback_bm["estr_pct"] == seeded_bm["estr_pct"]
+    assert fallback_bm["source"] == "baseline"
+
+    # Out-of-range rate values are rejected and fall back to seeded values
+    bad_csv = "KEY,TIME_PERIOD,OBS_VALUE\nEST.B.EU000A2X2A25.WT,2026-12-28,99.5\n"
+    assert GE._parse_ecb_estr_csv(bad_csv) is None
+
+
+def test_refresh_offline_skips_benchmark_network_calls(tmp_path, monkeypatch):
+    called = {"yahoo": 0, "bench": 0}
+
+    def boom_yahoo(_t):
+        called["yahoo"] += 1
+        raise AssertionError("Yahoo fetcher should not run offline")
+
+    def boom_bench(_fb):
+        called["bench"] += 1
+        raise AssertionError("Benchmark fetcher should not run offline")
+
+    out_file = tmp_path / "offline.json"
+    res = GE.refresh(
+        baseline_path=GE.BASELINE_PATH,
+        out_path=str(out_file),
+        offline=True,
+        fetcher=boom_yahoo,
+        benchmark_fetcher=boom_bench,
+    )
+    assert called == {"yahoo": 0, "bench": 0}
+    assert res["debt_parking"]["benchmarks"]["live_refreshed"] is False
+
+    # Also verify STOCK_DESK_OFFLINE=1 skips network calls even when offline=False
+    monkeypatch.setenv("STOCK_DESK_OFFLINE", "1")
+    res_env = GE.refresh(
+        baseline_path=GE.BASELINE_PATH,
+        out_path=str(tmp_path / "offline_env.json"),
+        offline=False,
+        fetcher=boom_yahoo,
+        benchmark_fetcher=boom_bench,
+    )
+    assert called == {"yahoo": 0, "bench": 0}
+    assert res_env["debt_parking"]["benchmarks"]["live_refreshed"] is False
