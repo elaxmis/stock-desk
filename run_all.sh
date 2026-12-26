@@ -33,6 +33,7 @@ $PY trending.py || true   # Global trending tab: daily cache (RULES.md 15)
 $PY world.py || true   # World markets tab: daily cache, GDP monthly (RULES.md 14)
 $PY markets.py || true   # Metals & FX tab: metals, FX vs INR, EUR, crypto (display only, RULES.md 12), every run
 $PY global_etfs.py || true   # Global ETFs tab: daily Yahoo Finance EUR refresh with baseline fallback (display only)
+$PY india_etfs.py || true   # India ETFs & NPS tab: daily Yahoo Finance INR + NPS Trust refresh with baseline fallback (display only)
 $PY screens.py || true   # Most traded / Breakout watch screens (display only, RULES.md 11)
 $PY analysts.py || true   # analyst consensus for the dashboard tickers (display only)
 $PY fundamentals.py || true   # Fundamentals tab + score: weekly per name or after earnings, SEC cross-check (RULES.md 16)

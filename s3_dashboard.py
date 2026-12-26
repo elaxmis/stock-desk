@@ -22,6 +22,7 @@ import india_paper_trade as IPT, india_paper_trade_view as IPTV
 import paper_trade_public as PTP
 import stock_funnel_paper as SFP, stock_funnel_view as SFV
 import global_etfs as GE, global_etfs_view as GEV
+import india_etfs as IE, india_etfs_view as IEV
 import india as INM
 import autoreload as AR
 BUILD=AR.build_id()   # page build id; version.json beside each page lets an open tab reload itself (autoreload.py)
@@ -46,6 +47,7 @@ MAC=json.load(open(f"{ROOT}/data/macro_dates.json")) if os.path.exists(f"{ROOT}/
 TRD=json.load(open(f"{ROOT}/data/trending.json")) if os.path.exists(f"{ROOT}/data/trending.json") else {}   # trending.py (daily, display only)
 MKT=json.load(open(f"{ROOT}/data/markets.json")) if os.path.exists(f"{ROOT}/data/markets.json") else {}   # markets.py (display only)
 GETF=GE.load_data(ROOT)   # Global ETFs tab (30 EUR Xetra UCITS Acc ETFs, display only)
+IETF=IE.load_data(ROOT)   # India ETFs & NPS tab (NSE INR ETFs + PFRDA Tier I NPS, display only)
 SCR=json.load(open(f"{ROOT}/data/screens.json")) if os.path.exists(f"{ROOT}/data/screens.json") else {}   # screens.py (display only)
 RI,RCI,BTI=IV.load(ROOT)   # India (RULES.md 10): in_analyze.py, recovery.py --market IN, backtest/india_bt.py
 hb=R.get('heartbeat') or json.load(open(f"{ROOT}/data/heartbeat.json"))
@@ -267,7 +269,7 @@ def build(guest,fragments=None):
     p=_build(guest,fragments=fragments); i,j=p.index('<!--US-START-->'),p.index('<!--US-END-->')
     in_held={INM.yahoo(t) for t in ((RI or {}).get('holdings') or {})}
     india=IV.render(RI,RCI,BTI,guest,table,os.path.exists(f"{ROOT}/dashboard/market_in.png"),an=AV,fund=lambda tks:FV.toggle(FUN,[INM.yahoo(t) for t in tks],'IN',guest,in_held,table,disp=INM.nse),
-                    screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse)+[('dv','Dividends',DV.tab(DIV,UNI_IN,'IN',guest,in_held,table,disp=INM.nse)),('fu','Fundamentals',FV.tab(FUN,'IN',guest,in_held,table,disp=INM.nse)),('mf','Metals & FX',MV.render(MKT,table)),('ge','Global ETFs',GEV.render(GETF,panel_id='in')),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))]+([] if guest else [('pt','Paper Trade',IPTV.render(PAPER_IN))]),
+                    screens=SV.tabs(SCR.get('IN'),AV,'IN',guest,in_held,table,disp=INM.nse)+[('dv','Dividends',DV.tab(DIV,UNI_IN,'IN',guest,in_held,table,disp=INM.nse)),('fu','Fundamentals',FV.tab(FUN,'IN',guest,in_held,table,disp=INM.nse)),('mf','Metals & FX',MV.render(MKT,table)),('ie','India ETFs & NPS',IEV.render(IETF,panel_id='in')),('ge','Global ETFs',GEV.render(GETF,panel_id='in')),('wm','World markets',WV.render(WLD,table)),('gt','Global trending',TV.render(TRD,table,guest,*held_all())),('ip','IPO calendar 2027',IPV.render(IPO,table,guest,*held_all())),('cr','Catalyst radar',CRV.render(CAT,table,guest,*held_all()))]+([] if guest else [('pt','Paper Trade',IPTV.render(PAPER_IN))]),
                     fragments=fragments,build_id=BUILD)
     p=p[:i]+IV.market_switch(p[i+len('<!--US-START-->'):j],india)+p[j+len('<!--US-END-->'):]
     p=p.replace('</body>',"<script>"+TABLES_JS+"</script><script>"+MOBILE_JS+"</script></body>",1)   # sort + filter + mobile tab scroll
