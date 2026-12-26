@@ -8,10 +8,13 @@ with graceful fallback to the verified baseline snapshot.
 from __future__ import annotations
 
 import copy
+import csv
 import datetime as dt
+import io
 import json
 import math
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,6 +28,13 @@ YAHOO_CHART_URL = (
     "https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_ticker}"
     "?range=12y&interval=1d"
 )
+ECB_ESTR_URL = (
+    "https://data-api.ecb.europa.eu/service/data/EST/B.EU000A2X2A25.WT"
+    "?lastNObservations=1&format=csvdata"
+)
+EURIBOR_RATES_URL = "https://www.euribor-rates.eu/en/current-euribor-rates/"
+_BENCHMARK_MIN_PCT = -2.0
+_BENCHMARK_MAX_PCT = 15.0
 
 ROLES = (
     "Core",
@@ -541,6 +551,149 @@ def fetch_yahoo_series(
         return None
 
 
+def _is_valid_rate_pct(val: float) -> bool:
+    return math.isfinite(val) and _BENCHMARK_MIN_PCT <= val <= _BENCHMARK_MAX_PCT
+
+
+def _parse_ecb_estr_csv(csv_text: str) -> tuple[float, str] | None:
+    """Parse latest ECB €STR observation (rate_pct, YYYY-MM-DD) from ECB Data Portal CSV."""
+    if not csv_text or "OBS_VALUE" not in csv_text:
+        return None
+    latest: tuple[float, str] | None = None
+    try:
+        reader = csv.DictReader(io.StringIO(csv_text))
+        for row in reader:
+            raw_val = (row.get("OBS_VALUE") or "").strip()
+            raw_period = (row.get("TIME_PERIOD") or "").strip()
+            if not raw_val or not raw_period:
+                continue
+            rate = float(raw_val)
+            if not _is_valid_rate_pct(rate):
+                continue
+            iso_date = dt.date.fromisoformat(raw_period).isoformat()
+            latest = (round(rate, 3), iso_date)
+    except (ValueError, TypeError, csv.Error):
+        return None
+    return latest
+
+
+def _parse_euribor_rates_html(html_text: str) -> dict[str, Any] | None:
+    """Parse latest daily 3m and 12m Euribor fixings and date from euribor-rates.eu."""
+    if not html_text:
+        return None
+    table_m = re.search(r"<table[^>]*>.*?</table>", html_text, re.S | re.I)
+    if not table_m:
+        return None
+    table = table_m.group(0)
+
+    out: dict[str, Any] = {}
+    thead_m = re.search(r"<thead[^>]*>.*?</thead>", table, re.S | re.I)
+    if thead_m:
+        date_m = re.search(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", thead_m.group(0))
+        if date_m:
+            try:
+                day, month, year = int(date_m.group(1)), int(date_m.group(2)), int(date_m.group(3))
+                out["benchmark_date"] = dt.date(year, month, day).isoformat()
+            except ValueError:
+                pass
+
+    rows = re.findall(r"<tr[^>]*>.*?</tr>", table, re.S | re.I)
+    for label, key in (
+        ("Euribor 3 months", "euribor_3m_pct"),
+        ("Euribor 12 months", "euribor_12m_pct"),
+    ):
+        label_lower = label.lower()
+        row_html = next((r for r in rows if label_lower in r.lower()), None)
+        if not row_html:
+            continue
+        td_m = re.search(r"<td[^>]*>\s*([-+]?\d+[.,]\d+)\s*%?\s*</td>", row_html, re.S | re.I)
+        if not td_m:
+            continue
+        try:
+            rate = float(td_m.group(1).replace(",", "."))
+        except ValueError:
+            continue
+        if _is_valid_rate_pct(rate):
+            out[key] = round(rate, 3)
+
+    if "euribor_3m_pct" not in out and "euribor_12m_pct" not in out:
+        return None
+    return out
+
+
+def fetch_live_euro_benchmarks(
+    fallback: dict[str, Any],
+    timeout: int = 10,
+    opener: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Fetch live daily 3m/12m Euribor and ECB €STR with per-field fallback to baseline."""
+    out = copy.deepcopy(fallback or {})
+    open_fn = opener or urllib.request.urlopen
+    ua = (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
+
+    refreshed_fields: list[str] = []
+    sources: list[str] = []
+
+    # 1. Daily EMMI Euribor 3m & 12m fixings
+    try:
+        req = urllib.request.Request(
+            EURIBOR_RATES_URL,
+            headers={"User-Agent": ua, "Accept": "text/html,application/xhtml+xml"},
+        )
+        with open_fn(req, timeout=timeout) as resp:
+            html_body = resp.read().decode("utf-8", errors="replace")
+        parsed_euribor = _parse_euribor_rates_html(html_body)
+        if parsed_euribor:
+            euribor_updated = False
+            for key in ("euribor_3m_pct", "euribor_12m_pct"):
+                if key in parsed_euribor:
+                    out[key] = parsed_euribor[key]
+                    refreshed_fields.append(key)
+                    euribor_updated = True
+            if euribor_updated:
+                if parsed_euribor.get("benchmark_date"):
+                    out["benchmark_date"] = parsed_euribor["benchmark_date"]
+                sources.append("euribor-rates.eu (EMMI Euribor)")
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, UnicodeDecodeError):
+        pass
+
+    # 2. Daily ECB €STR fixing
+    try:
+        req = urllib.request.Request(
+            ECB_ESTR_URL,
+            headers={"User-Agent": ua, "Accept": "*/*"},
+        )
+        with open_fn(req, timeout=timeout) as resp:
+            csv_body = resp.read().decode("utf-8", errors="replace")
+        parsed_estr = _parse_ecb_estr_csv(csv_body)
+        if parsed_estr is not None:
+            estr_rate, estr_date = parsed_estr
+            out["estr_pct"] = estr_rate
+            out["estr_date"] = estr_date
+            refreshed_fields.append("estr_pct")
+            sources.append("ECB Data Portal (€STR)")
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, UnicodeDecodeError):
+        pass
+
+    live_refreshed = len(refreshed_fields) > 0
+    out["live_refreshed"] = live_refreshed
+    dates = [d for d in (out.get("benchmark_date"), out.get("estr_date")) if isinstance(d, str) and d]
+    if dates:
+        out["as_of"] = max(dates)
+    if live_refreshed:
+        out["source"] = " + ".join(sources)
+        out["source_note"] = (
+            f"Live daily fixings via {' and '.join(sources)} "
+            f"(Euribor {out.get('benchmark_date', '')}, €STR ref {out.get('estr_date', '')})"
+        )
+    else:
+        out["source"] = out.get("source") or "baseline"
+    return out
+
+
 def load_baseline(path: str = BASELINE_PATH) -> dict[str, Any]:
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -573,11 +726,13 @@ def refresh(
     out_path: str | None = CACHE_PATH,
     offline: bool = False,
     fetcher: Callable[[str], tuple[list[dt.date], list[float]] | None] | None = None,
+    benchmark_fetcher: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Refresh all 30 Global ETFs from Yahoo Finance with graceful baseline fallback."""
     base = load_baseline(baseline_path)
     base_etfs = base.get("etfs") or []
     fetch_fn = fetcher or fetch_yahoo_series
+    is_offline = offline or os.environ.get("STOCK_DESK_OFFLINE", "").lower() in ("1", "true", "yes")
 
     live_count = 0
     fallback_count = 0
@@ -586,7 +741,7 @@ def refresh(
     for orig in base_etfs:
         row = copy.deepcopy(orig)
         series = None
-        if not offline:
+        if not is_offline:
             try:
                 series = fetch_fn(str(row.get("yahoo_ticker") or ""))
             except Exception:
@@ -620,7 +775,20 @@ def refresh(
     # Refresh EUR Debt & Cash Parking ETFs (vs. Euribor) with graceful baseline fallback
     debt_base = base.get("debt_parking") or {}
     debt_etfs_base = debt_base.get("etfs") or []
-    benchmarks = debt_base.get("benchmarks") or {}
+    base_benchmarks = copy.deepcopy(debt_base.get("benchmarks") or {})
+    if not is_offline:
+        bm_fn = benchmark_fetcher or fetch_live_euro_benchmarks
+        try:
+            benchmarks = bm_fn(base_benchmarks)
+        except Exception:
+            benchmarks = copy.deepcopy(base_benchmarks)
+            benchmarks["live_refreshed"] = False
+            benchmarks["source"] = benchmarks.get("source") or "baseline"
+    else:
+        benchmarks = base_benchmarks
+        benchmarks.setdefault("live_refreshed", False)
+        benchmarks.setdefault("source", "baseline")
+    base_euribor_3m = float(base_benchmarks.get("euribor_3m_pct") or 2.971)
     euribor_3m = float(benchmarks.get("euribor_3m_pct") or 2.971)
     debt_live_count = 0
     debt_fallback_count = 0
@@ -629,7 +797,7 @@ def refresh(
     for orig in debt_etfs_base:
         row = copy.deepcopy(orig)
         series = None
-        if not offline:
+        if not is_offline:
             try:
                 series = fetch_fn(str(row.get("yahoo_ticker") or ""))
             except Exception:
@@ -662,7 +830,9 @@ def refresh(
         debt_updated.append(row)
         debt_fallback_count += 1
 
-    if debt_live_count > 0:
+    if debt_live_count > 0 or (
+        benchmarks.get("live_refreshed") and abs(euribor_3m - base_euribor_3m) > 1e-9
+    ):
         final_debt = rank_debt_etfs(debt_updated, euribor_3m_pct=euribor_3m)
     else:
         final_debt = sorted(debt_updated, key=lambda r: int(r.get("rank") or 999))
@@ -704,9 +874,16 @@ def refresh(
 
 
 if __name__ == "__main__":
-    offline_env = os.environ.get("GLOBAL_ETFS_OFFLINE", "").lower() in ("1", "true", "yes")
+    offline_env = (
+        os.environ.get("GLOBAL_ETFS_OFFLINE", "").lower() in ("1", "true", "yes")
+        or os.environ.get("STOCK_DESK_OFFLINE", "").lower() in ("1", "true", "yes")
+    )
     res = refresh(offline=offline_env)
+    bm = (res.get("debt_parking") or {}).get("benchmarks") or {}
+    bm_tag = "live" if bm.get("live_refreshed") else "baseline"
     log(
         f"global_etfs: {res['etf_count']} ETFs "
-        f"({res['live_count']} live, {res['fallback_count']} baseline fallback)"
+        f"({res['live_count']} live, {res['fallback_count']} baseline fallback); "
+        f"benchmarks ({bm_tag}): 3m={bm.get('euribor_3m_pct')}%, "
+        f"12m={bm.get('euribor_12m_pct')}%, €STR={bm.get('estr_pct')}%"
     )
