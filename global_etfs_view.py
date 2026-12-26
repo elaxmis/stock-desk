@@ -1,0 +1,296 @@
+"""Global ETFs ranked tab renderer (display only, no orders).
+
+Renders the 30 EUR-traded Xetra (.DE) UCITS Accumulating ETFs with role filter pills,
+0-100 composite score & subscore tooltip, clickable Yahoo Finance + JustETF links,
+and methodology footnote matching the Stock Desk UI.
+"""
+from __future__ import annotations
+
+import html
+from typing import Any
+
+from global_etfs import ROLES
+
+e = html.escape
+
+CSS = (
+    "<style>"
+    ".ge-wrap{margin:6px 0;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}"
+    ".ge-banner{background:#eef5ff;border:1px solid #9cc0ef;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.45}"
+    ".ge-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:10px 0}"
+    ".ge-card{background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:10px 12px}"
+    ".ge-card .k{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:#666}"
+    ".ge-card .v{font-size:18px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}"
+    ".ge-card .s{font-size:12px;color:#666;margin-top:2px}"
+    ".ge-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}"
+    ".ge-pill{font:13px system-ui,sans-serif;font-weight:600;padding:6px 12px;border:1px solid #ccc;border-radius:999px;background:#fff;color:#333;cursor:pointer;min-height:34px}"
+    ".ge-pill:hover{background:#f3f6fb;border-color:#9cc0ef}"
+    ".ge-pill.active{background:#0b57d0;color:#fff;border-color:#0b57d0}"
+    ".ge-cnt{font-size:12px;color:#555;margin-left:auto}"
+    ".ge-num{text-align:right;font-variant-numeric:tabular-nums}"
+    ".ge-up{color:#137333;font-weight:600}.ge-dn{color:#b3261e;font-weight:600}"
+    ".ge-name{white-space:normal;min-width:190px;max-width:290px;line-height:1.3}"
+    ".ge-sub{font-size:11px;color:#666;margin-top:1px}"
+    ".ge-tk-cell{white-space:nowrap}"
+    ".ge-je{display:inline-block;margin-left:5px;font-size:11px;font-weight:600;padding:1px 5px;border-radius:5px;border:1px solid #cfe0fc;background:#eef5ff;color:#0b57d0;text-decoration:none}"
+    ".ge-je:hover{background:#dceaff;text-decoration:none}"
+    ".ge-sc{display:inline-block;font-weight:700;padding:2px 7px;border-radius:6px;font-variant-numeric:tabular-nums;min-width:42px;text-align:center}"
+    ".ge-sc-hi{background:#d7f5dd;color:#137333;border:1px solid #a8e6b4}"
+    ".ge-sc-md{background:#eef5ff;color:#0b57d0;border:1px solid #cfe0fc}"
+    ".ge-sc-lo{background:#fff4ce;color:#7a4f01;border:1px solid #e0c060}"
+    ".ge-sc-bad{background:#fde2e1;color:#9b1c1c;border:1px solid #f5b7b1}"
+    ".ge-bdg{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;white-space:nowrap;border:1px solid transparent}"
+    ".ge-v-top{background:#d7f5dd;color:#137333;border-color:#a8e6b4}"
+    ".ge-v-core{background:#eef5ff;color:#0b57d0;border-color:#cfe0fc}"
+    ".ge-v-sat{background:#f3e8fd;color:#6a1b9a;border-color:#d7b4f3}"
+    ".ge-v-watch{background:#fff4ce;color:#7a4f01;border-color:#e0c060}"
+    ".ge-v-avoid{background:#fde2e1;color:#9b1c1c;border-color:#f5b7b1}"
+    ".ge-role{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:#f3f4f6;color:#333;border:1px solid #e0e0e0;white-space:nowrap}"
+    ".ge-foot{margin-top:12px;font-size:12px;color:#555;line-height:1.5}"
+    "@media (max-width:768px){.ge-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.ge-pill{min-height:40px;font-size:14px}}"
+    "</style>"
+)
+
+_VERDICT_CLASS = {
+    "Top Pick": "ge-v-top",
+    "Core Hold": "ge-v-core",
+    "Strong Satellite": "ge-v-sat",
+    "Watch / Cyclical": "ge-v-watch",
+    "Avoid / High Fee": "ge-v-avoid",
+}
+
+
+def _fmt_pct(val: float | None, signed: bool = True) -> str:
+    if val is None:
+        return "–"
+    v = round(float(val), 1) + 0.0  # avoid -0.0
+    cls = "ge-up" if v > 0 else ("ge-dn" if v < 0 else "")
+    txt = f"{v:+.1f}%" if signed else f"{v:.1f}%"
+    return f"<span class='{cls}'>{txt}</span>" if cls else txt
+
+
+def _fmt_dd(val: float | None) -> str:
+    if val is None:
+        return "–"
+    v = round(float(val), 1) + 0.0
+    return f"<span class='ge-dn'>{v:.1f}%</span>"
+
+
+def _fmt_aum(aum_eur_m: float | int | None) -> str:
+    if aum_eur_m is None:
+        return "–"
+    m = float(aum_eur_m)
+    if m >= 1000.0:
+        return f"€{m / 1000.0:.1f}B"
+    return f"€{m:,.0f}M"
+
+
+def _fmt_score(score: float | None, subscores: dict[str, Any] | None) -> str:
+    if score is None:
+        return "–"
+    s = float(score)
+    cls = (
+        "ge-sc-hi"
+        if s >= 70.0
+        else "ge-sc-md"
+        if s >= 58.0
+        else "ge-sc-lo"
+        if s >= 45.0
+        else "ge-sc-bad"
+    )
+    sub = subscores or {}
+    tip = (
+        f"Compounding {sub.get('compounding', '–')}/35 · "
+        f"Momentum {sub.get('momentum', '–')}/20 · "
+        f"Risk {sub.get('risk', '–')}/20 · "
+        f"Cost {sub.get('cost', '–')}/15 · "
+        f"Structure {sub.get('structure', '–')}/10"
+    )
+    return f"<span class='ge-sc {cls}' title='{e(tip)}'>{s:.1f}</span>"
+
+
+def _fmt_verdict(verdict: str | None) -> str:
+    v = str(verdict or "–")
+    cls = _VERDICT_CLASS.get(v, "")
+    return f"<span class='ge-bdg {cls}'>{e(v)}</span>"
+
+
+def render(data: dict[str, Any] | None, panel_id: str = "us") -> str:
+    """Render the Global ETFs ranked tab HTML."""
+    etfs = (data or {}).get("etfs") or []
+    if not etfs:
+        return (
+            "<h2>Global ETFs</h2>"
+            "<p class=note>No Global ETFs ranking data available yet.</p>"
+        )
+
+    meth = (data or {}).get("methodology") or {}
+    live_count = int((data or {}).get("live_count") or 0)
+    total = len(etfs)
+    as_of = str(etfs[0].get("last_price_date") or meth.get("data_as_of") or "2026-12-23")
+
+    if live_count > 0:
+        fresh_badge = f"<span class='tag ok'>✓ Live Yahoo Finance ({live_count}/{total})</span>"
+    else:
+        fresh_badge = f"<span class='tag nt'>Verified baseline ({e(as_of)})</span>"
+
+    # Summary KPI cards
+    top_etf = etfs[0]
+    core_etfs = [x for x in etfs if x.get("role") == "Core"]
+    top_core = core_etfs[0] if core_etfs else top_etf
+    lowest_ter = min(etfs, key=lambda x: float(x.get("ter_pct") or 99.0))
+    top_pick_n = sum(1 for x in etfs if x.get("verdict") == "Top Pick")
+    core_hold_n = sum(1 for x in etfs if x.get("verdict") == "Core Hold")
+    sat_n = sum(1 for x in etfs if x.get("verdict") == "Strong Satellite")
+
+    cards = (
+        "<div class=ge-cards>"
+        f"<div class=ge-card><div class=k>#1 Overall</div>"
+        f"<div class=v>{e(str(top_etf.get('ticker', '')))} · {float(top_etf.get('score') or 0):.1f}</div>"
+        f"<div class=s>{e(str(top_etf.get('region_country', '')))} · TER {float(top_etf.get('ter_pct') or 0):.2f}%</div></div>"
+        f"<div class=ge-card><div class=k>Top Core ETF</div>"
+        f"<div class=v>{e(str(top_core.get('ticker', '')))} · {float(top_core.get('score') or 0):.1f}</div>"
+        f"<div class=s>TER {float(top_core.get('ter_pct') or 0):.2f}% · {_fmt_aum(top_core.get('aum_eur_m'))}</div></div>"
+        f"<div class=ge-card><div class=k>Lowest TER</div>"
+        f"<div class=v>{float(lowest_ter.get('ter_pct') or 0):.2f}%</div>"
+        f"<div class=s>{e(', '.join(str(x['ticker']) for x in etfs if float(x.get('ter_pct') or 99) == float(lowest_ter.get('ter_pct') or 0)))}</div></div>"
+        f"<div class=ge-card><div class=k>Universe ({total} ETFs)</div>"
+        f"<div class=v>{top_pick_n} Top · {core_hold_n} Core</div>"
+        f"<div class=s>{sat_n} Strong Satellite · EUR Xetra Acc</div></div>"
+        "</div>"
+    )
+
+    # Role filter pills
+    cid = f"ge_root_{e(panel_id)}"
+    role_counts = {r: sum(1 for x in etfs if x.get("role") == r) for r in ROLES}
+    pills_html = (
+        f"<div class=ge-pills data-ge-pills='{cid}' role=group aria-label='Filter Global ETFs by role'>"
+        f"<button type=button class='ge-pill active' data-role='ALL'>All ({total})</button>"
+        + "".join(
+            f"<button type=button class='ge-pill' data-role='{e(r)}'>{e(r)} ({role_counts.get(r, 0)})</button>"
+            for r in ROLES
+        )
+        + f"<span class=ge-cnt data-ge-cnt='{cid}'>Showing {total} of {total}</span>"
+        "</div>"
+    )
+
+    headers = [
+        ("Rank", "ge-num stk"),
+        ("Score", "ge-num"),
+        ("Ticker", "ge-tk-cell"),
+        ("Name", "ge-name"),
+        ("Region / Country", ""),
+        ("Role", ""),
+        ("TER %", "ge-num"),
+        ("AUM", "ge-num"),
+        ("Replication", ""),
+        ("2026 YTD", "ge-num"),
+        ("1Y", "ge-num"),
+        ("3Y CAGR", "ge-num"),
+        ("5Y CAGR", "ge-num"),
+        ("10Y CAGR", "ge-num"),
+        ("Since-Launch CAGR", "ge-num"),
+        ("10Y MaxDD", "ge-num"),
+        ("Verdict", ""),
+    ]
+    thead = "".join(
+        f"<th{' class=' + cls if cls else ''}>{e(label)}</th>"
+        for label, cls in headers
+    )
+
+    row_parts: list[str] = []
+    for x in etfs:
+        rank = int(x.get("rank") or 0)
+        ticker = str(x.get("ticker") or "")
+        yahoo_url = str(x.get("yahoo_url") or f"https://finance.yahoo.com/quote/{x.get('yahoo_ticker', ticker)}/")
+        justetf_url = str(x.get("justetf_url") or f"https://www.justetf.com/en/etf-profile.html?isin={x.get('isin', '')}")
+        isin = str(x.get("isin") or "")
+        role = str(x.get("role") or "")
+        ter = x.get("ter_pct")
+        ter_txt = f"{float(ter):.2f}%" if ter is not None else "–"
+
+        ticker_html = (
+            f"<a class=tk target=_blank rel=noopener href='{e(yahoo_url)}'>{e(ticker)}</a>"
+            f"<a class=ge-je target=_blank rel=noopener href='{e(justetf_url)}' title='Open JustETF profile ({e(isin)})'>JustETF</a>"
+        )
+        name_html = (
+            f"{e(str(x.get('name') or ''))}"
+            + (f"<div class=ge-sub>{e(isin)} · {e(str(x.get('yahoo_ticker') or ''))}</div>" if isin else "")
+        )
+
+        cells = [
+            (f"#{rank}", "ge-num stk"),
+            (_fmt_score(x.get("score"), x.get("subscores")), "ge-num"),
+            (ticker_html, "ge-tk-cell"),
+            (name_html, "ge-name"),
+            (e(str(x.get("region_country") or "–")), ""),
+            (f"<span class=ge-role>{e(role)}</span>", ""),
+            (ter_txt, "ge-num"),
+            (_fmt_aum(x.get("aum_eur_m")), "ge-num"),
+            (e(str(x.get("replication") or "–")), ""),
+            (_fmt_pct(x.get("ytd_2026_pct")), "ge-num"),
+            (_fmt_pct(x.get("cagr_1y_pct")), "ge-num"),
+            (_fmt_pct(x.get("cagr_3y_pct")), "ge-num"),
+            (_fmt_pct(x.get("cagr_5y_pct")), "ge-num"),
+            (_fmt_pct(x.get("cagr_10y_pct")), "ge-num"),
+            (_fmt_pct(x.get("cagr_since_launch_pct")), "ge-num"),
+            (_fmt_dd(x.get("max_dd_pct")), "ge-num"),
+            (_fmt_verdict(x.get("verdict")), ""),
+        ]
+        tds = "".join(
+            f"<td{' class=' + cls if cls else ''}>{val}</td>" for val, cls in cells
+        )
+        row_parts.append(f"<tr data-role='{e(role)}'>{tds}</tr>")
+
+    table_html = (
+        f"<div class=tw><table class='dt ge-tbl' id='{cid}_tbl'>"
+        f"<tr>{thead}</tr>{''.join(row_parts)}</table></div>"
+    )
+
+    # Scoped role-pill filter JS (compatible with lazy tab runScripts & StockDeskTables)
+    filter_js = (
+        "<script>(function(){"
+        f"var bar=document.querySelector('[data-ge-pills=\"{cid}\"]');"
+        f"var tbl=document.getElementById('{cid}_tbl');"
+        f"var cnt=document.querySelector('[data-ge-cnt=\"{cid}\"]');"
+        "if(!bar||!tbl)return;"
+        "var btns=bar.querySelectorAll('.ge-pill');"
+        "function apply(role){"
+        "var rows=tbl.querySelectorAll('tr[data-role]');var shown=0;"
+        "for(var i=0;i<rows.length;i++){"
+        "var ok=(role==='ALL'||rows[i].getAttribute('data-role')===role);"
+        "rows[i].style.display=ok?'':'none';if(ok)shown++;}"
+        "if(cnt)cnt.textContent='Showing '+shown+' of '+rows.length;"
+        "if(window.StockDeskTables&&window.StockDeskTables.syncScrollbars)window.StockDeskTables.syncScrollbars();}"
+        "for(var j=0;j<btns.length;j++){(function(b){b.onclick=function(){"
+        "for(var k=0;k<btns.length;k++)btns[k].classList.remove('active');"
+        "b.classList.add('active');apply(b.getAttribute('data-role'));};})(btns[j]);}"
+        "})();</script>"
+    )
+
+    exclusions = meth.get("exclusions_note") or (
+        "Greece (Amundi MSCI Greece UCITS ETF) is Distributing-only with no Accumulating UCITS equivalent, so it is excluded."
+    )
+    methodology_html = (
+        "<details class=why><summary>Scoring methodology &amp; verdict tiers (0–100 composite)</summary>"
+        "<ul>"
+        "<li><b>Long-term compounding (35%):</b> Linear 0%–20% EUR CAGR → 0–35 pts. Uses 10Y CAGR when available; younger funds are scaled &amp; capped (7–9.9Y ×0.95 cap 33.5; 5Y ×0.92 cap 32.0; 3–4.9Y ×0.80 cap 23.0; &lt;3Y ×0.75 cap 20.0) so bull-market-only launches cannot leapfrog full-cycle funds.</li>"
+        "<li><b>Medium-term momentum (20%):</b> Linear 0%–22% → 0–20 pts from 60% 3Y CAGR + 40% 5Y CAGR (scaled &amp; capped when 5Y/3Y is unavailable).</li>"
+        "<li><b>Risk control (20%):</b> 12 pts from 10Y Max Drawdown (−15% → 12 pts, −55% → 0 pts) + 8 pts from Effective CAGR / |MaxDD| ratio (0.0 → 0 pts, 0.60 → 8 pts). Funds with Yahoo history starting after 2022-01-15 are capped at 7.5 + 5.0 = 12.5 pts.</li>"
+        "<li><b>Cost efficiency (15%):</b> Linear from TER 0.07% (15 pts) to 0.75% (0 pts).</li>"
+        "<li><b>Structure, liquidity &amp; portability (10%):</b> Physical 3.5 pts (Synthetic 1.5) + AUM tier (≥€5B: 3.5, €1B–5B: 3.0, €500M–1B: 2.2, €250M–500M: 1.5, &lt;€250M: 0.8) + Xetra EUR UCITS Accumulating portability 3.0 pts.</li>"
+        "<li><b>Verdict tiers:</b> <i>Avoid / High Fee</i> (TER ≥ 0.45% or Score &lt; 35) · <i>Top Pick</i> (Score ≥ 71.5, or Core ≥ 67.0) · <i>Core Hold</i> (Core ≥ 55.0) · <i>Strong Satellite</i> (Score ≥ 55.0) · <i>Watch / Cyclical</i> (Score 35.0–54.9).</li>"
+        "</ul>"
+        f"<p class=ge-foot>{e(str(exclusions))} Hover any Score badge for its 5-pillar breakdown. Display only — factual comparison, not investment advice.</p>"
+        "</details>"
+    )
+
+    return (
+        f"{CSS}<div class=ge-wrap id='{cid}'>"
+        "<h2>Global ETFs</h2>"
+        f"<div class=ge-banner>{fresh_badge} · <b>{total} EUR-traded Xetra (.DE) UCITS Accumulating ETFs</b> "
+        f"(IBKR-portable, no Finnish annual dividend tax drag). Prices &amp; EUR total returns as of <b>{e(as_of)}</b>; "
+        "click any Ticker for Yahoo Finance or <b>JustETF</b> for factsheet/ISIN. Display only, not investment advice.</div>"
+        f"{cards}{pills_html}{table_html}{methodology_html}{filter_js}"
+        "</div>"
+    )
