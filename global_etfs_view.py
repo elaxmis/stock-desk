@@ -9,7 +9,7 @@ from __future__ import annotations
 import html
 from typing import Any
 
-from global_etfs import ROLES
+from global_etfs import DEBT_TIERS, ROLES
 
 e = html.escape
 
@@ -113,6 +113,263 @@ def _fmt_verdict(verdict: str | None) -> str:
     v = str(verdict or "–")
     cls = _VERDICT_CLASS.get(v, "")
     return f"<span class='ge-bdg {cls}'>{e(v)}</span>"
+
+
+
+_DEBT_VERDICT_CLASS = {
+    "Safest Cash Park": "ge-dv-safe",
+    "Best Euribor Beater": "ge-dv-beat",
+    "Balanced Short Debt": "ge-dv-bal",
+    "Higher Yield / Watch DD": "ge-dv-warn",
+}
+
+
+def _fmt_pct2(val: float | None, signed: bool = True) -> str:
+    if val is None:
+        return "–"
+    v = round(float(val), 2) + 0.0
+    cls = "ge-up" if v > 0 else ("ge-dn" if v < 0 else "")
+    txt = f"{v:+.2f}%" if signed else f"{v:.2f}%"
+    return f"<span class='{cls}'>{txt}</span>" if cls else txt
+
+
+def _fmt_dd2(val: float | None) -> str:
+    if val is None:
+        return "–"
+    v = round(float(val), 2) + 0.0
+    cls = "ge-dn" if v <= -3.0 else ""
+    txt = f"{v:.2f}%"
+    return f"<span class='{cls}'>{txt}</span>" if cls else txt
+
+
+def _fmt_debt_score(score: float | None, subscores: dict[str, Any] | None) -> str:
+    if score is None:
+        return "–"
+    s = float(score)
+    cls = (
+        "ge-sc-hi"
+        if s >= 80.0
+        else "ge-sc-md"
+        if s >= 70.0
+        else "ge-sc-lo"
+        if s >= 50.0
+        else "ge-sc-bad"
+    )
+    sub = subscores or {}
+    tip = (
+        f"Capital Safety {sub.get('safety', '–')}/35 · "
+        f"Yield vs Euribor {sub.get('yield_vs_euribor', '–')}/30 · "
+        f"Credit/Rate {sub.get('credit_rate', '–')}/15 · "
+        f"Cost {sub.get('cost', '–')}/10 · "
+        f"Liquidity/FX {sub.get('liquidity', '–')}/10"
+    )
+    return f"<span class='ge-sc {cls}' title='{e(tip)}'>{s:.1f}</span>"
+
+
+def _fmt_debt_verdict(verdict: str | None) -> str:
+    v = str(verdict or "–")
+    cls = _DEBT_VERDICT_CLASS.get(v, "")
+    return f"<span class='ge-bdg {cls}'>{e(v)}</span>"
+
+
+def _render_debt_parking(debt: dict[str, Any] | None, panel_id: str) -> str:
+    """Render the EUR Idle Cash & Debt Parking (vs. Euribor) section."""
+    etfs = (debt or {}).get("etfs") or []
+    if not etfs:
+        return ""
+
+    bm = (debt or {}).get("benchmarks") or {}
+    meth = (debt or {}).get("methodology") or {}
+    euribor_3m = float(bm.get("euribor_3m_pct") or 2.971)
+    euribor_12m = float(bm.get("euribor_12m_pct") or 3.369)
+    estr = float(bm.get("estr_pct") or 2.697)
+    bm_date = str(bm.get("benchmark_date") or "2026-12-24")
+    estr_date = str(bm.get("estr_date") or "2026-12-23")
+
+    live_count = int((debt or {}).get("live_count") or 0)
+    total = len(etfs)
+    as_of = str(etfs[0].get("last_price_date") or meth.get("data_as_of") or "2026-12-23")
+    if live_count > 0:
+        fresh_badge = f"<span class='tag ok'>✓ Live Yahoo Finance ({live_count}/{total})</span>"
+    else:
+        fresh_badge = f"<span class='tag nt'>Verified baseline ({e(as_of)})</span>"
+
+    sec_id = f"ge_debt_{e(panel_id)}"
+
+    # Summary KPI cards
+    top_debt = etfs[0]
+    cash_parks = [x for x in etfs if x.get("tier") == "Overnight Cash"]
+    top_cash = cash_parks[0] if cash_parks else top_debt
+    beaters_n = sum(1 for x in etfs if x.get("verdict") == "Best Euribor Beater")
+    safe_n = sum(1 for x in etfs if x.get("verdict") == "Safest Cash Park")
+
+    cards = (
+        "<div class=ge-cards>"
+        f"<div class=ge-card><div class=k>#1 Debt Score</div>"
+        f"<div class=v>{e(str(top_debt.get('ticker', '')))} · {float(top_debt.get('score') or 0):.1f}</div>"
+        f"<div class=s>{e(str(top_debt.get('verdict', '')))} · TER {float(top_debt.get('ter_pct') or 0):.2f}%</div></div>"
+        f"<div class=ge-card><div class=k>Safest Cash Park</div>"
+        f"<div class=v>{e(str(top_cash.get('ticker', '')))} · {float(top_cash.get('score') or 0):.1f}</div>"
+        f"<div class=s>3Y DD {float(top_cash.get('max_dd_3y_pct') or 0):.2f}% · {_fmt_aum(top_cash.get('aum_eur_m'))}</div></div>"
+        f"<div class=ge-card><div class=k>3m Euribor Benchmark</div>"
+        f"<div class=v>{euribor_3m:.3f}%</div>"
+        f"<div class=s>12m {euribor_12m:.3f}% · ECB €STR {estr:.3f}%</div></div>"
+        f"<div class=ge-card><div class=k>Debt Universe ({total} ETFs)</div>"
+        f"<div class=v>{safe_n} Cash · {beaters_n} Beaters</div>"
+        f"<div class=s>EUR Xetra Acc · EUR + EUR-Hedged US</div></div>"
+        "</div>"
+    )
+
+    banner = (
+        "<div class=ge-bm-banner>"
+        f"<div class=ge-bm-rates>{fresh_badge}"
+        f"<span class=ge-bm-chip><b>3m Euribor:</b> {euribor_3m:.3f}% ({e(bm_date)})</span>"
+        f"<span class=ge-bm-chip><b>12m Euribor:</b> {euribor_12m:.3f}% ({e(bm_date)})</span>"
+        f"<span class=ge-bm-chip><b>ECB €STR:</b> {estr:.3f}% (ref {e(estr_date)})</span>"
+        "</div>"
+        "<b>Key factual trade-off:</b> Overnight money-market ETFs (<code>XEON</code>, <code>LYOR</code>/CSH2, <code>XG01</code>) "
+        "deliver near-zero drawdown (~−0.1% in positive-rate regimes) but track €STR slightly below 3m Euribor. "
+        "Ultra-short IG &amp; floating-rate ETFs (<code>ERNX</code>, <code>FRNE</code>, <code>PJSR</code>) can match or modestly beat "
+        "Euribor over a full cycle (~+0.1% to +0.5% spread) with small ~0.2%–0.7% recent dips and ~1%–6% credit-stress drawdowns. "
+        "<b>No market-traded debt ETF can guarantee zero downside while beating Euribor.</b> Unhedged USD/EM bond ETFs are excluded "
+        "because ±10%–15% EUR/USD swings violate capital preservation."
+        "</div>"
+    )
+
+    tier_counts = {t: sum(1 for x in etfs if x.get("tier") == t) for t in DEBT_TIERS}
+    pills_html = (
+        f"<div class=ge-pills data-ge-dpills='{sec_id}' role=group aria-label='Filter EUR Debt Parking ETFs by tier'>"
+        f"<button type=button class='ge-pill active' data-tier='ALL'>All ({total})</button>"
+        + "".join(
+            f"<button type=button class='ge-pill' data-tier='{e(t)}'>{e(t)} ({tier_counts.get(t, 0)})</button>"
+            for t in DEBT_TIERS
+            if tier_counts.get(t, 0) > 0
+        )
+        + f"<span class=ge-cnt data-ge-dcnt='{sec_id}'>Showing {total} of {total}</span>"
+        "</div>"
+    )
+
+    headers = [
+        ("Rank", "ge-num stk"),
+        ("Score", "ge-num"),
+        ("Ticker", "ge-tk-cell"),
+        ("Name", "ge-name"),
+        ("Bucket / Risk Tier", ""),
+        ("TER %", "ge-num"),
+        ("AUM", "ge-num"),
+        ("2026 YTD", "ge-num"),
+        ("1Y Return", "ge-num"),
+        ("vs 3m Euribor", "ge-num"),
+        ("3Y CAGR", "ge-num"),
+        ("5Y CAGR", "ge-num"),
+        ("Max DD (10Y/SL)", "ge-num"),
+        ("Max DD (3Y)", "ge-num"),
+        ("Downside Profile", "ge-dp"),
+        ("Verdict", ""),
+    ]
+    thead = "".join(
+        f"<th{' class=' + cls if cls else ''}>{lbl}</th>" for lbl, cls in headers
+    )
+
+    row_parts: list[str] = []
+    for x in etfs:
+        rank = int(x.get("rank") or 0)
+        tier = str(x.get("tier") or "")
+        tk = str(x.get("ticker") or "")
+        y_url = str(x.get("yahoo_url") or f"https://finance.yahoo.com/quote/{tk}.DE")
+        je_url = str(x.get("justetf_url") or f"https://www.justetf.com/en/etf-profile.html?isin={x.get('isin', '')}")
+        ticker_html = (
+            f"<a href='{e(y_url)}' target=_blank rel=noopener><b>{e(tk)}</b></a>"
+            f"<a class=ge-je href='{e(je_url)}' target=_blank rel=noopener title='Open JustETF factsheet'>JustETF</a>"
+        )
+        sub_meta = " · ".join(
+            p for p in (
+                str(x.get("isin") or ""),
+                str(x.get("fx_profile") or ""),
+                str(x.get("duration_bucket") or ""),
+            ) if p
+        )
+        name_html = (
+            f"<div>{e(str(x.get('name') or ''))}</div>"
+            f"<div class=ge-sub>{e(sub_meta)}</div>"
+        )
+        ter_txt = f"{float(x.get('ter_pct')):.2f}%" if x.get("ter_pct") is not None else "–"
+        spread_val = x.get("spread_vs_euribor_3m_pct")
+        if spread_val is None and x.get("cagr_1y_pct") is not None:
+            spread_val = round(float(x["cagr_1y_pct"]) - euribor_3m, 2)
+
+        cells = [
+            (f"#{rank}", "ge-num stk"),
+            (_fmt_debt_score(x.get("score"), x.get("subscores")), "ge-num"),
+            (ticker_html, "ge-tk-cell"),
+            (name_html, "ge-name"),
+            (f"<span class=ge-role>{e(tier)}</span>", ""),
+            (ter_txt, "ge-num"),
+            (_fmt_aum(x.get("aum_eur_m")), "ge-num"),
+            (_fmt_pct2(x.get("ytd_2026_pct")), "ge-num"),
+            (_fmt_pct2(x.get("cagr_1y_pct")), "ge-num"),
+            (_fmt_pct2(spread_val), "ge-num"),
+            (_fmt_pct2(x.get("cagr_3y_pct")), "ge-num"),
+            (_fmt_pct2(x.get("cagr_5y_pct")), "ge-num"),
+            (_fmt_dd2(x.get("max_dd_pct")), "ge-num"),
+            (_fmt_dd2(x.get("max_dd_3y_pct")), "ge-num"),
+            (e(str(x.get("downside_profile") or "–")), "ge-dp"),
+            (_fmt_debt_verdict(x.get("verdict")), ""),
+        ]
+        tds = "".join(
+            f"<td{' class=' + cls if cls else ''}>{val}</td>" for val, cls in cells
+        )
+        row_parts.append(f"<tr data-tier='{e(tier)}'>{tds}</tr>")
+
+    table_html = (
+        f"<div class=tw><table class='dt ge-tbl' id='{sec_id}_tbl'>"
+        f"<tr>{thead}</tr>{''.join(row_parts)}</table></div>"
+    )
+
+    filter_js = (
+        "<script>(function(){"
+        f'var bar=document.querySelector(\'[data-ge-dpills="{sec_id}"]\');'
+        f"var tbl=document.getElementById('{sec_id}_tbl');"
+        f'var cnt=document.querySelector(\'[data-ge-dcnt="{sec_id}"]\');'
+        "if(!bar||!tbl)return;"
+        "var btns=bar.querySelectorAll('.ge-pill');"
+        "function apply(tier){"
+        "var rows=tbl.querySelectorAll('tr[data-tier]');var shown=0;"
+        "for(var i=0;i<rows.length;i++){"
+        "var ok=(tier==='ALL'||rows[i].getAttribute('data-tier')===tier);"
+        "rows[i].style.display=ok?'':'none';if(ok)shown++;}"
+        "if(cnt)cnt.textContent='Showing '+shown+' of '+rows.length;"
+        "if(window.StockDeskTables&&window.StockDeskTables.syncScrollbars)window.StockDeskTables.syncScrollbars();}"
+        "for(var j=0;j<btns.length;j++){(function(b){b.onclick=function(){"
+        "for(var k=0;k<btns.length;k++)btns[k].classList.remove('active');"
+        "b.classList.add('active');apply(b.getAttribute('data-tier'));};})(btns[j]);}"
+        "})();</script>"
+    )
+
+    fx_note = meth.get("unhedged_fx_exclusion_note") or (
+        "Global screen includes EUR-hedged US short-duration bond ETFs (PR1H, CEBU). "
+        "Unhedged USD/EM bond ETFs are excluded because ±10–15% EUR/USD FX swings violate capital preservation."
+    )
+    methodology_html = (
+        "<details class=why><summary>Debt Parking selection framework &amp; 0–100 composite score methodology</summary>"
+        "<ul>"
+        "<li><b>Capital Preservation / Downside Safety (35%):</b> 20 pts from 10Y/Since-Launch Max Drawdown (≤0.5% → 20, 3.5% → 14, 10% → 4, ≥20% → 0; post-Jul-2022 launches scaled ×0.85 cap 17.0) + 15 pts from 3Y positive-rate Max Drawdown (≤0.25% → 15, 1.5% → 9, 4% → 2, ≥6% → 0). Funds that crash cannot rank #1.</li>"
+        "<li><b>Yield / Return vs. 3m Euribor (30%):</b> 15 pts from 1Y EUR return spread vs. 3m Euribor + 15 pts from 3Y CAGR spread vs. 3m Euribor (since-launch ×0.85 cap 12.75 if 3Y n/a). Piecewise linear: −3.0% → 0, −1.0% → 8.5, 0.0% (matches Euribor) → 12.5, ≥+1.0% → 15.0.</li>"
+        "<li><b>Credit Quality &amp; Rate-Risk Control (15%):</b> Up to 8 pts Credit Quality (Sovereign AAA/€STR 8.0, Sovereign AA+ 7.5, Sovereign IG 7.0, Corporate IG 6.0, High Yield 1.5) + up to 7 pts Duration Control (Overnight/Floating ≤0.3Y 7.0, Ultra-Short 0.3–0.7Y 6.0, Short 1–3Y 3.5).</li>"
+        "<li><b>Cost Efficiency / TER (10%):</b> Linear from TER 0.07% (10.0 pts) to 0.45% (0.0 pts), since fees eat a large slice of bond yields.</li>"
+        "<li><b>Liquidity, Structure &amp; Portability (10%):</b> EUR-native physical 4.0 pts (EUR-native swap or EUR-hedged physical 3.5) + AUM tier (≥€5B: 6.0, €1B–5B: 5.0, €250M–1B: 4.0, €100M–250M: 3.0, &lt;€100M: 2.0). All funds are Xetra (.DE) UCITS Accumulating &amp; IBKR-portable.</li>"
+        "<li><b>Verdict tiers:</b> <i>Safest Cash Park</i> (Overnight Cash, Score ≥ 75) · <i>Best Euribor Beater</i> (Score ≥ 75 &amp; 1Y or 3Y ≥ 3m Euribor) · <i>Balanced Short Debt</i> (Score 50–74.9 or below Euribor, MaxDD &lt; 10%) · <i>Higher Yield / Watch DD</i> (HY, MaxDD ≥ 10%, or Score &lt; 50).</li>"
+        "</ul>"
+        f"<p class=ge-foot>{e(str(fx_note))} Hover any Score badge for its 5-pillar breakdown. Display only — factual comparison, not investment advice.</p>"
+        "</details>"
+    )
+
+    return (
+        f"<section class=ge-debt-sec id='{sec_id}'>"
+        "<h3>EUR Idle Cash &amp; Debt Parking (vs. Euribor)</h3>"
+        f"{banner}{cards}{pills_html}{table_html}{methodology_html}{filter_js}"
+        "</section>"
+    )
 
 
 def render(data: dict[str, Any] | None, panel_id: str = "us") -> str:
@@ -285,12 +542,23 @@ def render(data: dict[str, Any] | None, panel_id: str = "us") -> str:
         "</details>"
     )
 
+    debt_data = (data or {}).get("debt_parking") or {}
+    debt_html = _render_debt_parking(debt_data, panel_id=panel_id)
+    jump_html = (
+        f"<a class=ge-jump href='#ge_debt_{e(panel_id)}'>"
+        f"↓ Jump to EUR Idle Cash &amp; Debt Parking ({len(debt_data.get('etfs') or [])} ETFs vs. Euribor)</a>"
+        if debt_html
+        else ""
+    )
+
     return (
         f"{CSS}<div class=ge-wrap id='{cid}'>"
         "<h2>Global ETFs</h2>"
+        f"{jump_html}"
         f"<div class=ge-banner>{fresh_badge} · <b>{total} EUR-traded Xetra (.DE) UCITS Accumulating ETFs</b> "
         f"(IBKR-portable, no Finnish annual dividend tax drag). Prices &amp; EUR total returns as of <b>{e(as_of)}</b>; "
         "click any Ticker for Yahoo Finance or <b>JustETF</b> for factsheet/ISIN. Display only, not investment advice.</div>"
         f"{cards}{pills_html}{table_html}{methodology_html}{filter_js}"
+        f"{debt_html}"
         "</div>"
     )

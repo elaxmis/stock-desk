@@ -43,6 +43,24 @@ VERDICTS = (
 
 _YOUNG_FUND_CUTOFF = "2022-01-15"
 
+DEBT_TIERS = (
+    "Overnight Cash",
+    "Ultra-Short IG",
+    "Global EUR-Hedged",
+    "Short-Duration IG",
+    "Short-Duration HY",
+)
+
+DEBT_VERDICTS = (
+    "Safest Cash Park",
+    "Best Euribor Beater",
+    "Balanced Short Debt",
+    "Higher Yield / Watch DD",
+)
+
+_DEBT_YOUNG_CUTOFF = "2022-07-01"
+
+
 
 def _clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
@@ -199,6 +217,156 @@ def rank_etfs(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return ranked
 
 
+
+
+def _lerp(x: float, x0: float, y0: float, x1: float, y1: float) -> float:
+    if x <= x0:
+        return y0
+    if x >= x1:
+        return y1
+    return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0)
+
+
+def _debt_spread_pts(ret_pct: float, benchmark_pct: float) -> float:
+    """Map realized EUR return spread vs 3m Euribor to 0..15 pts."""
+    s = float(ret_pct) - float(benchmark_pct)
+    if s <= -3.0:
+        return 0.0
+    if s <= -1.0:
+        return _lerp(s, -3.0, 0.0, -1.0, 8.5)
+    if s <= 0.0:
+        return _lerp(s, -1.0, 8.5, 0.0, 12.5)
+    return _lerp(s, 0.0, 12.5, 1.0, 15.0)
+
+
+def classify_debt_verdict(
+    score: float,
+    tier: str,
+    max_dd_pct: float,
+    cagr_1y_pct: float | None,
+    cagr_3y_pct: float | None,
+    euribor_3m_pct: float,
+) -> str:
+    """Assign Debt Parking verdict tier."""
+    if tier == "Short-Duration HY" or abs(float(max_dd_pct)) >= 10.0 or score < 50.0:
+        return "Higher Yield / Watch DD"
+    if tier == "Overnight Cash" and score >= 75.0:
+        return "Safest Cash Park"
+    if score >= 75.0 and (
+        (cagr_3y_pct is not None and float(cagr_3y_pct) >= euribor_3m_pct)
+        or (cagr_1y_pct is not None and float(cagr_1y_pct) >= euribor_3m_pct)
+    ):
+        return "Best Euribor Beater"
+    return "Balanced Short Debt"
+
+
+def score_debt_etf(row: dict[str, Any], euribor_3m_pct: float = 2.971) -> dict[str, Any]:
+    """Compute exact 0-100 composite Debt Parking score, 5 subscores, Euribor spread, and verdict.
+
+    Weights:
+      - Capital preservation / downside safety: 35%
+      - Yield / return vs. 3m Euribor: 30%
+      - Credit quality & rate-risk control: 15%
+      - Cost efficiency (TER): 10%
+      - Liquidity, structure & portability: 10%
+    """
+    dd10 = abs(float(row.get("max_dd_pct") or 0.0))
+    dd3 = abs(float(row.get("max_dd_3y_pct") if row.get("max_dd_3y_pct") is not None else dd10))
+
+    if dd10 <= 0.5:
+        dd10_pts = 20.0
+    elif dd10 <= 3.5:
+        dd10_pts = _lerp(dd10, 0.5, 20.0, 3.5, 14.0)
+    elif dd10 <= 10.0:
+        dd10_pts = _lerp(dd10, 3.5, 14.0, 10.0, 4.0)
+    else:
+        dd10_pts = _lerp(dd10, 10.0, 4.0, 20.0, 0.0)
+
+    y_start = str(row.get("yahoo_start") or row.get("yahoo_history_start") or "")
+    if y_start and y_start > _DEBT_YOUNG_CUTOFF:
+        dd10_pts = min(17.0, dd10_pts * 0.85)
+
+    if dd3 <= 0.25:
+        dd3_pts = 15.0
+    elif dd3 <= 1.5:
+        dd3_pts = _lerp(dd3, 0.25, 15.0, 1.5, 9.0)
+    elif dd3 <= 4.0:
+        dd3_pts = _lerp(dd3, 1.5, 9.0, 4.0, 2.0)
+    else:
+        dd3_pts = _lerp(dd3, 4.0, 2.0, 6.0, 0.0)
+    safety = round(dd10_pts + dd3_pts, 2)
+
+    c1y = row.get("cagr_1y_pct")
+    c3y = row.get("cagr_3y_pct")
+    csl = row.get("cagr_since_launch_pct")
+    y1_pts = _debt_spread_pts(float(c1y), euribor_3m_pct) if c1y is not None else 0.0
+    if c3y is not None:
+        y3_pts = _debt_spread_pts(float(c3y), euribor_3m_pct)
+    elif csl is not None:
+        y3_pts = min(12.75, _debt_spread_pts(float(csl), euribor_3m_pct) * 0.85)
+    else:
+        y3_pts = 0.0
+    yield_vs_euribor = round(y1_pts + y3_pts, 2)
+
+    credit_rate = round(
+        float(row.get("credit_pts") or 0.0) + float(row.get("duration_pts") or 0.0), 2
+    )
+    ter = float(row.get("ter_pct") or 0.0)
+    cost = round(_lerp(ter, 0.07, 10.0, 0.45, 0.0), 2)
+
+    aum = float(row.get("aum_eur_m") or 0.0)
+    aum_pts = (
+        6.0 if aum >= 5000 else 5.0 if aum >= 1000 else 4.0 if aum >= 250 else 3.0 if aum >= 100 else 2.0
+    )
+    liquidity = round(float(row.get("structure_pts") or 3.5) + aum_pts, 2)
+
+    score = round(safety + yield_vs_euribor + credit_rate + cost + liquidity, 1)
+    verdict = classify_debt_verdict(
+        score=score,
+        tier=str(row.get("tier") or ""),
+        max_dd_pct=-dd10,
+        cagr_1y_pct=float(c1y) if c1y is not None else None,
+        cagr_3y_pct=float(c3y) if c3y is not None else None,
+        euribor_3m_pct=euribor_3m_pct,
+    )
+    spread = round(float(c1y) - float(euribor_3m_pct), 2) if c1y is not None else None
+
+    out = dict(row)
+    out["score"] = score
+    out["subscores"] = {
+        "safety": safety,
+        "yield_vs_euribor": yield_vs_euribor,
+        "credit_rate": credit_rate,
+        "cost": cost,
+        "liquidity": liquidity,
+    }
+    out["spread_vs_euribor_3m_pct"] = spread
+    out["verdict"] = verdict
+    return out
+
+
+def rank_debt_etfs(
+    rows: list[dict[str, Any]], euribor_3m_pct: float = 2.971
+) -> list[dict[str, Any]]:
+    """Score (if needed) and sort Debt Parking ETFs by score descending and assign 1..N rank."""
+    scored = [score_debt_etf(r, euribor_3m_pct=euribor_3m_pct) for r in rows]
+    ordered = sorted(
+        scored,
+        key=lambda r: (
+            -float(r.get("score") or 0.0),
+            abs(float(r.get("max_dd_3y_pct") if r.get("max_dd_3y_pct") is not None else r.get("max_dd_pct") or 0.0)),
+            float(r.get("ter_pct") or 99.0),
+            str(r.get("ticker") or ""),
+        ),
+    )
+    ranked: list[dict[str, Any]] = []
+    for idx, r in enumerate(ordered, start=1):
+        item = dict(r)
+        item["rank"] = idx
+        ranked.append(item)
+    return ranked
+
+
 def _price_on_or_before(
     dates: list[dt.date], closes: list[float], target: dt.date, max_gap_days: int = 15
 ) -> tuple[dt.date, float] | None:
@@ -279,6 +447,20 @@ def compute_metrics_from_series(
             if dd < max_dd:
                 max_dd = dd
 
+    # 3Y max drawdown (positive-rate era check for debt/cash ETFs)
+    dd3_cutoff = _subtract_years(last_date, 3)
+    peak3 = 0.0
+    max_dd_3y = 0.0
+    for d, c in clean:
+        if d < dd3_cutoff:
+            continue
+        if c > peak3:
+            peak3 = c
+        if peak3 > 0:
+            dd3 = (c / peak3 - 1.0) * 100.0
+            if dd3 < max_dd_3y:
+                max_dd_3y = dd3
+
     return {
         "yahoo_history_start": first_date.isoformat(),
         "last_price_date": last_date.isoformat(),
@@ -290,6 +472,7 @@ def compute_metrics_from_series(
         "cagr_10y_pct": _cagr(10),
         "cagr_since_launch_pct": cagr_sl,
         "max_dd_pct": max_dd,
+        "max_dd_3y_pct": max_dd_3y,
     }
 
 
@@ -372,6 +555,13 @@ def load_data(root: str = ROOT) -> dict[str, Any]:
             try:
                 data = json.load(open(p, encoding="utf-8"))
                 if data.get("etfs"):
+                    if not data.get("debt_parking") and p == cache and os.path.exists(baseline):
+                        try:
+                            base_data = json.load(open(baseline, encoding="utf-8"))
+                            if base_data.get("debt_parking"):
+                                data["debt_parking"] = base_data["debt_parking"]
+                        except (OSError, ValueError, json.JSONDecodeError):
+                            pass
                     return data
             except (OSError, ValueError, json.JSONDecodeError):
                 continue
@@ -426,6 +616,70 @@ def refresh(
     else:
         final_rows = sorted(updated_rows, key=lambda r: int(r.get("rank") or 999))
 
+
+    # Refresh EUR Debt & Cash Parking ETFs (vs. Euribor) with graceful baseline fallback
+    debt_base = base.get("debt_parking") or {}
+    debt_etfs_base = debt_base.get("etfs") or []
+    benchmarks = debt_base.get("benchmarks") or {}
+    euribor_3m = float(benchmarks.get("euribor_3m_pct") or 2.971)
+    debt_live_count = 0
+    debt_fallback_count = 0
+    debt_updated: list[dict[str, Any]] = []
+
+    for orig in debt_etfs_base:
+        row = copy.deepcopy(orig)
+        series = None
+        if not offline:
+            try:
+                series = fetch_fn(str(row.get("yahoo_ticker") or ""))
+            except Exception:
+                series = None
+
+        if series is not None and len(series[0]) >= 20:
+            try:
+                metrics = compute_metrics_from_series(series[0], series[1])
+                merged = dict(row, **metrics)
+                for k in (
+                    "ytd_2026_pct",
+                    "cagr_1y_pct",
+                    "cagr_3y_pct",
+                    "cagr_5y_pct",
+                    "cagr_since_launch_pct",
+                    "max_dd_pct",
+                    "max_dd_3y_pct",
+                ):
+                    if merged.get(k) is not None:
+                        merged[k] = round(float(merged[k]), 2)
+                scored = score_debt_etf(merged, euribor_3m_pct=euribor_3m)
+                scored["data_source"] = "live"
+                debt_updated.append(scored)
+                debt_live_count += 1
+                continue
+            except Exception:
+                pass
+
+        row["data_source"] = "baseline"
+        debt_updated.append(row)
+        debt_fallback_count += 1
+
+    if debt_live_count > 0:
+        final_debt = rank_debt_etfs(debt_updated, euribor_3m_pct=euribor_3m)
+    else:
+        final_debt = sorted(debt_updated, key=lambda r: int(r.get("rank") or 999))
+
+    debt_section = (
+        {
+            "benchmarks": benchmarks,
+            "methodology": debt_base.get("methodology") or {},
+            "live_count": debt_live_count,
+            "fallback_count": debt_fallback_count,
+            "etf_count": len(final_debt),
+            "etfs": final_debt,
+        }
+        if debt_etfs_base
+        else {}
+    )
+
     now_iso = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     result = {
         "generated_at": base.get("generated_at"),
@@ -436,6 +690,7 @@ def refresh(
         "methodology": base.get("methodology") or {},
         "etf_count": len(final_rows),
         "etfs": final_rows,
+        "debt_parking": debt_section,
     }
 
     if out_path:
