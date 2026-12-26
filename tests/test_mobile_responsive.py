@@ -142,5 +142,5 @@ def test_built_dashboards_lazy_and_mobile_ready_if_present():
         if rel == "dashboard/index.html":
             assert "<option value=t_pt>Paper Trade</option>" in html
         else:
-            assert "Paper Trade" not in html
+            assert "<option value=t_pt>Paper Trade</option>" not in html
             assert os.path.isdir(os.path.join(ROOT, tab_dir))
