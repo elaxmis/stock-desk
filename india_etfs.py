@@ -78,6 +78,27 @@ NPS_VERDICTS = (
     "Watch",
     "Merged (Historical)",
 )
+MFAPI_URL = "https://api.mfapi.in/mf/{scheme_code}"
+
+MF_CATEGORIES = (
+    "Flexi Cap",
+    "Large & Index",
+    "Large & Mid",
+    "Mid Cap",
+    "Small Cap",
+    "ELSS",
+    "Hybrid",
+    "Arbitrage & Debt",
+)
+
+MF_VERDICTS = (
+    "Top Pick",
+    "Core Hold",
+    "Strong Satellite",
+    "Watch / High Vol",
+    "Avoid / High Fee",
+)
+
 
 _PFM_ALIASES = {
     "icici prudential pension fund": "ICICI Prudential",
@@ -818,6 +839,220 @@ def fetch_live_nps_returns(timeout: int = 12) -> dict[str, Any] | None:
     return parsed if parsed.get("funds") else None
 
 
+
+# ── Universe 4: Best Indian Mutual Funds (Direct Plan – Growth) ─────────────
+
+def classify_mf_verdict(
+    score: float,
+    ter_pct: float,
+    max_dd_5y_pct: float | None,
+    category: str,
+) -> str:
+    """Assign verdict tier for a Direct Plan – Growth Indian Mutual Fund."""
+    if score < 40.0 or (ter_pct >= 1.35 and score < 55.0):
+        return "Avoid / High Fee"
+    if score >= 76.0:
+        return "Top Pick"
+    if score >= 66.0:
+        return "Core Hold"
+    dd_abs = abs(float(max_dd_5y_pct)) if max_dd_5y_pct is not None else 18.0
+    if category != "Arbitrage & Debt" and dd_abs >= 24.0 and score < 66.0:
+        return "Watch / High Vol"
+    if score >= 54.0:
+        return "Strong Satellite"
+    return "Watch / High Vol"
+
+
+def score_india_mf(row: dict[str, Any]) -> dict[str, Any]:
+    """Compute deterministic 0–100 composite score for a Direct Plan – Growth Indian Mutual Fund.
+
+    Weights (total 100 pts):
+      - 35 pts Long-Term Compounding (5Y / 10Y INR CAGR, category-band scaled)
+      - 20 pts Medium-Term & Recent Execution (3Y & 1Y INR CAGR)
+      - 20 pts Downside Control (5Y Max Drawdown, scaled fairly across Equity / Hybrid / Arbitrage & Debt)
+      - 15 pts Cost Efficiency (Direct Plan TER — lower is better)
+      - 10 pts Scale & Track Record (AUM ₹ Cr + multi-year history)
+    """
+    cat = str(row.get("category") or "Flexi Cap")
+    r1 = row.get("ret_1y_pct")
+    r3 = row.get("ret_3y_pct")
+    r5 = row.get("ret_5y_pct")
+    r10 = row.get("ret_10y_pct")
+    sl = row.get("since_launch_cagr_pct")
+    dd5 = row.get("max_dd_5y_pct")
+    ter = float(row.get("ter_pct") or 0.75)
+    aum = float(row.get("aum_inr_cr") or 0.0)
+
+    # Long-term compounding basis
+    if r5 is not None and r10 is not None:
+        lt_cagr = 0.55 * float(r5) + 0.45 * float(r10)
+    elif r5 is not None:
+        lt_cagr = 0.75 * float(r5) + 0.25 * float(sl if sl is not None else r5)
+    elif sl is not None:
+        lt_cagr = float(sl)
+    elif r3 is not None:
+        lt_cagr = float(r3)
+    else:
+        lt_cagr = 0.0
+
+    r3_val = float(r3) if r3 is not None else lt_cagr
+    r1_val = float(r1) if r1 is not None else r3_val
+    dd_abs = abs(float(dd5)) if dd5 is not None else (1.5 if cat == "Arbitrage & Debt" else 18.0)
+
+    if cat == "Arbitrage & Debt":
+        comp_pts = _lerp(lt_cagr, 4.0, 5.0, 8.0, 35.0)
+        exec_pts = _lerp(r3_val, 4.5, 1.0, 8.0, 13.0) + _lerp(r1_val, 3.0, 0.5, 7.5, 7.0)
+        risk_pts = _lerp(dd_abs, 4.0, 2.0, 0.2, 20.0)
+    elif cat == "Hybrid":
+        comp_pts = _lerp(lt_cagr, 7.0, 5.0, 17.0, 35.0)
+        exec_pts = _lerp(r3_val, 5.0, 1.0, 14.0, 13.0) + _lerp(r1_val, -2.0, 0.5, 10.0, 7.0)
+        risk_pts = _lerp(dd_abs, 22.0, 2.0, 5.0, 20.0)
+    else:
+        comp_pts = _lerp(lt_cagr, 8.0, 5.0, 22.0, 35.0)
+        exec_pts = _lerp(r3_val, 5.0, 1.0, 18.0, 13.0) + _lerp(r1_val, -5.0, 0.5, 14.0, 7.0)
+        risk_pts = _lerp(dd_abs, 35.0, 2.0, 10.0, 20.0)
+
+    cost_pts = _lerp(ter, 1.40, 1.0, 0.15, 15.0)
+    aum_pts = _lerp(min(aum, 80000.0), 1000.0, 1.0, 60000.0, 6.0)
+    hist_pts = 4.0 if r10 is not None else (3.0 if r5 is not None else 1.5)
+    scale_pts = aum_pts + hist_pts
+
+    total = round(_clamp(comp_pts + exec_pts + risk_pts + cost_pts + scale_pts, 0.0, 100.0), 1)
+    verdict = classify_mf_verdict(total, ter, dd5, cat)
+
+    out = dict(row)
+    out["score"] = total
+    out["verdict"] = verdict
+    out["subscores"] = {
+        "compounding": round(comp_pts, 1),
+        "execution": round(exec_pts, 1),
+        "downside": round(risk_pts, 1),
+        "cost": round(cost_pts, 1),
+        "scale": round(scale_pts, 1),
+    }
+    return out
+
+
+def rank_india_mfs(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Score and rank Indian Direct Plan – Growth Mutual Funds overall and within each SEBI category."""
+    scored = [score_india_mf(r) for r in rows]
+    scored.sort(
+        key=lambda r: (
+            -float(r.get("score") or 0.0),
+            float(r.get("ter_pct") or 99.0),
+            -float(r.get("aum_inr_cr") or 0.0),
+            int(r.get("scheme_code") or 0),
+        )
+    )
+    cat_counts: dict[str, int] = {}
+    for idx, r in enumerate(scored, start=1):
+        r["rank"] = idx
+        c = str(r.get("category") or "")
+        cat_counts[c] = cat_counts.get(c, 0) + 1
+        r["cat_rank"] = cat_counts[c]
+    return scored
+
+
+def parse_amfi_mf_json(payload: dict[str, Any]) -> list[tuple[dt.date, float]] | None:
+    """Parse api.mfapi.in JSON payload into sorted (date, nav) daily points."""
+    raw_rows = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(raw_rows, list) or len(raw_rows) < 2:
+        return None
+    pts: list[tuple[dt.date, float]] = []
+    seen: set[dt.date] = set()
+    for item in raw_rows:
+        if not isinstance(item, dict):
+            continue
+        d_raw = str(item.get("date") or "").strip()
+        n_raw = item.get("nav")
+        if not d_raw or n_raw is None:
+            continue
+        try:
+            nav = float(n_raw)
+            day = dt.datetime.strptime(d_raw, "%d-%m-%Y").date()
+        except (TypeError, ValueError):
+            continue
+        if nav <= 0 or day in seen:
+            continue
+        seen.add(day)
+        pts.append((day, nav))
+    pts.sort(key=lambda x: x[0])
+    return pts if len(pts) >= 2 else None
+
+
+def fetch_amfi_mf_series(
+    scheme_code: int | str,
+    timeout: int = 10,
+) -> list[tuple[dt.date, float]] | None:
+    """Fetch live daily official AMFI NAV history from api.mfapi.in."""
+    url = MFAPI_URL.format(scheme_code=int(scheme_code))
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; StockDesk/1.0)",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        return None
+    return parse_amfi_mf_json(payload)
+
+
+def compute_mf_metrics_from_series(
+    pts: list[tuple[dt.date, float]],
+) -> dict[str, Any] | None:
+    """Compute latest NAV, 1Y/3Y/5Y/10Y/Since-Launch INR CAGR, and 5Y Max DD from AMFI NAV series."""
+    if not pts or len(pts) < 2:
+        return None
+    last_day, last_nav = pts[-1]
+    first_day, first_nav = pts[0]
+    if last_nav <= 0 or first_nav <= 0:
+        return None
+
+    def _cagr(years: int) -> float | None:
+        ref = _price_on_or_before(pts, _subtract_years(last_day, years))
+        if not ref or ref[1] <= 0:
+            return None
+        span = (last_day - ref[0]).days / 365.25
+        if span < years * 0.85:
+            return None
+        return round(((last_nav / ref[1]) ** (1.0 / span) - 1.0) * 100.0, 2)
+
+    total_span = (last_day - first_day).days / 365.25
+    since_launch = (
+        round(((last_nav / first_nav) ** (1.0 / total_span) - 1.0) * 100.0, 2)
+        if total_span >= 0.5
+        else None
+    )
+
+    cutoff_5y = _subtract_years(last_day, 5)
+    window = [p for d, p in pts if d >= cutoff_5y]
+    if len(window) < 2:
+        window = [p for _, p in pts]
+    peak = window[0]
+    max_dd = 0.0
+    for p in window:
+        if p > peak:
+            peak = p
+        if peak > 0:
+            dd = (p - peak) / peak
+            if dd < max_dd:
+                max_dd = dd
+
+    return {
+        "nav_inr": round(last_nav, 4),
+        "nav_date": last_day.isoformat(),
+        "ret_1y_pct": _cagr(1),
+        "ret_3y_pct": _cagr(3),
+        "ret_5y_pct": _cagr(5),
+        "ret_10y_pct": _cagr(10),
+        "since_launch_cagr_pct": since_launch,
+        "max_dd_5y_pct": round(max_dd * 100.0, 2),
+    }
+
 # ── Load & Refresh Pipeline ─────────────────────────────────────────────────
 
 def load_baseline(path: str = BASELINE_PATH) -> dict[str, Any]:
@@ -840,6 +1075,10 @@ def _apply_scoring(data: dict[str, Any]) -> dict[str, Any]:
     nps_bm = nps.get("benchmarks") or {}
     nps["funds"] = rank_nps_funds(list(nps.get("funds") or []), benchmarks=nps_bm)
     out["nps"] = nps
+
+    mfs = dict(data.get("mutual_funds") or {})
+    mfs["funds"] = rank_india_mfs(list(mfs.get("funds") or []))
+    out["mutual_funds"] = mfs
     return out
 
 
@@ -849,9 +1088,14 @@ def load_data(root: str = ROOT) -> dict[str, Any]:
     baseline = os.path.join(root, "config", "india_etfs.json")
     path = cache if os.path.exists(cache) else baseline
     if not os.path.exists(path):
-        return {"etfs": [], "debt_parking": {"etfs": []}, "nps": {"funds": []}}
+        return {"etfs": [], "debt_parking": {"etfs": []}, "nps": {"funds": []}, "mutual_funds": {"funds": []}}
     with open(path, "r", encoding="utf-8") as fh:
         raw = json.load(fh)
+    if path == cache and not ((raw.get("mutual_funds") or {}).get("funds")) and os.path.exists(baseline):
+        with open(baseline, "r", encoding="utf-8") as bfh:
+            base = json.load(bfh)
+        if base.get("mutual_funds"):
+            raw["mutual_funds"] = base["mutual_funds"]
     return _apply_scoring(raw)
 
 
@@ -862,6 +1106,11 @@ def refresh(
     timeout: int = 12,
 ) -> dict[str, Any]:
     """Refresh NSE Equity & Debt ETFs from Yahoo Finance + NPS Tier I returns, then write data/india_etfs.json."""
+    if not offline and (
+        os.environ.get("STOCK_DESK_OFFLINE") == "1"
+        or os.environ.get("INDIA_ETFS_OFFLINE") == "1"
+    ):
+        offline = True
     baseline = load_baseline(os.path.join(root, "config", "india_etfs.json"))
 
     live_eq = 0
@@ -926,11 +1175,37 @@ def refresh(
     nps["funds"] = nps_rows
     nps["live_count"] = live_nps
 
+    mfs = dict(baseline.get("mutual_funds") or {})
+    live_mf = 0
+    mf_rows: list[dict[str, Any]] = []
+    latest_mf_date: str | None = None
+    for row in mfs.get("funds") or []:
+        r = dict(row)
+        if not offline:
+            series = fetch_amfi_mf_series(r["scheme_code"], timeout=min(timeout, 10))
+            if series:
+                metrics = compute_mf_metrics_from_series(series)
+                if metrics:
+                    for k, v in metrics.items():
+                        if v is not None:
+                            r[k] = v
+                    r["source"] = "live"
+                    live_mf += 1
+                    nd = str(metrics.get("nav_date") or "")
+                    if nd and (latest_mf_date is None or nd > latest_mf_date):
+                        latest_mf_date = nd
+        mf_rows.append(r)
+    mfs["funds"] = mf_rows
+    mfs["live_count"] = live_mf
+    if latest_mf_date:
+        mfs["as_of"] = latest_mf_date
+
     payload = dict(baseline)
     payload["etfs"] = eq_rows
     payload["live_count"] = live_eq
     payload["debt_parking"] = debt
     payload["nps"] = nps
+    payload["mutual_funds"] = mfs
     payload["refreshed_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     payload = _apply_scoring(payload)
 
@@ -946,5 +1221,6 @@ if __name__ == "__main__":
     print(
         f"india_etfs: {res.get('live_count', 0)}/{len(res.get('etfs') or [])} equity live, "
         f"{(res.get('debt_parking') or {}).get('live_count', 0)}/{len((res.get('debt_parking') or {}).get('etfs') or [])} debt live, "
-        f"{(res.get('nps') or {}).get('live_count', 0)}/{len((res.get('nps') or {}).get('funds') or [])} NPS live"
+        f"{(res.get('nps') or {}).get('live_count', 0)}/{len((res.get('nps') or {}).get('funds') or [])} NPS live, "
+        f"{(res.get('mutual_funds') or {}).get('live_count', 0)}/{len((res.get('mutual_funds') or {}).get('funds') or [])} MFs live"
     )
