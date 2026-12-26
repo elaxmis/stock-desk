@@ -196,3 +196,86 @@ def test_dashboard_and_pipeline_wiring():
 
     run_all_src = open(os.path.join(ROOT, "run_all.sh"), encoding="utf-8").read()
     assert "$PY global_etfs.py || true" in run_all_src
+
+
+def test_debt_parking_baseline_structure_and_benchmarks():
+    base = _load_baseline()
+    dp = base.get("debt_parking") or {}
+    bm = dp.get("benchmarks") or {}
+    assert bm["euribor_3m_pct"] == 2.971
+    assert bm["euribor_12m_pct"] == 3.369
+    assert bm["estr_pct"] == 2.697
+    etfs = dp.get("etfs") or []
+    assert dp["etf_count"] == len(etfs) == 10
+    assert [x["rank"] for x in etfs] == list(range(1, 11))
+    assert all(x["yahoo_ticker"].endswith(".DE") for x in etfs)
+    assert all(x["yahoo_url"].startswith("https://finance.yahoo.com/quote/") for x in etfs)
+    assert all(x["justetf_url"].startswith("https://www.justetf.com/en/etf-profile.html?isin=") for x in etfs)
+    # Must include at least 2 EUR-hedged global/US short-duration bond ETFs
+    hedged = [x for x in etfs if x.get("fx_profile") == "EUR-Hedged"]
+    assert len(hedged) >= 2
+    assert {x["ticker"] for x in hedged} >= {"PR1H", "CEBU"}
+
+
+def test_debt_scoring_formula_matches_baseline_and_spread():
+    base = _load_baseline()
+    dp = base["debt_parking"]
+    euribor_3m = float(dp["benchmarks"]["euribor_3m_pct"])
+    for row in dp["etfs"]:
+        scored = GE.score_debt_etf(row, euribor_3m_pct=euribor_3m)
+        assert abs(scored["score"] - float(row["score"])) <= 0.11, (row["ticker"], scored["score"], row["score"])
+        assert scored["verdict"] == row["verdict"], (row["ticker"], scored["verdict"], row["verdict"])
+        expected_spread = round(float(row["cagr_1y_pct"]) - euribor_3m, 2)
+        assert scored["spread_vs_euribor_3m_pct"] == expected_spread
+        # Subscores sum to composite score
+        sub = scored["subscores"]
+        assert abs(sum(sub.values()) - scored["score"]) <= 0.11
+    # High-yield crash fund must not rank in top 5
+    euha = next(x for x in dp["etfs"] if x["ticker"] == "EUHA")
+    assert euha["rank"] == 10
+    assert euha["verdict"] == "Higher Yield / Watch DD"
+
+
+def test_debt_refresh_offline_and_live_fallback(tmp_path):
+    out_file = str(tmp_path / "global_etfs.json")
+    # Offline preserves baseline debt_parking cleanly
+    res = GE.refresh(baseline_path=BASELINE_PATH, out_path=out_file, offline=True)
+    dp = res["debt_parking"]
+    assert dp["etf_count"] == 10
+    assert dp["live_count"] == 0
+    assert dp["fallback_count"] == 10
+    assert all(x["data_source"] == "baseline" for x in dp["etfs"])
+
+    # Mock live fetcher for one debt ticker (XEON.DE) -> live=1, fallback=9
+    today = dt.date(2026, 12, 23)
+    dates = [today - dt.timedelta(days=i) for i in range(1500, -1, -1)]
+    # Smooth +3.1%/yr series with zero drawdown
+    closes = [100.0 * (1.031 ** (i / 365.25)) for i in range(len(dates))]
+
+    def _fake_fetch(tk: str):
+        return (dates, closes) if tk == "XEON.DE" else None
+
+    res2 = GE.refresh(baseline_path=BASELINE_PATH, out_path=out_file, offline=False, fetcher=_fake_fetch)
+    dp2 = res2["debt_parking"]
+    assert dp2["live_count"] == 1
+    assert dp2["fallback_count"] == 9
+    xeon = next(x for x in dp2["etfs"] if x["ticker"] == "XEON")
+    assert xeon["data_source"] == "live"
+    assert xeon["spread_vs_euribor_3m_pct"] > 0.0
+    assert xeon["max_dd_3y_pct"] == 0.0
+
+
+def test_debt_parking_html_rendering_and_leak_safety():
+    base = _load_baseline()
+    html_out = GEV.render(base, panel_id="us")
+    assert "EUR Idle Cash &amp; Debt Parking (vs. Euribor)" in html_out
+    assert "Jump to EUR Idle Cash &amp; Debt Parking" in html_out
+    assert "2.971%" in html_out  # 3m Euribor
+    assert "3.369%" in html_out  # 12m Euribor
+    assert "2.697%" in html_out  # ECB ESTR
+    assert "Debt Parking selection framework" in html_out
+    for tk in ("ERNX", "LYOR", "XG01", "XEON", "PR1H", "FRNE", "PJSR", "LYQ2", "CEBU", "EUHA"):
+        assert f">{tk}<" in html_out
+    # Leak safety: never expose private/guest/portfolio secrets
+    for bad in ("CLOUDFLARE_API_TOKEN", "DASHBOARD_PASSWORD", "GH_DISPATCH_TOKEN", "GUEST_PASSWORD"):
+        assert bad not in html_out
