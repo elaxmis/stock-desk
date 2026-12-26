@@ -14,6 +14,7 @@ from india_etfs import (
     DEBT_TIERS,
     EQUITY_ROLES,
     NPS_CATEGORIES,
+    MF_CATEGORIES,
     NPS_CATEGORY_LABELS,
 )
 
@@ -92,6 +93,14 @@ _NPS_VERDICT_CLS = {
     "Solid": "ie-v-sat",
     "Watch": "ie-v-watch",
     "Merged (Historical)": "ie-v-closed",
+}
+
+_MF_VERDICT_CLS = {
+    "Top Pick": "ie-v-top",
+    "Core Hold": "ie-v-core",
+    "Strong Satellite": "ie-v-sat",
+    "Watch / High Vol": "ie-v-watch",
+    "Avoid / High Fee": "ie-v-avoid",
 }
 
 
@@ -340,6 +349,110 @@ def _render_nps_section(nps: dict[str, Any] | None, panel_id: str) -> str:
     )
 
 
+def _render_mf_section(mfs: dict[str, Any] | None, panel_id: str) -> str:
+    funds = (mfs or {}).get("funds") or []
+    if not funds:
+        return ""
+
+    live_n = int((mfs or {}).get("live_count") or 0)
+    total = len(funds)
+    as_of = str((mfs or {}).get("as_of") or (funds[0].get("nav_date") if funds else "2026-12-24") or "2026-12-24")
+    src_note = str((mfs or {}).get("source_note") or "Live official AMFI daily NAVs (api.mfapi.in)")
+
+    badge = (
+        f"<span class='tag ok'>✓ Live AMFI ({live_n}/{total})</span>"
+        if live_n > 0
+        else f"<span class='tag nt'>Verified baseline ({e(as_of)})</span>"
+    )
+
+    # Top #1 Direct Growth fund in each SEBI category
+    top_cards = []
+    for cat in MF_CATEGORIES:
+        cat_rows = [f for f in funds if f.get("category") == cat]
+        if not cat_rows:
+            continue
+        top = cat_rows[0]
+        r5 = top.get("ret_5y_pct")
+        r5_str = f"5Y {r5:+.1f}%" if r5 is not None else f"3Y {float(top.get('ret_3y_pct') or 0):+.1f}%"
+        top_cards.append(
+            f"<div class=ie-card><div class=k>#1 {e(cat)}</div>"
+            f"<div class=v>{e(str(top.get('short_name') or top.get('scheme_name') or ''))} · {float(top.get('score') or 0):.1f}</div>"
+            f"<div class=s>{e(r5_str)} · TER {float(top.get('ter_pct') or 0):.2f}% · AMFI {e(str(top.get('scheme_code') or ''))}</div></div>"
+        )
+    cards = f"<div class=ie-cards>{''.join(top_cards)}</div>"
+
+    cid = f"ie_mf_{e(panel_id)}"
+    pills_btns = [f"<button type=button class='ie-pill active' data-filter='ALL'>All ({total})</button>"]
+    for cat in MF_CATEGORIES:
+        n_c = sum(1 for f in funds if f.get("category") == cat)
+        if n_c:
+            pills_btns.append(f"<button type=button class='ie-pill' data-filter='{e(cat)}'>{e(cat)} ({n_c})</button>")
+    pills = (
+        f"<div class=ie-pills data-ie-pills='{cid}'>"
+        + "".join(pills_btns)
+        + f"<input class=ie-search type=search placeholder='Filter MF name, AMC, AMFI code…' data-ie-search='{cid}'>"
+        + f"<span class=ie-cnt data-ie-cnt='{cid}'>Showing {total} of {total}</span>"
+        + "</div>"
+    )
+
+    rows_html = []
+    for f in funds:
+        code = str(f.get("scheme_code") or "")
+        short_name = str(f.get("short_name") or f.get("scheme_name") or "")
+        full_name = str(f.get("scheme_name") or "")
+        amc = str(f.get("fund_house") or "")
+        cat = str(f.get("category") or "")
+        note = str(f.get("note") or "")
+        nav = float(f.get("nav_inr") or 0.0)
+        ter = float(f.get("ter_pct") or 0.0)
+        aum = float(f.get("aum_inr_cr") or 0.0)
+        r10 = f.get("ret_10y_pct")
+        sl = f.get("since_launch_cagr_pct")
+        lt_html = _fmt_pct(r10) if r10 is not None else (f"{_fmt_pct(sl)} <span class=ie-sub>SL</span>" if sl is not None else "<span style='color:#888'>–</span>")
+
+        rows_html.append(
+            f"<tr data-role='{e(cat)}'>"
+            f"<td class=ie-num><b>#{int(f.get('rank') or 0)}</b></td>"
+            f"<td class=ie-num>#{int(f.get('cat_rank') or 0)}</td>"
+            f"<td class=ie-name><b>{e(short_name)}</b> <span class=ie-sub>AMFI {e(code)} · {e(amc)}</span>"
+            f"<div class=ie-sub>{e(full_name)}</div>"
+            f"<div class=ie-sub>{e(note)}</div></td>"
+            f"<td><span class=ie-role>{e(cat)}</span></td>"
+            f"<td class=ie-num>₹{nav:,.2f}</td>"
+            f"<td class=ie-num>{ter:.2f}%</td>"
+            f"<td class=ie-num>{_fmt_aum_cr(aum)}</td>"
+            f"<td class=ie-num>{_fmt_pct(f.get('ret_1y_pct'))}</td>"
+            f"<td class=ie-num>{_fmt_pct(f.get('ret_3y_pct'))}</td>"
+            f"<td class=ie-num>{_fmt_pct(f.get('ret_5y_pct'))}</td>"
+            f"<td class=ie-num>{lt_html}</td>"
+            f"<td class=ie-num>{_fmt_dd(f.get('max_dd_5y_pct'))}</td>"
+            f"<td class=ie-num>{_fmt_score(f.get('score'), f.get('subscores'))}</td>"
+            f"<td>{_fmt_verdict(f.get('verdict'), _MF_VERDICT_CLS)}</td>"
+            "</tr>"
+        )
+
+    return (
+        "<div class=ie-sec>"
+        f"<h3>4. Best Indian Mutual Funds (Direct Plan – Growth) {badge}</h3>"
+        f"<div class=ie-banner><b>Direct Plan – Growth only · Official AMFI daily NAVs (as of {e(as_of)})</b>. "
+        "<b>Direct vs Regular:</b> Direct plans save ~0.50%–1.00%/yr in distributor commissions over Regular plans, compounding significantly over 10+ years. "
+        "<b>Taxation note:</b> Equity &amp; Arbitrage funds (&ge;65% domestic equity) qualify for equity capital-gains rates (12.5% LTCG &gt;1Y above ₹1.25L exemption; 20% STCG), whereas pure Debt funds (Corporate Bond) are taxed at slab rates post-Apr 2023. Display-only educational ranking — no orders or advice.</div>"
+        f"{cards}{pills}"
+        f"<div class=ie-tbl-wrap><table data-ie-tbl='{cid}'>"
+        "<thead><tr>"
+        "<th>Rank</th><th>Cat #</th><th>Fund &amp; AMFI Code / Note</th><th>Category</th>"
+        "<th>NAV ₹</th><th>Direct TER</th><th>AUM</th><th>1Y</th><th>3Y</th><th>5Y</th>"
+        "<th>10Y / SL</th><th>5Y Max DD</th><th>Score</th><th>Verdict</th>"
+        "</tr></thead>"
+        f"<tbody>{''.join(rows_html)}</tbody></table></div>"
+        "<div class=ie-foot><b>Mutual Fund Scoring (0–100):</b> 35% Long-Term Compounding (5Y/10Y INR CAGR, category-band scaled) · "
+        "20% Medium-Term &amp; Recent Execution (3Y &amp; 1Y CAGR) · 20% Downside Control (5Y Max Drawdown) · "
+        "15% Cost Efficiency (Direct Plan TER) · 10% Scale &amp; Track Record (AUM + history). "
+        f"Source: {e(src_note)}.</div>"
+        "</div>"
+    )
+
+
 def render(data: dict[str, Any] | None, panel_id: str = "in") -> str:
     """Render the complete India ETFs & NPS tab HTML for the India view."""
     etfs = (data or {}).get("etfs") or []
@@ -433,6 +546,7 @@ def render(data: dict[str, Any] | None, panel_id: str = "in") -> str:
 
     debt_html = _render_debt_section((data or {}).get("debt_parking"), panel_id)
     nps_html = _render_nps_section((data or {}).get("nps"), panel_id)
+    mf_html = _render_mf_section((data or {}).get("mutual_funds"), panel_id)
 
     filter_js = (
         "<script>(function(){"
@@ -464,14 +578,14 @@ def render(data: dict[str, Any] | None, panel_id: str = "in") -> str:
         "});"
         "if(inp)inp.addEventListener('input',apply);"
         "}"
-        f"wire('{cid}');wire('ie_debt_{e(panel_id)}');wire('ie_nps_{e(panel_id)}');"
+        f"wire('{cid}');wire('ie_debt_{e(panel_id)}');wire('ie_nps_{e(panel_id)}');wire('ie_mf_{e(panel_id)}');"
         "})();</script>"
     )
 
     return (
         f"{CSS}<div class=ie-wrap>"
-        f"<h2>India ETFs &amp; NPS (Tier I) {fresh_badge}</h2>"
-        f"<div class=ie-banner><b>Display-only educational ranking</b> — NSE-listed (.NS) INR ETFs + PFRDA NPS Tier I schemes (E, C, G, A). "
+        f"<h2>India ETFs, Mutual Funds &amp; NPS (Tier I) {fresh_badge}</h2>"
+        f"<div class=ie-banner><b>Display-only educational ranking</b> — NSE-listed (.NS) INR ETFs + PFRDA NPS Tier I schemes (E, C, G, A) + Direct Plan – Growth Indian Mutual Funds (AMFI). "
         f"Prices as of <b>{e(as_of)}</b>; refreshed automatically on every scheduled run and manual Refresh click. No orders or advice.</div>"
         f"{cards}{pills}"
         f"<div class=ie-tbl-wrap><table data-ie-tbl='{cid}'>"
@@ -483,5 +597,5 @@ def render(data: dict[str, Any] | None, panel_id: str = "in") -> str:
         f"<tbody>{''.join(rows_html)}</tbody></table></div>"
         "<div class=ie-foot><b>Equity Scoring (0–100):</b> 35% Long-Term INR Compounding · 20% Medium-Term Momentum (3Y/5Y) · "
         "20% Risk Control (Max DD + Return/DD) · 15% Cost Efficiency (TER) · 10% NSE Liquidity &amp; Structure (+3 Core index bonus).</div>"
-        f"{debt_html}{nps_html}{filter_js}</div>"
+        f"{debt_html}{nps_html}{mf_html}{filter_js}</div>"
     )
