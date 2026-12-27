@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "market": "FUNNEL",
+  "currency": "USD",
+  "starting_budget": 10000,
+  "run_count": 1,
+  "last_updated": "2026-12-27 20:15 EET",
+  "last_data_date": "2026-12-24",
+  "picks": {
+    "NXPI 2026-12-24": "2026-12-24",
+    "PWR 2026-12-24": "2026-12-24",
+    "VST 2026-12-24": "2026-12-24"
+  },
+  "ways": {
+    "7% stop, sell at +15%": {
+      "trades": [],
+      "skipped": {}
+    },
+    "10% stop, sell at +15%": {
+      "trades": [],
+      "skipped": {}
+    },
+    "15% stop, sell at +15%": {
+      "trades": [],
+      "skipped": {}
+    },
+    "10% stop, sell at +10%": {
+      "trades": [],
+      "skipped": {}
+    },
+    "10% stop, half at +10%, rest at +15%": {
+      "trades": [],
+      "skipped": {}
+    },
+    "10% stop, no target, one month": {
+      "trades": [],
+      "skipped": {}
+    }
+  }
+}
