@@ -39,4 +39,5 @@ $PY analysts.py || true   # analyst consensus for the dashboard tickers (display
 $PY fundamentals.py || true   # Fundamentals tab + score: weekly per name or after earnings, SEC cross-check (RULES.md 16)
 $PY macro_dates.py || true   # market-moving dates box: official calendars, weekly cache, committed fallback (RULES.md 17)
 $PY catalyst_fetch.py || true   # Catalyst radar tab: upcoming earnings + index closes (display only), every run
+$PY stock_funnel_fetch.py || true   # Stock Funnel tab: newest list, else the last good one (display only, RULES.md 18)
 $PY s3_dashboard.py
