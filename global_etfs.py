@@ -504,30 +504,11 @@ def _round_metrics_for_display(row: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def fetch_yahoo_series(
-    yahoo_ticker: str,
-    timeout: int = 15,
-    opener: Callable[..., Any] | None = None,
-) -> tuple[list[dt.date], list[float]] | None:
-    """Fetch 12y daily EUR adjusted closes from Yahoo Finance chart API."""
-    url = YAHOO_CHART_URL.format(yahoo_ticker=urllib.parse.quote(yahoo_ticker))
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": (
-                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-            ),
-            "Accept": "application/json",
-        },
-    )
-    open_fn = opener or urllib.request.urlopen
-    try:
-        with open_fn(req, timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
-        return None
+YAHOO_UA = "Mozilla/5.0 (compatible; StockDesk/1.0)"
 
+
+def _parse_yahoo_chart_payload(payload: Any) -> tuple[list[dt.date], list[float]] | None:
+    """Parse Yahoo Finance v8 chart JSON into (dates, adjusted_closes)."""
     try:
         result = payload["chart"]["result"][0]
         timestamps = result.get("timestamp") or []
@@ -549,6 +530,43 @@ def fetch_yahoo_series(
         return (dates, vals) if len(dates) >= 20 else None
     except (KeyError, IndexError, TypeError, ValueError):
         return None
+
+
+def fetch_yahoo_series(
+    yahoo_ticker: str,
+    timeout: int = 15,
+    opener: Callable[..., Any] | None = None,
+) -> tuple[list[dt.date], list[float]] | None:
+    """Fetch 12y daily EUR adjusted closes from Yahoo Finance chart API."""
+    url = YAHOO_CHART_URL.format(yahoo_ticker=urllib.parse.quote(yahoo_ticker))
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": YAHOO_UA,
+            "Accept": "application/json",
+        },
+    )
+    open_fn = opener or urllib.request.urlopen
+    payload = None
+    try:
+        with open_fn(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        payload = None
+
+    if payload is None and opener is None:
+        # Fallback to curl_cffi (Chrome TLS impersonation) if urllib hits 429/network error
+        try:
+            from curl_cffi import requests as creq  # type: ignore[import-untyped]
+            resp = creq.get(url, impersonate="chrome", timeout=timeout)
+            if resp.status_code == 200:
+                payload = resp.json()
+        except Exception:
+            payload = None
+
+    if payload is None:
+        return None
+    return _parse_yahoo_chart_payload(payload)
 
 
 def _is_valid_rate_pct(val: float) -> bool:
@@ -879,11 +897,13 @@ if __name__ == "__main__":
         or os.environ.get("STOCK_DESK_OFFLINE", "").lower() in ("1", "true", "yes")
     )
     res = refresh(offline=offline_env)
-    bm = (res.get("debt_parking") or {}).get("benchmarks") or {}
+    dp = res.get("debt_parking") or {}
+    bm = dp.get("benchmarks") or {}
     bm_tag = "live" if bm.get("live_refreshed") else "baseline"
     log(
         f"global_etfs: {res['etf_count']} ETFs "
-        f"({res['live_count']} live, {res['fallback_count']} baseline fallback); "
+        f"({res['live_count']} live, {res['fallback_count']} baseline fallback), "
+        f"debt {dp.get('live_count', 0)}/{dp.get('etf_count', 0)} live; "
         f"benchmarks ({bm_tag}): 3m={bm.get('euribor_3m_pct')}%, "
         f"12m={bm.get('euribor_12m_pct')}%, €STR={bm.get('estr_pct')}%"
     )

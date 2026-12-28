@@ -435,3 +435,34 @@ def test_refresh_offline_skips_benchmark_network_calls(tmp_path, monkeypatch):
     )
     assert called == {"yahoo": 0, "bench": 0}
     assert res_env["debt_parking"]["benchmarks"]["live_refreshed"] is False
+def test_fetch_yahoo_series_uses_stockdesk_ua_and_parses_chart():
+    seen_ua = []
+    ts_base = 1700000000
+    payload = {
+        "chart": {
+            "result": [
+                {
+                    "timestamp": [ts_base + i * 86400 for i in range(25)],
+                    "indicators": {
+                        "adjclose": [{"adjclose": [100.0 + i * 0.5 for i in range(25)]}]
+                    },
+                }
+            ]
+        }
+    }
+
+    def fake_opener(req, timeout=15):
+        seen_ua.append(req.get_header("User-agent"))
+        return _FakeHTTPResponse(json.dumps(payload))
+
+    res = GE.fetch_yahoo_series("EUNL.DE", opener=fake_opener)
+    assert res is not None
+    dates, vals = res
+    assert len(dates) == 25 and len(vals) == 25
+    assert seen_ua == [GE.YAHOO_UA]
+    assert "StockDesk" in seen_ua[0]
+
+    def fail_opener(req, timeout=15):
+        raise OSError("429 simulated")
+
+    assert GE.fetch_yahoo_series("EUNL.DE", opener=fail_opener) is None

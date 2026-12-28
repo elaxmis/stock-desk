@@ -6,10 +6,19 @@ within 20%, or the payment x 1/2/4/12 within 20%; India: the payment between 5% 
 is not shown ('–⚠', reason in the cell title); an ex-date more than 3 days from Yahoo's is flagged ⚠. Writes data/exdiv.json."""
 import datetime as dt, json, os, re, time
 ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=f"{ROOT}/data/exdiv.json"
-CACHE_H=20; DAYS=30; TOL=0.2
+CACHE_H=20; DAYS=30; TOL=0.2; MAX_CONSEC_FAIL=3
 UA={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36','Accept':'application/json'}
 NASDAQ="https://api.nasdaq.com/api/calendar/dividends?date={}"
 NSE_HOME="https://www.nseindia.com/"; NSE_API="https://www.nseindia.com/api/corporates-corporateActions?index=equities&subject=dividend"
+
+def _make_session():
+    """Return a curl_cffi Chrome-impersonating session when installed (avoids Akamai TLS hangs), else requests.Session."""
+    try:
+        from curl_cffi import requests as creq
+        return creq.Session(impersonate="chrome"), True
+    except Exception:
+        import requests
+        return requests.Session(), False
 
 def mdY(s):
     try: return dt.datetime.strptime(s,'%m/%d/%Y').date()
@@ -51,28 +60,38 @@ def check(e,y,market):
     if yx and abs((dt.date.fromisoformat(yx)-dt.date.fromisoformat(e['ex'])).days)>3: note=f"Yahoo says {yx}"
     return ok,note
 
-def fetch_us(today,get=None,log=print,sleep=time.sleep):
-    import requests
-    get=get or (lambda u: requests.get(u,headers=UA,timeout=20))
-    out={}; ok=0; days=[today+dt.timedelta(days=i) for i in range(DAYS+1)]
+def fetch_us(today,get=None,log=print,sleep=time.sleep,max_consec_fail=MAX_CONSEC_FAIL):
+    if get is None:
+        s,is_cffi=_make_session()
+        hdrs={'Accept':'application/json'} if is_cffi else UA
+        get=lambda u: s.get(u,headers=hdrs,timeout=10)
+    out={}; ok=0; consec_fail=0; days=[today+dt.timedelta(days=i) for i in range(DAYS+1)]
     for d in days:
         if d.weekday()>=5: continue
         try:
-            r=get(NASDAQ.format(d)); rows=((r.json().get('data') or {}).get('calendar') or {}).get('rows') or []
-            out.update({k:v for k,v in parse_nasdaq(rows).items() if k not in out}); ok+=1; sleep(0.3)
-        except Exception as ex: log(f"exdiv: Nasdaq {d} failed ({type(ex).__name__})")
+            r=get(NASDAQ.format(d))
+            if getattr(r,'status_code',200)!=200: raise ValueError(f"HTTP {r.status_code}")
+            rows=((r.json().get('data') or {}).get('calendar') or {}).get('rows') or []
+            out.update({k:v for k,v in parse_nasdaq(rows).items() if k not in out}); ok+=1; consec_fail=0; sleep(0.3)
+        except Exception as ex:
+            consec_fail+=1
+            log(f"exdiv: Nasdaq {d} failed ({type(ex).__name__})")
+            if consec_fail>=max_consec_fail:
+                log(f"exdiv: Nasdaq aborted after {consec_fail} consecutive failures")
+                break
     return out,ok
 def fetch_in(today,log=print):
-    import requests
-    H=dict(UA,Referer='https://www.nseindia.com/companies-listing/corporate-filings-actions')
-    s=requests.Session(); s.get(NSE_HOME,headers=H,timeout=15)
+    s,is_cffi=_make_session()
+    H_home={'Accept':'text/html,application/xhtml+xml'} if is_cffi else dict(UA,Referer='https://www.nseindia.com/companies-listing/corporate-filings-actions')
+    H_api={'Accept':'application/json','Referer':'https://www.nseindia.com/companies-listing/corporate-filings-actions'} if is_cffi else dict(UA,Referer='https://www.nseindia.com/companies-listing/corporate-filings-actions')
+    s.get(NSE_HOME,headers=H_home,timeout=15)
     rng=f"&from_date={today:%d-%m-%Y}&to_date={today+dt.timedelta(days=DAYS+15):%d-%m-%Y}"   # ex-date window; the bare call lists only recent announcements
-    out={}; ok=False
+    out={}; ok=False; status=None
     for u in (NSE_API+rng,NSE_API):
-        r=s.get(u,headers=H,timeout=15)
+        r=s.get(u,headers=H_api,timeout=15); status=r.status_code
         if r.status_code!=200: continue
         ok=True; out.update({k:v for k,v in parse_nse(r.json(),today).items() if k not in out})
-    if not ok: raise ValueError(f"HTTP {r.status_code}")
+    if not ok: raise ValueError(f"HTTP {status}")
     return out
 
 def run(log=print,now=None):
