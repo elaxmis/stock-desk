@@ -26,3 +26,35 @@ def test_cell():
     assert X.cell(D,'ADP',{'rate':7.6},'US')==('2026-12-11 · 1.90',None)
     s,why=X.cell(D,'ADP',{'rate':1.0},'US'); assert s=='2026-12-11 · –⚠' and 'hidden' in why
     assert X.cell(D,'MSFT',{'next_ex':'2026-12-18'},'US')==('2026-12-18',None)   # not in the calendar: Yahoo's date
+def test_fetch_us_circuit_breaker_stops_after_consecutive_failures():
+    calls = []
+    logs = []
+
+    def always_timeout(url):
+        calls.append(url)
+        raise TimeoutError("ReadTimeout")
+
+    out, ok = X.fetch_us(dt.date(2026, 12, 28), get=always_timeout, log=logs.append, sleep=lambda _: None)
+    assert out == {} and ok == 0
+    assert len(calls) == X.MAX_CONSEC_FAIL == 3
+    assert any("aborted after 3 consecutive failures" in m for m in logs)
+
+
+def test_fetch_us_resets_consecutive_fail_counter_on_success():
+    class _Resp:
+        def __init__(self, rows):
+            self.status_code = 200
+            self._rows = rows
+        def json(self):
+            return {"data": {"calendar": {"rows": self._rows}}}
+
+    n = {"i": 0}
+    def flaky(url):
+        n["i"] += 1
+        # Fail twice, succeed on 3rd, fail twice, succeed on 6th -> should not abort early
+        if n["i"] % 3 != 0:
+            raise TimeoutError("transient")
+        return _Resp([{"symbol": f"T{n['i']}", "dividend_Ex_Date": "12/30/2026", "dividend_Rate": 1.0, "indicated_Annual_Dividend": 4.0}])
+
+    out, ok = X.fetch_us(dt.date(2026, 12, 28), get=flaky, log=lambda _: None, sleep=lambda _: None)
+    assert ok >= 5 and len(out) >= 5

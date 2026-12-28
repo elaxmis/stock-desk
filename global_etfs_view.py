@@ -223,7 +223,8 @@ def _render_debt_parking(debt: dict[str, Any] | None, panel_id: str) -> str:
     banner = (
         "<div class=ge-bm-banner>"
         f"<div class=ge-bm-rates>{fresh_badge}"
-        f"<span class=ge-bm-chip><b>3m Euribor:</b> {euribor_3m:.3f}% ({e(bm_date)})</span>"
+        + ("<span class='tag ok'>✓ Live Euribor/€STR</span>" if bm.get("live_refreshed") else "")
+        + f"<span class=ge-bm-chip><b>3m Euribor:</b> {euribor_3m:.3f}% ({e(bm_date)})</span>"
         f"<span class=ge-bm-chip><b>12m Euribor:</b> {euribor_12m:.3f}% ({e(bm_date)})</span>"
         f"<span class=ge-bm-chip><b>ECB €STR:</b> {estr:.3f}% (ref {e(estr_date)})</span>"
         "</div>"

@@ -106,3 +106,24 @@ def test_roic_nm_for_tiny_invested_capital_and_plain_incomplete():
     assert r['verdict']=='Incomplete'                      # 22 of 25 N/A: over half, no grade
     full={k:0.5 for a in S.cfg()['areas']['US'].values() for k in a}
     assert S.score(full,'US')['verdict']!='Incomplete'
+def test_nse_holding_soft_block_circuit_breaker():
+    class _EmptyResp:
+        status_code = 200
+        def json(self):
+            return {}
+
+    class _FakeSession:
+        def __init__(self):
+            self.api_calls = 0
+        def get(self, url, headers=None, timeout=15):
+            if "corporate-pledgedata" in url:
+                self.api_calls += 1
+            return _EmptyResp()
+
+    sess = _FakeSession()
+    logs = []
+    tickers = [f"SYM{i}.NS" for i in range(50)]
+    out = NH.fetch(tickers, {}, dt.datetime(2026, 12, 28, tzinfo=dt.timezone.utc), log=logs.append, session=sess, sleep=lambda _: None)
+    assert out == {}
+    assert sess.api_calls == NH.MAX_EMPTY_STREAK == 15
+    assert any("stopping early" in m for m in logs)
