@@ -125,7 +125,9 @@ def test_thirty_minute_schedule_and_workflow_concurrency():
     wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "stock-desk.yml")))
     on_cfg = wf.get("on") or wf.get(True)
     crons = [c["cron"] for c in on_cfg["schedule"]]
-    assert any("*/30" in c for c in crons), crons
+    at = {(int(h), int(m)) for c in crons for m in c.split()[0].split(",") for a, _, b in [c.split()[1].partition("-")] for h in range(int(a), int(b or a) + 1)}
+    assert {(h, m // 30) for h, m in at} >= {(h, k) for h in [*range(4, 12), *range(13, 23)] for k in (0, 1)}, crons   # a trigger in every 30-minute slot
+    assert not any(m in (0, 30) for _, m in at), crons   # GitHub drops many triggers at the busy minutes
     assert "workflow_dispatch" in on_cfg
     assert wf["concurrency"]["group"] == "stock-desk"
     assert wf["concurrency"]["cancel-in-progress"] is False

@@ -3,14 +3,16 @@ name: stock-desk
 # Times are UTC. Active market hours Mon-Fri on a 30-minute cadence:
 #   India NSE: 09:15-15:30 IST = 03:45-10:00 UTC (plus post-close catch-up to 12:00 UTC) -> market=IN
 #   US NYSE:   13:30-20:00 UTC (EDT) / 14:30-21:00 UTC (EST), pre-market -60m, after-close catch-up -> market=ALL
+# Triggers avoid :00 and :30, when GitHub is busiest and drops or delays many of them (21-28 Dec 2026: 1 to 7 of about 40 a day
+# started). Two for each 30-minute slot: gate.py and the slot marker let only the first one run.
 # gate.py skips exchange holidays via pandas_market_calendars and buckets each 30-min window into a unique slot
 # (us-HHMM / in-HHMM, plus us-close / in-close), while concurrency (cancel-in-progress: false) prevents overlaps.
 on:
   schedule:
-    - cron: '*/30 4-11 * * 1-5'    # India NSE active hours + close catch-up (04:00-11:30 UTC)
-    - cron: '30 12 * * 1-5'        # US pre-market start in EDT (12:30 UTC)
-    - cron: '*/30 13-22 * * 1-5'   # US NYSE active hours + close catch-up (13:00-22:30 UTC)
-    - cron: '30 23 * * 1-5'        # US late after-close catch-up (23:30 UTC)
+    - cron: '7,22,37,52 4-11 * * 1-5'    # India NSE active hours + close catch-up (04:00-11:30 UTC)
+    - cron: '37,52 12 * * 1-5'           # US pre-market start in EDT (12:30 UTC)
+    - cron: '7,22,37,52 13-22 * * 1-5'   # US NYSE active hours + close catch-up (13:00-22:30 UTC)
+    - cron: '22,41 23 * * 1-5'           # US late after-close catch-up (23:30 UTC)
   workflow_dispatch:
     inputs:
       alerts:
