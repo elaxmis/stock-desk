@@ -373,6 +373,247 @@ def _render_debt_parking(debt: dict[str, Any] | None, panel_id: str) -> str:
     )
 
 
+_UST_TENORS = ("1M", "3M", "6M", "1Y", "2Y", "5Y", "10Y", "20Y", "30Y")
+
+
+def _fmt_yield(val: Any) -> str:
+    try:
+        return f"{float(val):.2f}%"
+    except (TypeError, ValueError):
+        return "n/a"
+
+
+def _debt_row(debt: dict[str, Any] | None, ticker: str) -> dict[str, Any]:
+    for x in (debt or {}).get("etfs") or []:
+        if str(x.get("ticker")) == ticker:
+            return x
+    return {}
+
+
+def _render_us_treasuries(
+    ust: dict[str, Any] | None, debt: dict[str, Any] | None, panel_id: str
+) -> str:
+    """Render the US Treasuries (unhedged USD) comparison section (educational, display only)."""
+    ust = ust or {}
+    etfs = ust.get("etfs") or []
+    curve = ust.get("curve") or {}
+    yields = curve.get("yields") or {}
+    if not etfs and not yields:
+        return ""
+
+    sec_id = f"ge_ust_{e(panel_id)}"
+    curve_date = str(curve.get("as_of") or "n/a")
+    curve_url = str(curve.get("source_url") or "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve")
+    curve_badge = (
+        f"<span class='tag ok'>✓ Live US Treasury curve ({e(curve_date)})</span>"
+        if curve.get("live_refreshed")
+        else f"<span class='tag nt'>Baseline US Treasury curve ({e(curve_date)})</span>"
+    )
+    live_n = int(ust.get("live_count") or 0)
+    etf_badge = (
+        f"<span class='tag ok'>✓ Live Yahoo 1Y returns ({live_n}/{len(etfs)})</span>"
+        if live_n
+        else "<span class='tag nt'>Baseline 1Y returns</span>"
+    )
+
+    # 1. Yield curve strip
+    curve_cells = "".join(
+        f"<th class=ge-num>{t}</th>" for t in _UST_TENORS
+    )
+    curve_vals = "".join(
+        f"<td class=ge-num>{_fmt_yield(yields.get(t))}</td>" for t in _UST_TENORS
+    )
+    curve_html = (
+        "<h4>US Treasury par yield curve</h4>"
+        f"<div class=tw><table class='dt ge-tbl' id='{sec_id}_curve'>"
+        f"<tr><th>As of</th>{curve_cells}</tr>"
+        f"<tr><td>{e(curve_date)}</td>{curve_vals}</tr></table></div>"
+        f"<p class=ge-foot>Source: <a href='{e(curve_url)}' target=_blank rel=noopener>US Treasury daily par yield curve</a> "
+        "(bills 1M–1Y, notes 2Y–10Y, bonds 20Y–30Y). Yields in USD, annualised.</p>"
+    )
+
+    # 2. Comparison block: unhedged USD vs EUR-hedged PR1H vs EUR cash parks
+    bm = (debt or {}).get("benchmarks") or {}
+    eur3m = bm.get("euribor_3m_pct")
+    estr = bm.get("estr_pct")
+    us3m = yields.get("3M")
+    gap_txt = "n/a"
+    if us3m is not None and eur3m is not None:
+        gap_txt = f"{float(us3m) - float(eur3m):+.2f} pp"
+    fx = ust.get("fx") or {}
+    fx_chg = fx.get("eurusd_1y_change_pct")
+    fx_txt = "n/a"
+    if fx_chg is not None:
+        direction = "USD stronger vs EUR" if float(fx_chg) < 0 else "USD weaker vs EUR"
+        fx_txt = f"EUR/USD {float(fx_chg):+.2f}% over 1Y ({direction}), {fx.get('eurusd', 'n/a')} on {e(str(fx.get('as_of') or 'n/a'))}"
+
+    ib01 = next((x for x in etfs if x.get("ticker") == "IB01"), etfs[0] if etfs else {})
+    pr1h = _debt_row(debt, "PR1H")
+    ernx = _debt_row(debt, "ERNX")
+    xeon = _debt_row(debt, "XEON")
+
+    rates_html = (
+        "<div class=ge-bm-banner><div class=ge-bm-rates>"
+        f"<span class=ge-bm-chip><b>US 3M T-bill:</b> {_fmt_yield(us3m)} ({e(curve_date)})</span>"
+        f"<span class=ge-bm-chip><b>3m Euribor:</b> {_fmt_yield(eur3m)} ({e(str(bm.get('benchmark_date') or 'n/a'))})</span>"
+        f"<span class=ge-bm-chip><b>ECB €STR:</b> {_fmt_yield(estr)} (ref {e(str(bm.get('estr_date') or 'n/a'))})</span>"
+        f"<span class=ge-bm-chip><b>US–euro 3M gap:</b> {gap_txt}</span>"
+        "</div>"
+        f"<b>Currency:</b> {fx_txt}. "
+        "<b>How the three routes compare:</b> an <i>unhedged</i> USD Treasury fund earns roughly the US yield, "
+        "but its value in euros also moves one-for-one with EUR/USD (often ±5–15% a year), so its EUR return can be far above or below the yield. "
+        "A <i>EUR-hedged</i> fund such as PR1H removes most of that currency swing, but the hedge costs roughly the gap between US and euro short-term rates, "
+        "so its return ends up close to euro short rates (minus fees). EUR cash parks (ERNX, XEON) earn roughly €STR / 3m Euribor with no currency risk. "
+        "In other words, the extra US yield is not free money for a euro investor: you either accept EUR/USD risk or pay it away in hedging cost."
+        "</div>"
+    )
+
+    def _y(x: dict[str, Any]) -> str:
+        if x.get("ytm_pct") is None:
+            return "n/a"
+        return f"{float(x['ytm_pct']):.2f}% {e(str(x.get('ytm_label') or ''))}"
+
+    cmp_rows = [
+        (
+            "Unhedged USD Treasury ETF",
+            f"{e(str(ib01.get('ticker', 'IB01')))} (0-1Y)",
+            f"≈ US T-bill yield ({_y(ib01)}) minus TER, then ± EUR/USD move",
+            "Full EUR/USD risk",
+            _fmt_pct2(ib01.get("return_1y_eur_pct")),
+        ),
+        (
+            "EUR-hedged US Treasury ETF",
+            "PR1H (0-1Y, EUR-hedged)",
+            "≈ US T-bill yield minus hedge cost ≈ euro short rate minus TER",
+            "Mostly hedged",
+            _fmt_pct2(pr1h.get("cagr_1y_pct")),
+        ),
+        (
+            "EUR cash park (ultra-short)",
+            "ERNX",
+            f"≈ 3m Euribor ({_fmt_yield(eur3m)}) ± small credit spread, minus TER",
+            "No FX risk (EUR)",
+            _fmt_pct2(ernx.get("cagr_1y_pct")),
+        ),
+        (
+            "EUR cash park (overnight)",
+            "XEON",
+            f"≈ €STR ({_fmt_yield(estr)}) minus TER",
+            "No FX risk (EUR)",
+            _fmt_pct2(xeon.get("cagr_1y_pct")),
+        ),
+    ]
+    cmp_html = (
+        "<h4>Unhedged vs hedged vs EUR cash (for a EUR-based investor)</h4>"
+        f"<div class=tw><table class='dt ge-tbl' id='{sec_id}_cmp'>"
+        "<tr><th>Route</th><th>Example</th><th>What it roughly earns</th><th>Currency risk</th><th class=ge-num>1Y return in EUR</th></tr>"
+        + "".join(
+            f"<tr><td>{a}</td><td>{b}</td><td>{c}</td><td>{d}</td><td class=ge-num>{r}</td></tr>"
+            for a, b, c, d, r in cmp_rows
+        )
+        + "</table></div>"
+        "<p class=ge-foot>Past 1Y returns mostly reflect what EUR/USD did over the period, not a forecast. "
+        "<b>Finnish tax:</b> interest and fund gains are capital income, taxed at 30% up to €30,000 a year and 34% above that "
+        "(<a href='https://www.vero.fi/en/individuals/tax-cards-and-tax-returns/income/capital-income/' target=_blank rel=noopener>Vero</a>). "
+        "For an accumulating ETF the gain is taxed when sold, and it is measured in euros, so currency gains and losses count too.</p>"
+    )
+
+    # 3. ETF shortlist table
+    headers = [
+        ("Ticker", "ge-tk-cell"),
+        ("Name", "ge-name"),
+        ("Maturity bucket", ""),
+        ("Listings (trading ccy)", ""),
+        ("TER %", "ge-num"),
+        ("AUM", "ge-num"),
+        ("Acc/Dist", ""),
+        ("Yield (as of)", "ge-num"),
+        ("1Y USD", "ge-num"),
+        ("1Y EUR", "ge-num"),
+    ]
+    thead = "".join(f"<th{' class=' + c if c else ''}>{h}</th>" for h, c in headers)
+    rows_html: list[str] = []
+    for x in etfs:
+        tk = str(x.get("ticker") or "")
+        isin = str(x.get("isin") or "")
+        y_url = str(x.get("yahoo_url") or f"https://finance.yahoo.com/quote/{x.get('yahoo_ticker', tk)}")
+        je_url = str(x.get("justetf_url") or f"https://www.justetf.com/en/etf-profile.html?isin={isin}")
+        ticker_html = (
+            f"<a href='{e(y_url)}' target=_blank rel=noopener><b>{e(tk)}</b></a>"
+            f"<a class=ge-je href='{e(je_url)}' target=_blank rel=noopener title='Open JustETF factsheet'>JustETF</a>"
+        )
+        iss_url = str(x.get("issuer_url") or "")
+        issuer = e(str(x.get("issuer") or ""))
+        issuer_html = f"<a href='{e(iss_url)}' target=_blank rel=noopener>{issuer}</a>" if iss_url else issuer
+        name_html = (
+            f"<div>{e(str(x.get('name') or ''))}</div>"
+            f"<div class=ge-sub>{e(isin)} · {issuer_html} · USD unhedged</div>"
+        )
+        ytm = "n/a"
+        if x.get("ytm_pct") is not None:
+            ytm = (
+                f"{float(x['ytm_pct']):.2f}%<div class=ge-sub>{e(str(x.get('ytm_label') or 'YTM'))}"
+                f" · {e(str(x.get('ytm_as_of') or ''))}</div>"
+            )
+        ter = f"{float(x['ter_pct']):.2f}%" if x.get("ter_pct") is not None else "n/a"
+        aum = _fmt_aum(x.get("aum_eur_m")) if x.get("aum_eur_m") is not None else "n/a"
+        cells = [
+            (ticker_html, "ge-tk-cell"),
+            (name_html, "ge-name"),
+            (f"<span class=ge-role>{e(str(x.get('bucket') or ''))}</span>", ""),
+            (e(str(x.get("listing") or "")), ""),
+            (ter, "ge-num"),
+            (aum, "ge-num"),
+            (e(str(x.get("distribution") or "")), ""),
+            (ytm, "ge-num"),
+            (_fmt_pct2(x.get("return_1y_usd_pct")), "ge-num"),
+            (_fmt_pct2(x.get("return_1y_eur_pct")), "ge-num"),
+        ]
+        rows_html.append(
+            "<tr>" + "".join(f"<td{' class=' + c if c else ''}>{v}</td>" for v, c in cells) + "</tr>"
+        )
+    etf_html = (
+        "<h4>Unhedged USD Treasury UCITS ETFs (EU-retail-eligible, have a PRIIPs KID)</h4>"
+        f"<div class=tw><table class='dt ge-tbl' id='{sec_id}_tbl'><tr>{thead}</tr>{''.join(rows_html)}</table></div>"
+        "<p class=ge-foot>Not scored or ranked: this list is a side-by-side reference, ordered short to long maturity. "
+        "TER, AUM (justETF, EUR) and listings checked 29 Dec 2026; yields are the issuer-published average yield to maturity "
+        "(Xtrackers publishes yield to worst) as of the date shown; n/a means not verified. 1Y USD is the fund's return in dollars; "
+        "1Y EUR converts it with EUR/USD. Longer maturities carry more price risk when yields move.</p>"
+    )
+
+    # 4. How to buy from Finland
+    how_html = (
+        "<details class=why open><summary>How a Finland-based investor can hold US Treasuries (IBKR)</summary><ul>"
+        "<li><b>Direct Treasury bills/notes/bonds:</b> IBKR does not offer Treasury auctions, but you can buy existing Treasuries in the "
+        "secondary market through its Bond Search (TWS / Client Portal). Plain fixed-rate and zero-coupon government bonds (bills, notes, bonds) "
+        "are generally outside the PRIIPs KID requirement, so EU retail clients can usually trade them; inflation-linked TIPS may be treated differently. You pay in USD (convert EUR first), a bill held to maturity returns its face value "
+        "in USD, and minimum order sizes show in the trade ticket.</li>"
+        "<li><b>US-listed ETFs (e.g. SGOV, BIL, SHV):</b> US issuers generally do not publish a PRIIPs KID, so IBKR must reject opening orders "
+        "from EEA/UK retail clients. IBKR lists the alternatives as European-issued (UCITS) equivalents, CFDs, or reclassification as a professional client.</li>"
+        "<li><b>UCITS ETFs (table above):</b> Irish-domiciled, have a KID, and trade on LSE, Xetra or SIX, mostly in USD. "
+        "Accumulating share classes reinvest the coupons, so there is no yearly distribution to declare.</li>"
+        "</ul></details>"
+    )
+
+    src_items = "".join(
+        f"<li><a href='{e(str(s.get('url') or ''))}' target=_blank rel=noopener>{e(str(s.get('label') or ''))}</a></li>"
+        for s in (ust.get("sources") or [])
+        if s.get("url")
+    )
+    sources_html = (
+        f"<details class=why><summary>Sources</summary><ul>{src_items}</ul></details>" if src_items else ""
+    )
+
+    return (
+        f"<section class=ge-debt-sec id='{sec_id}'>"
+        f"<h3>{e(str(ust.get('title') or 'US Treasuries (unhedged USD)'))}</h3>"
+        f"<div class=ge-banner>{curve_badge} {etf_badge} · Compare US Treasury yields with euro cash rates. "
+        "Educational comparison only, not investment advice or a recommendation to buy or sell.</div>"
+        f"{curve_html}{rates_html}{cmp_html}{etf_html}{how_html}{sources_html}"
+        "</section>"
+    )
+
+
 def render(data: dict[str, Any] | None, panel_id: str = "us") -> str:
     """Render the Global ETFs ranked tab HTML."""
     etfs = (data or {}).get("etfs") or []
@@ -551,6 +792,13 @@ def render(data: dict[str, Any] | None, panel_id: str = "us") -> str:
         if debt_html
         else ""
     )
+    ust_data = (data or {}).get("us_treasuries") or {}
+    ust_html = _render_us_treasuries(ust_data, debt_data, panel_id=panel_id)
+    if ust_html:
+        jump_html += (
+            f" <a class=ge-jump href='#ge_ust_{e(panel_id)}'>"
+            f"↓ Jump to US Treasuries (unhedged USD, {len(ust_data.get('etfs') or [])} ETFs)</a>"
+        )
 
     return (
         f"{CSS}<div class=ge-wrap id='{cid}'>"
@@ -561,5 +809,6 @@ def render(data: dict[str, Any] | None, panel_id: str = "us") -> str:
         "click any Ticker for Yahoo Finance or <b>JustETF</b> for factsheet/ISIN. Display only, not investment advice.</div>"
         f"{cards}{pills_html}{table_html}{methodology_html}{filter_js}"
         f"{debt_html}"
+        f"{ust_html}"
         "</div>"
     )
