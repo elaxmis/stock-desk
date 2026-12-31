@@ -21,6 +21,7 @@ import urllib.request
 from typing import Any, Callable
 
 from common import ROOT, log
+import us_treasuries as UST
 
 BASELINE_PATH = os.path.join(ROOT, "config", "global_etfs.json")
 CACHE_PATH = os.path.join(ROOT, "data", "global_etfs.json")
@@ -726,11 +727,13 @@ def load_data(root: str = ROOT) -> dict[str, Any]:
             try:
                 data = json.load(open(p, encoding="utf-8"))
                 if data.get("etfs"):
-                    if not data.get("debt_parking") and p == cache and os.path.exists(baseline):
+                    missing = [k for k in ("debt_parking", "us_treasuries") if not data.get(k)]
+                    if missing and p == cache and os.path.exists(baseline):
                         try:
                             base_data = json.load(open(baseline, encoding="utf-8"))
-                            if base_data.get("debt_parking"):
-                                data["debt_parking"] = base_data["debt_parking"]
+                            for k in missing:
+                                if base_data.get(k):
+                                    data[k] = base_data[k]
                         except (OSError, ValueError, json.JSONDecodeError):
                             pass
                     return data
@@ -745,6 +748,7 @@ def refresh(
     offline: bool = False,
     fetcher: Callable[[str], tuple[list[dt.date], list[float]] | None] | None = None,
     benchmark_fetcher: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+    treasury_curve_fetcher: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Refresh all 30 Global ETFs from Yahoo Finance with graceful baseline fallback."""
     base = load_baseline(baseline_path)
@@ -868,6 +872,17 @@ def refresh(
         else {}
     )
 
+    # US Treasuries (unhedged USD) comparison: live US curve + ETF 1Y returns, baseline fallback
+    try:
+        ust_section = UST.refresh_us_treasuries(
+            base.get("us_treasuries") or {},
+            offline=is_offline,
+            fetcher=fetch_fn,
+            curve_fetcher=treasury_curve_fetcher,
+        )
+    except Exception:
+        ust_section = copy.deepcopy(base.get("us_treasuries") or {})
+
     now_iso = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     result = {
         "generated_at": base.get("generated_at"),
@@ -879,6 +894,7 @@ def refresh(
         "etf_count": len(final_rows),
         "etfs": final_rows,
         "debt_parking": debt_section,
+        "us_treasuries": ust_section,
     }
 
     if out_path:
@@ -906,4 +922,12 @@ if __name__ == "__main__":
         f"debt {dp.get('live_count', 0)}/{dp.get('etf_count', 0)} live; "
         f"benchmarks ({bm_tag}): 3m={bm.get('euribor_3m_pct')}%, "
         f"12m={bm.get('euribor_12m_pct')}%, €STR={bm.get('estr_pct')}%"
+    )
+    ust = res.get("us_treasuries") or {}
+    uc = ust.get("curve") or {}
+    log(
+        f"us_treasuries: curve {'live' if uc.get('live_refreshed') else 'baseline'} "
+        f"{uc.get('as_of')} 3M={(uc.get('yields') or {}).get('3M')}% "
+        f"10Y={(uc.get('yields') or {}).get('10Y')}%; "
+        f"ETFs {ust.get('live_count', 0)}/{ust.get('etf_count', 0)} live"
     )
